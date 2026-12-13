@@ -1,0 +1,27 @@
+@HostAddress = http://localhost:5185
+
+### Get a JWT bearer token
+# @name login
+POST {{HostAddress}}/api/auth/token
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "Admin123!"
+}
+
+### Token request with wrong credentials (returns 401)
+POST {{HostAddress}}/api/auth/token
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "wrong"
+}
+
+### OpenAPI document
+GET {{HostAddress}}/openapi/v1.json
+Accept: application/json
+
+### Scalar API browser
+GET {{HostAddress}}/scalar/v1

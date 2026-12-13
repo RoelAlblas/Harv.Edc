@@ -1,0 +1,282 @@
+@page "/admin/settings"
+@implements IDisposable
+@inject Harv.Edc.Clients.Blazor.Branding.SettingsClient Client
+@inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
+@inject Harv.Edc.Clients.Blazor.Authentication.LoginSession Session
+@inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
+@inject ILogger<Settings> Logger
+@inject IJSRuntime JS
+@using Harv.Edc.Clients.Blazor.Administration
+@using Harv.Edc.Clients.Blazor.Branding
+@using Harv.Edc.Clients.Blazor.Components
+@using System.Net
+
+<PageTitle>@Language["Settings"] - @Branding.CompanyName</PageTitle>
+
+@if (!Session.IsAuthenticated)
+{
+    <main class="login-page"><section class="login-content"><h1>@Language["SignIn"]</h1><p>@Language["SessionExpired"]</p><a href="/">@Language["RequestLink"]</a></section></main>
+}
+else if (!Session.IsAdministrator)
+{
+    <h1>@Language["AccessDenied"]</h1><p role="alert">@Language["Forbidden"]</p>
+}
+else
+{
+    <div class="administration-page">
+        <header class="administration-header"><div><h1 class="administration-title"><MudIcon Icon="@Icons.Material.Filled.Settings" Size="Size.Large" aria-hidden="true" /><span>@Language["Settings"]</span></h1></div></header>
+        @if (_error is not null)
+        {
+            <div role="alert" class="login-error">@Language[_error] @if (!_loaded) { <button type="button" class="app-button app-button-secondary" @onclick="LoadAsync" disabled="@_busy"><MudIcon Icon="@Icons.Material.Filled.Refresh" Size="Size.Small" aria-hidden="true" />@Language["Retry"]</button> }</div>
+        }
+        @if (_loaded)
+        {
+            <form class="settings-form" @onsubmit="SaveAsync" @onsubmit:preventDefault novalidate aria-labelledby="settings-heading">
+                <div class="settings-section">
+                <h2 id="settings-heading">@Language["GeneralSettings"]</h2>
+                <label for="company-name">@Language["CompanyName"]</label>
+                <input id="company-name" @bind="_name" maxlength="100" required aria-required="true" aria-invalid="@(_validationError is null ? "false" : "true")" aria-describedby="@(_validationError is null ? null : "company-name-error")" disabled="@_busy" />
+                @if (_validationError is not null) { <p id="company-name-error" role="alert">@Language[_validationError]</p> }
+                <div class="field-label"><label for="favicon-url">@Language["FaviconUrl"]</label><FieldHelp Id="favicon-url-hint" Label="@string.Format(Language["FieldHelpLabel"], Language["FaviconUrl"])" Text="@Language["ImageUrlHint"]" /></div>
+                <input id="favicon-url" type="url" @bind="_faviconUrl" maxlength="2048" aria-describedby="favicon-url-hint @(_faviconError ? "favicon-error" : null)" aria-invalid="@(_faviconError ? "true" : "false")" disabled="@_busy" />
+                @if (_faviconError) { <p id="favicon-error" role="alert">@Language["ImageUrlInvalid"]</p> }
+                <div class="field-label"><label for="background-url">@Language["LoginBackgroundUrl"]</label><FieldHelp Id="background-url-hint" Label="@string.Format(Language["FieldHelpLabel"], Language["LoginBackgroundUrl"])" Text="@Language["ImageUrlHint"]" /></div>
+                <input id="background-url" type="url" @bind="_backgroundUrl" maxlength="2048" aria-describedby="background-url-hint @(_backgroundError ? "background-error" : null)" aria-invalid="@(_backgroundError ? "true" : "false")" disabled="@_busy" />
+                @if (_backgroundError) { <p id="background-error" role="alert">@Language["ImageUrlInvalid"]</p> }
+                <label for="default-language">@Language["DefaultLanguage"]</label>
+                <select id="default-language" @bind="_defaultLanguage" disabled="@_busy">
+                    <option value="">@Language["BrowserLanguage"]</option>
+                    <option value="en">English</option>
+                    <option value="nl">Nederlands</option>
+                </select>
+                </div>
+                <div class="settings-section">
+                <h2>@Language["ThemeSettings"]</h2>
+                <div class="theme-colors-grid">
+                    <div class="color-input-group">
+                        <label for="theme-text">@Language["ThemeText"]</label>
+                        <input id="theme-text" type="color" @bind="_themeText" disabled="@_busy" />
+                    </div>
+                    <div class="color-input-group">
+                        <label for="theme-panel">@Language["ThemePanel"]</label>
+                        <input id="theme-panel" type="color" @bind="_themePanel" disabled="@_busy" />
+                    </div>
+                    <div class="color-input-group">
+                        <label for="theme-company-name">@Language["ThemeCompanyName"]</label>
+                        <input id="theme-company-name" type="color" @bind="_themeCompanyName" disabled="@_busy" />
+                    </div>
+                    <div class="color-input-group">
+                        <label for="theme-input-border">@Language["ThemeInputBorder"]</label>
+                        <input id="theme-input-border" type="color" @bind="_themeInputBorder" disabled="@_busy" />
+                    </div>
+                    <div class="color-input-group">
+                        <label for="theme-input-background">@Language["ThemeInputBackground"]</label>
+                        <input id="theme-input-background" type="color" @bind="_themeInputBackground" disabled="@_busy" />
+                    </div>
+                    <div class="color-input-group">
+                        <label for="theme-input-text">@Language["ThemeInputText"]</label>
+                        <input id="theme-input-text" type="color" @bind="_themeInputText" disabled="@_busy" />
+                    </div>
+                    <div class="color-input-group">
+                        <label for="theme-accent">@Language["ThemeAccent"]</label>
+                        <input id="theme-accent" type="color" @bind="_themeAccent" disabled="@_busy" />
+                    </div>
+                    <div class="color-input-group">
+                        <label for="theme-button-background">@Language["ThemeButtonBackground"]</label>
+                        <input id="theme-button-background" type="color" @bind="_themeButtonBackground" disabled="@_busy" />
+                    </div>
+                    <div class="color-input-group">
+                        <label for="theme-button-text">@Language["ThemeButtonText"]</label>
+                        <input id="theme-button-text" type="color" @bind="_themeButtonText" disabled="@_busy" />
+                    </div>
+                    <div class="color-input-group">
+                        <label for="theme-focus">@Language["ThemeFocus"]</label>
+                        <input id="theme-focus" type="color" @bind="_themeFocus" disabled="@_busy" />
+                    </div>
+                    <div class="color-input-group">
+                        <label for="theme-loading-track">@Language["ThemeLoadingTrack"]</label>
+                        <input id="theme-loading-track" type="color" @bind="_themeLoadingTrack" disabled="@_busy" />
+                    </div>
+                    <div class="color-input-group">
+                        <label for="theme-selection-background">@Language["ThemeSelectionBackground"]</label>
+                        <input id="theme-selection-background" type="color" @bind="_themeSelectionBackground" disabled="@_busy" />
+                    </div>
+                    <div class="color-input-group">
+                        <label for="theme-email-background">@Language["ThemeEmailBackground"]</label>
+                        <input id="theme-email-background" type="color" @bind="_themeEmailBackground" disabled="@_busy" />
+                    </div>
+                </div>
+                </div>
+                <div class="settings-actions">
+                    <button type="submit" class="app-button app-button-primary" disabled="@_busy"><MudIcon Icon="@Icons.Material.Filled.Save" Size="Size.Small" aria-hidden="true" />@Language["Save"]</button>
+                    <button type="button" class="app-button app-button-secondary" @onclick="ResetThemeAsync" disabled="@_busy">@Language["ResetTheme"]</button>
+                </div>
+                @if (_saved) { <p role="status">@Language["SettingsSaved"]</p> }
+            </form>
+        }
+        else if (_busy) { <p role="status">@Language["Loading"]</p> }
+    </div>
+}
+
+@code {
+    private string _name = "", _faviconUrl = "", _backgroundUrl = "", _defaultLanguage = "";
+    private string _themeText = ThemeDefaults.Text, _themePanel = ThemeDefaults.Panel, _themeCompanyName = ThemeDefaults.CompanyName, _themeInputBorder = ThemeDefaults.InputBorder, _themeInputBackground = ThemeDefaults.InputBackground, _themeInputText = ThemeDefaults.InputText;
+    private string _themeAccent = ThemeDefaults.Accent, _themeButtonBackground = ThemeDefaults.ButtonBackground, _themeButtonText = ThemeDefaults.ButtonText, _themeFocus = ThemeDefaults.Focus, _themeLoadingTrack = ThemeDefaults.LoadingTrack, _themeSelectionBackground = ThemeDefaults.SelectionBackground;
+    private string _themeEmailBackground = "#001735";
+    private string? _error, _validationError;
+    private bool _busy, _loaded, _saved, _disposed, _faviconError, _backgroundError;
+    private CancellationTokenSource _sessionCancellation = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        Session.Changed += OnSessionChanged;
+        Language.Changed += OnLanguageChanged;
+        if (Session.IsAdministrator) await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (!Session.IsAdministrator || _disposed || _busy) return;
+        var version = Session.Version;
+        var token = _sessionCancellation.Token;
+        _busy = true;
+        _error = null;
+        try
+        {
+            var settings = await Client.GetAsync(token);
+            if (version != Session.Version || !Session.IsAdministrator || _disposed) return;
+            SetFields(settings);
+            _loaded = true;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception exception) when (exception is HttpRequestException or AdministrationException or System.Text.Json.JsonException or TaskCanceledException)
+        {
+            Logger.LogWarning(exception, "Unable to load settings.");
+            if (version == Session.Version && !_disposed) _error = ErrorKey(exception);
+        }
+        finally { if (version == Session.Version && !_disposed) _busy = false; }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (!Session.IsAdministrator || _disposed || _busy) return;
+        _validationError = string.IsNullOrWhiteSpace(_name) || _name.Length > 100 || _name.Any(char.IsControl) ? "CompanyNameInvalid" : null;
+        _faviconError = !SiteBranding.IsValidUrl(_faviconUrl);
+        _backgroundError = !SiteBranding.IsValidUrl(_backgroundUrl);
+        if (_validationError is not null || _faviconError || _backgroundError) return;
+        var version = Session.Version;
+        var token = _sessionCancellation.Token;
+        _busy = true;
+        _error = null;
+        _saved = false;
+        try
+        {
+            var settings = await Client.UpdateAsync(new SiteSettings(_name, _faviconUrl, _backgroundUrl, _defaultLanguage,
+                _themeText, _themePanel, _themeCompanyName, _themeInputBorder, _themeInputBackground, _themeInputText,
+                _themeAccent, _themeButtonBackground, _themeButtonText, _themeFocus, _themeLoadingTrack, _themeSelectionBackground,
+                _themeEmailBackground), token);
+            if (version != Session.Version || !Session.IsAdministrator || _disposed) return;
+            Branding.Set(settings.CompanyName, settings.FaviconUrl, settings.LoginBackgroundUrl, settings.DefaultLanguage);
+            await JS.InvokeVoidAsync("harvBranding.apply", settings.FaviconUrl, settings.LoginBackgroundUrl);
+            await SiteBranding.ApplyThemeAsync(JS, settings);
+            await Language.SetDefaultAsync(settings.DefaultLanguage);
+            if (version != Session.Version || !Session.IsAdministrator || _disposed) return;
+            SetFields(settings);
+            _saved = true;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception exception) when (exception is HttpRequestException or AdministrationException or System.Text.Json.JsonException or TaskCanceledException or InvalidOperationException or JSException)
+        {
+            Logger.LogWarning(exception, "Unable to save settings.");
+            if (version == Session.Version && !_disposed) _error = ErrorKey(exception);
+        }
+        finally { if (version == Session.Version && !_disposed) _busy = false; }
+    }
+
+    private async Task ResetThemeAsync()
+    {
+        if (_busy || _disposed || !Session.IsAdministrator) return;
+        var version = Session.Version;
+        _busy = true;
+        _error = null;
+        _saved = false;
+        try
+        {
+            var colors = await JS.InvokeAsync<string[]>("harvBranding.getDefaultThemeColors");
+            if (_disposed || version != Session.Version || !Session.IsAdministrator) return;
+            if (colors is null || colors.Length != 13 || colors.Any(color => !Harv.Edc.Contracts.Settings.ThemeColor.IsValid(color)))
+                throw new InvalidOperationException("The original theme contains invalid colors.");
+            (_themeText, _themePanel, _themeCompanyName, _themeInputBorder, _themeInputBackground, _themeInputText,
+                _themeAccent, _themeButtonBackground, _themeButtonText, _themeFocus, _themeLoadingTrack, _themeSelectionBackground,
+                _themeEmailBackground) = (colors[0], colors[1], colors[2], colors[3], colors[4], colors[5], colors[6], colors[7], colors[8], colors[9], colors[10], colors[11], colors[12]);
+        }
+        catch (Exception exception) when (exception is JSException or InvalidOperationException or System.Text.Json.JsonException)
+        {
+            Logger.LogWarning(exception, "Unable to read the original theme colors.");
+            if (!_disposed && version == Session.Version) _error = "ResetThemeFailed";
+            return;
+        }
+        finally { if (version == Session.Version && !_disposed) _busy = false; }
+
+        await SaveAsync();
+    }
+
+    private void SetFields(SiteSettings settings)
+    {
+        _name = settings.CompanyName;
+        _faviconUrl = settings.FaviconUrl;
+        _backgroundUrl = settings.LoginBackgroundUrl;
+        _defaultLanguage = settings.DefaultLanguage;
+        _themeText = settings.ThemeText;
+        _themePanel = settings.ThemePanel;
+        _themeCompanyName = settings.ThemeCompanyName;
+        _themeInputBorder = settings.ThemeInputBorder;
+        _themeInputBackground = settings.ThemeInputBackground;
+        _themeInputText = settings.ThemeInputText;
+        _themeAccent = settings.ThemeAccent;
+        _themeButtonBackground = settings.ThemeButtonBackground;
+        _themeButtonText = settings.ThemeButtonText;
+        _themeFocus = settings.ThemeFocus;
+        _themeLoadingTrack = settings.ThemeLoadingTrack;
+        _themeSelectionBackground = settings.ThemeSelectionBackground;
+        _themeEmailBackground = settings.ThemeEmailBackground ?? "#001735";
+    }
+
+    private static string ErrorKey(Exception exception) => exception is AdministrationException { StatusCode: HttpStatusCode.Forbidden } ? "Forbidden" :
+        exception is AdministrationException { StatusCode: HttpStatusCode.Unauthorized } ? "SessionExpired" : "AdministrationError";
+    private void OnLanguageChanged() => _ = InvokeAsync(StateHasChanged);
+    private void OnSessionChanged() => _ = InvokeAsync(async () =>
+    {
+        if (_disposed) return;
+        _sessionCancellation.Cancel();
+        _sessionCancellation.Dispose();
+        _sessionCancellation = new();
+        _loaded = _busy = _saved = _faviconError = _backgroundError = false;
+        _name = _faviconUrl = _backgroundUrl = _defaultLanguage = "";
+        _themeText = ThemeDefaults.Text;
+        _themePanel = ThemeDefaults.Panel;
+        _themeCompanyName = ThemeDefaults.CompanyName;
+        _themeInputBorder = ThemeDefaults.InputBorder;
+        _themeInputBackground = ThemeDefaults.InputBackground;
+        _themeInputText = ThemeDefaults.InputText;
+        _themeAccent = ThemeDefaults.Accent;
+        _themeButtonBackground = ThemeDefaults.ButtonBackground;
+        _themeButtonText = ThemeDefaults.ButtonText;
+        _themeFocus = ThemeDefaults.Focus;
+        _themeLoadingTrack = ThemeDefaults.LoadingTrack;
+        _themeSelectionBackground = ThemeDefaults.SelectionBackground;
+        _themeEmailBackground = "#001735";
+        _error = _validationError = null;
+        StateHasChanged();
+        if (Session.IsAdministrator) await LoadAsync();
+        if (!_disposed) StateHasChanged();
+    });
+    public void Dispose()
+    {
+        _disposed = true;
+        Session.Changed -= OnSessionChanged;
+        Language.Changed -= OnLanguageChanged;
+        _sessionCancellation.Cancel();
+        _sessionCancellation.Dispose();
+    }
+}

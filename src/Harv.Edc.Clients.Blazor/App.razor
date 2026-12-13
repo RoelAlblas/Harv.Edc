@@ -1,0 +1,64 @@
+﻿@inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
+@inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
+@inject ILogger<App> Logger
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+@if (_ready)
+{
+    <Router AppAssembly="@typeof(App).Assembly" NotFoundPage="typeof(Pages.NotFound)">
+        <Found Context="routeData">
+            <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)"/>
+            <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+        </Found>
+    </Router>
+}
+else
+{
+    <main class="login-page">
+        <section class="login-content" role="status" aria-label="@(_failed ? null : Language["Loading"])">
+            @if (_failed)
+            {
+                <p role="alert">@Language["BrandingLoadFailed"]</p>
+                <button class="app-button app-button-login login-button" type="button" @onclick="LoadBrandingAsync"><MudIcon Icon="@Icons.Material.Filled.Refresh" Size="Size.Small" aria-hidden="true" />@Language["Retry"]</button>
+            }
+        </section>
+    </main>
+}
+
+@code {
+    private bool _failed, _ready;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await LoadBrandingAsync();
+            StateHasChanged();
+        }
+    }
+
+    private async Task LoadBrandingAsync()
+    {
+        _failed = false;
+        try
+        {
+            var current = new Uri(Navigation.Uri);
+            var login = Navigation.ToAbsoluteUri("login");
+            if (string.Equals(current.AbsolutePath, login.AbsolutePath, StringComparison.OrdinalIgnoreCase) &&
+                !string.IsNullOrEmpty(current.Query))
+                await JS.InvokeVoidAsync("history.replaceState", null, "", login.ToString());
+
+            var settings = await Branding.LoadAsync();
+            await JS.InvokeVoidAsync("harvBranding.apply", Branding.FaviconUrl, Branding.LoginBackgroundUrl);
+            await Harv.Edc.Clients.Blazor.Branding.SiteBranding.ApplyThemeAsync(JS, settings);
+            await Language.ApplyDefaultAsync(Branding.DefaultLanguage);
+            _ready = true;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or InvalidOperationException or JSException)
+        {
+            Logger.LogError(exception, "Unable to initialize the site or load public company branding.");
+            _failed = true;
+        }
+    }
+}

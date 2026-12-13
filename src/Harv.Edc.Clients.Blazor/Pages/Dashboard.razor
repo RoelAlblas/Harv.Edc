@@ -1,0 +1,138 @@
+@implements IDisposable
+@inject Harv.Edc.Clients.Blazor.Administration.AdministrationClient Client
+@inject Harv.Edc.Clients.Blazor.Projects.ProjectsClient ProjectsClient
+@inject Harv.Edc.Clients.Blazor.Authentication.LoginSession Session
+@inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
+@inject ILogger<Dashboard> Logger
+@using Harv.Edc.Clients.Blazor.Projects
+
+<div class="administration-page">
+    <header class="administration-header">
+        <div><h1 class="administration-title"><MudIcon Icon="@Icons.Material.Filled.Dashboard" Size="Size.Large" aria-hidden="true" /><span>@Language["Overview"]</span></h1><p>@Language["DashboardDescription"]</p></div>
+    </header>
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" role="alert" Class="mb-4">@Language[_error] <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Refresh" OnClick="LoadAsync">@Language["Retry"]</MudButton></MudAlert>
+    }
+
+    <MudGrid>
+        @if (Session.IsAdministrator)
+        {
+        <MudItem xs="12" sm="6" md="4">
+            <MudPaper Class="pa-5 dashboard-card" Elevation="1">
+                <div class="dashboard-card-icon"><MudIcon Icon="@Icons.Material.Filled.People" Size="Size.Large" /></div>
+                <div>
+                    <p class="dashboard-card-label">@Language["Users"]</p>
+                    @if (_loading)
+                    {
+                        <MudProgressCircular Size="Size.Small" Indeterminate="true" aria-label="@Language["Users"]" />
+                    }
+                    else
+                    {
+                        <p class="dashboard-card-value">@(_userCount?.ToString("N0") ?? "–")</p>
+                    }
+                    <p class="dashboard-card-hint">@Language["UsersMetricHint"]</p>
+                    <MudLink Href="/admin/users">@Language["ViewUsers"]</MudLink>
+                </div>
+            </MudPaper>
+        </MudItem>
+        }
+        @if (Session.HasPermission("projects.view"))
+        {
+        <MudItem xs="12" sm="6" md="4">
+            <MudPaper Class="pa-5 dashboard-card" Elevation="1">
+                <div class="dashboard-card-icon"><MudIcon Icon="@Icons.Material.Filled.Folder" Size="Size.Large" /></div>
+                <div>
+                    <p class="dashboard-card-label">@Language["Projects"]</p>
+                    @if (_loading)
+                    {
+                        <MudProgressCircular Size="Size.Small" Indeterminate="true" aria-label="@Language["Projects"]" />
+                    }
+                    else
+                    {
+                        <p class="dashboard-card-value">@(_projectCount?.ToString("N0") ?? "–")</p>
+                    }
+                    <p class="dashboard-card-hint">@Language["ProjectsMetricHint"]</p>
+                    <MudLink Href="/projects">@Language["ViewProjects"]</MudLink>
+                </div>
+            </MudPaper>
+        </MudItem>
+        }
+    </MudGrid>
+</div>
+
+@code {
+    private int? _userCount;
+    private int? _projectCount;
+    private bool _loading = true;
+    private string? _error;
+    private CancellationTokenSource? _loadCancellation;
+    private bool _disposed;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Language.Changed += OnLanguageChanged;
+        Session.Changed += OnSessionChanged;
+        if (Session.IsAdministrator || Session.HasPermission("projects.view")) await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if ((!Session.IsAdministrator && !Session.HasPermission("projects.view")) || _disposed) return;
+        _loadCancellation?.Cancel();
+        var cancellation = new CancellationTokenSource();
+        _loadCancellation = cancellation;
+        var token = Session.Token;
+        _loading = true;
+        _error = null;
+        try
+        {
+            if (Session.IsAdministrator)
+            {
+                var userCount = await Client.CountUsersAsync(cancellation.Token);
+                if (!cancellation.IsCancellationRequested && Session.Token == token && Session.IsAdministrator) _userCount = userCount;
+            }
+            if (Session.HasPermission("projects.view"))
+            {
+                var projectCount = await ProjectsClient.LoadPageAsync(new Harv.Edc.Clients.Blazor.Projects.ProjectQuery(1, 1), cancellation.Token);
+                if (!cancellation.IsCancellationRequested && Session.Token == token && Session.HasPermission("projects.view")) _projectCount = projectCount.TotalCount;
+            }
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+        catch (Exception exception) when (exception is HttpRequestException or Harv.Edc.Clients.Blazor.Administration.AdministrationException or System.Text.Json.JsonException or TaskCanceledException)
+        {
+            Logger.LogWarning(exception, "The dashboard metrics could not be loaded.");
+            if (!cancellation.IsCancellationRequested && Session.Token == token && (Session.IsAdministrator || Session.HasPermission("projects.view")))
+                _error = exception is Harv.Edc.Clients.Blazor.Administration.AdministrationException { StatusCode: System.Net.HttpStatusCode.Forbidden } ? "Forbidden" :
+                    exception is Harv.Edc.Clients.Blazor.Administration.AdministrationException { StatusCode: System.Net.HttpStatusCode.Unauthorized } ? "SessionExpired" : "AdministrationError";
+        }
+        finally
+        {
+            if (ReferenceEquals(_loadCancellation, cancellation)) { _loadCancellation = null; _loading = false; }
+            cancellation.Dispose();
+        }
+    }
+
+    private void OnLanguageChanged() => _ = InvokeAsync(StateHasChanged);
+    private void OnSessionChanged() => _ = InvokeAsync(async () =>
+    {
+        if (_disposed) return;
+        _loadCancellation?.Cancel();
+        _userCount = null;
+        _projectCount = null;
+        _error = null;
+        _loading = true;
+        StateHasChanged();
+        if (Session.IsAdministrator || Session.HasPermission("projects.view")) await LoadAsync();
+        if (!_disposed) StateHasChanged();
+    });
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _loadCancellation?.Cancel();
+        Language.Changed -= OnLanguageChanged;
+        Session.Changed -= OnSessionChanged;
+    }
+}

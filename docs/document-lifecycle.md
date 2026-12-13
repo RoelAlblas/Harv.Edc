@@ -1,0 +1,530 @@
+# Document Lifecycle
+
+## Purpose
+
+This document describes the lifecycle of a Controlled Document in the Electronic Document Control (EDC) system.
+
+The lifecycle defines how a document progresses from creation to archival and which business rules apply to each status.
+
+---
+
+# Lifecycle Overview
+
+```text
+Draft ─────┬──> In Review
+           │       │
+           │       ▼
+           │    Approved
+           │       │
+           │       ▼
+           │    Released
+           │       │
+           │       ▼
+           │    Obsolete
+           │       │
+           │       ▼
+           │    Archived
+           │
+           └──> Cancelled (terminal)
+```
+
+---
+
+# States
+
+## Draft
+
+### Description
+
+The Revision is being authored or modified.
+
+### Allowed Actions
+
+- Edit metadata
+- Upload files
+- Cancel the draft Revision
+- Start a Review
+
+### Not Allowed
+
+- Release
+- Distribution
+
+### Exit Criteria
+
+- Review is started
+- Cancellation is requested; the Revision is retained in the audit trail
+
+---
+
+## Cancelled
+
+### Description
+
+The Draft Revision has been cancelled and is retained for audit and traceability.
+
+### Allowed Actions
+
+- View
+- Audit
+
+### Not Allowed
+
+- Edit
+- Start a Review
+- Approve or release
+
+Cancelled is a terminal status; the Revision cannot be reactivated.
+
+---
+
+## In Review
+
+### Description
+
+The Revision is reviewed by one or more Reviewers.
+
+### Allowed Actions
+
+- Add comments
+- Respond to comments
+- Accept the Review
+- Reject the Review
+
+### Not Allowed
+
+- Release
+- Distribution
+
+### Exit Criteria
+
+All required Reviews are complete.
+
+### Next States
+
+```text
+Approved
+Draft
+```
+
+---
+
+## Approved
+
+### Description
+
+The Revision has been substantively approved and is ready for publication.
+
+### Allowed Actions
+
+- Start Approval Workflow
+- Release
+
+### Not Allowed
+
+- Modify document content
+
+### Exit Criteria
+
+All Approval Steps have been completed successfully.
+
+---
+
+## Released
+
+### Description
+
+The Revision has been officially published and is operationally active.
+
+### Allowed Actions
+
+- Distribution
+- View
+- Download
+
+### Not Allowed
+
+- Modify content
+- Delete
+
+### Exit Criteria
+
+A new Revision is Released.
+
+---
+
+## Obsolete
+
+### Description
+
+The Revision has been replaced by a newer Released Revision.
+
+### Allowed Actions
+
+- View
+- Download
+- Audit
+
+### Not Allowed
+
+- Edit
+- Release again
+
+### Exit Criteria
+
+The Retention Policy end date has been reached.
+
+---
+
+## Archived
+
+### Description
+
+The Revision has been permanently archived.
+
+### Allowed Actions
+
+- View historical records
+- Audit
+
+### Not Allowed
+
+- Modify
+- Reactivate
+
+---
+
+# State Transitions
+
+## Draft → In Review
+
+### Trigger
+
+Review Started
+
+### Preconditions
+
+- At least one file is present
+- Required metadata is complete
+
+---
+
+## Draft → Cancelled
+
+### Trigger
+
+Cancellation Requested
+
+### Preconditions
+
+- The Revision is in Draft
+
+### Result
+
+The Revision and its audit trail are retained; no physical deletion takes place.
+
+---
+
+## In Review → Draft
+
+### Trigger
+
+Review Rejected
+
+### Reason
+
+Reviewers have substantive comments that must be addressed first.
+
+---
+
+## In Review → Approved
+
+### Trigger
+
+Review Completed
+
+### Preconditions
+
+- All required Reviews are complete
+- No Review Comments remain open
+
+---
+
+## Approved → Released
+
+### Trigger
+
+Release Requested
+
+### Preconditions
+
+- The Approval Workflow is complete
+- No Approval Steps remain open
+
+---
+
+## Released → Obsolete
+
+### Trigger
+
+New Revision Released
+
+### Preconditions
+
+- The new Revision has reached Released status
+
+### Result
+
+The previous Released Revision automatically becomes Obsolete.
+
+---
+
+## Obsolete → Archived
+
+### Trigger
+
+Retention Expired
+
+### Preconditions
+
+- The retention period has expired
+
+---
+
+# Business Rules
+
+## BR-001
+
+A Controlled Document must contain at least one Revision.
+
+---
+
+## BR-002
+
+A Revision is always in exactly one status.
+
+---
+
+## BR-003
+
+A Released Revision is immutable.
+
+Users may no longer make substantive changes.
+
+---
+
+## BR-004
+
+Only one Released Revision may be active per Controlled Document.
+
+### Example
+
+```text
+Document
+ ├─ Revision A (Obsolete)
+ ├─ Revision B (Obsolete)
+ └─ Revision C (Released)
+```
+
+---
+
+## BR-005
+
+An Approval Workflow can only be started for an Approved Revision.
+
+---
+
+## BR-006
+
+A Revision with open Review Comments cannot be approved.
+
+---
+
+## BR-007
+
+All required Approval Steps must be completed successfully before a Revision can be Released.
+
+---
+
+## BR-008
+
+Every status change is recorded in the Audit Trail.
+
+---
+
+## BR-009
+
+A Released Revision cannot return directly to Draft.
+
+### Correct Flow
+
+```text
+Released
+    ↓
+New Draft Revision
+    ↓
+Review
+    ↓
+Approval
+    ↓
+Release
+```
+
+---
+
+## BR-010
+
+All distributions must always refer to a specific Revision.
+
+They must never refer to a Document without a revision number.
+
+---
+
+## BR-011
+
+A Controlled Document or Revision is never permanently deleted through normal business operations. A request to remove a Draft Revision changes its status to `Cancelled`; the Revision and its audit trail are retained.
+
+---
+
+# Lifecycle Events
+
+## Document Created
+
+A new Controlled Document has been created.
+
+---
+
+## Revision Created
+
+A new Revision has been added.
+
+---
+
+## Review Started
+
+The Review process has started.
+
+---
+
+## Comment Added
+
+A Review Comment has been added.
+
+---
+
+## Review Rejected
+
+The Review was rejected.
+
+---
+
+## Review Completed
+
+The Review was completed successfully.
+
+---
+
+## Approval Requested
+
+The Approval process has started.
+
+---
+
+## Approval Granted
+
+The Approval Step has been completed successfully.
+
+---
+
+## Approval Rejected
+
+The Approval Step was rejected.
+
+---
+
+## Revision Released
+
+The Revision has been officially released.
+
+---
+
+## Revision Obsoleted
+
+The Revision has been replaced by a newer version.
+
+---
+
+## Revision Archived
+
+The Revision has been archived.
+
+---
+
+# Example Scenario
+
+```text
+Controlled Document
+    │
+    ▼
+Revision A
+    │
+    ▼
+Draft
+    │
+    ▼
+In Review
+    │
+    ▼
+Approved
+    │
+    ▼
+Released
+    │
+    ▼
+Obsolete
+```
+
+Later:
+
+```text
+Revision B
+    │
+    ▼
+Draft
+    │
+    ▼
+In Review
+    │
+    ▼
+Approved
+    │
+    ▼
+Released
+```
+
+This automatically results in:
+
+```text
+Revision A → Obsolete
+```
+
+and
+
+```text
+Revision B → Released
+```
+
+---
+
+# Future Extensions
+
+Possible future lifecycle states:
+
+```text
+Superseded
+Withdrawn
+Pending Approval
+Pending Distribution
+```
+
+These are currently out of scope for version 1.

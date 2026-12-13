@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>Harv.Edc.Api-LocalDevelopment</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.0" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.Extensions.Validation" Version="11.0.0" />
+    <PackageReference Include="Scalar.AspNetCore" Version="3.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Harv.Edc.Application\Harv.Edc.Application.csproj" />
+    <ProjectReference Include="..\Harv.Edc.BuildingBlocks\Harv.Edc.BuildingBlocks.csproj" />
+    <ProjectReference Include="..\Harv.Edc.Infrastructure\Harv.Edc.Infrastructure.csproj" />
+    <ProjectReference Include="..\Harv.Edc.Contracts\Harv.Edc.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

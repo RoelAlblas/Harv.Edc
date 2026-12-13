@@ -1,0 +1,46 @@
+using Harv.Edc.Api.Features.Auth.IssueToken;
+using Harv.Edc.Api.Features.Auth.RequestLoginLink;
+using Harv.Edc.Api.Features.Authorization;
+using Harv.Edc.Api.Features.Projects;
+using Harv.Edc.Api.Features.Settings;
+using Harv.Edc.Api.Features.Users;
+
+namespace Harv.Edc.Api.Features;
+
+public static class ApiEndpoints
+{
+    public static IEndpointRouteBuilder MapApiEndpoints(this IEndpointRouteBuilder routes)
+    {
+        var auth = routes.MapGroup("/api/auth").WithTags("Auth").AllowAnonymous();
+        RequestLoginLinkEndpoint.Map(auth);
+        IssueTokenEndpoint.Map(auth);
+
+        var projects = routes.MapGroup("/api/projects")
+            .WithTags("Projects")
+            .RequireAuthorization();
+        ProjectEndpoints.Map(projects);
+
+        UserEndpoints.MapSelfService(routes);
+        var users = routes.MapGroup("/api/users")
+            .WithTags("Users")
+            .RequireAuthorization(AuthorizationPolicies.AdminOnly);
+        UserEndpoints.Map(users);
+
+        var roles = routes.MapGroup("/api/roles")
+            .WithTags("Roles")
+            .RequireAuthorization(AuthorizationPolicies.AdminOnly);
+        var permissions = routes.MapGroup("/api/permissions")
+            .WithTags("Permissions")
+            .RequireAuthorization(AuthorizationPolicies.AdminOnly);
+        var rolePermissions = routes.MapGroup("/api/role-permissions")
+            .WithTags("Role permissions")
+            .RequireAuthorization(AuthorizationPolicies.AdminOnly);
+        var userRoles = routes.MapGroup("/api/user-roles")
+            .WithTags("User roles")
+            .RequireAuthorization(AuthorizationPolicies.AdminOnly);
+        AuthorizationEndpoints.Map(roles, permissions, rolePermissions, userRoles);
+        SettingsEndpoints.Map(routes);
+
+        return routes;
+    }
+}

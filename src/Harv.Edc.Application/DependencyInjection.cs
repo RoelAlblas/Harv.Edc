@@ -1,0 +1,45 @@
+using System.Reflection;
+using FluentValidation;
+using Harv.Edc.BuildingBlocks;
+using Harv.Edc.Application.Abstractions;
+using Harv.Edc.Application.Auth;
+using Harv.Edc.Application.Authorization;
+using Harv.Edc.Application.Projects;
+using Harv.Edc.Application.Settings;
+using Harv.Edc.Application.Users;
+using Harv.Edc.Application.Validation;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Harv.Edc.Application;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddApplication(this IServiceCollection services)
+    {
+        services.AddScoped<IDomainEventDispatcher, DomainEventDispatcher>();
+        services.AddScoped<IValidator<RequestLoginLinkInput>, RequestLoginLinkInputValidator>();
+        services.AddScoped<IValidator<TokenRequest>, TokenRequestValidator>();
+        services.AddScoped<IValidator<CreateProjectInput>, CreateProjectInputValidator>();
+        services.AddScoped<IValidator<PatchProjectInput>, PatchProjectInputValidator>();
+        services.AddScoped<IValidator<CreatePermissionInput>, CreatePermissionInputValidator>();
+        services.AddScoped<IValidator<UpdatePermissionInput>, UpdatePermissionInputValidator>();
+        services.AddScoped<IValidator<CreateRoleInput>, CreateRoleInputValidator>();
+        services.AddScoped<IValidator<UpdateRoleInput>, UpdateRoleInputValidator>();
+        services.AddScoped<IValidator<CreateRolePermissionInput>, CreateRolePermissionInputValidator>();
+        services.AddScoped<IValidator<UpdateRolePermissionInput>, UpdateRolePermissionInputValidator>();
+        services.AddScoped<IValidator<CreateUserRoleInput>, CreateUserRoleInputValidator>();
+        services.AddScoped<IValidator<UpdateUserRoleInput>, UpdateUserRoleInputValidator>();
+        services.AddScoped<IValidator<CreateUserInput>, CreateUserInputValidator>();
+        services.AddScoped<IValidator<UpdateUserInput>, UpdateUserInputValidator>();
+        services.AddScoped<IValidator<ListUsersInput>, ListUsersInputValidator>();
+        services.AddScoped<IValidator<ListRolesInput>, ListRolesInputValidator>();
+        services.AddScoped<IValidator<ListPermissionsInput>, ListPermissionsInputValidator>();
+        services.AddScoped<IValidator<ListUserRolesInput>, PagedInputValidator<ListUserRolesInput>>();
+        services.AddScoped<IValidator<ListRolePermissionsInput>, PagedInputValidator<ListRolePermissionsInput>>();
+        services.AddScoped<IValidator<UpdateCompanySettingsInput>, UpdateCompanySettingsValidator>();
+        services.AddScoped<IValidator<UpdateSiteSettingsInput>, UpdateSiteSettingsValidator>();
+        services.AddRequestHandlersFromAssembly(Assembly.GetExecutingAssembly());
+
+        return services;
+    }
+}

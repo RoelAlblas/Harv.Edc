@@ -1,0 +1,446 @@
+# Bounded Contexts
+
+## Overview
+
+The Electronic Document Control (EDC) domain is divided into multiple Bounded Contexts. Each context has its own language, responsibilities, and business rules.
+
+```text
++---------------------+
+|      Projects       |
++----------+----------+
+           |
+           v
++---------------------+
+| Document Management |
++----------+----------+
+           |
+           +------------------+
+           |                  |
+           v                  v
++----------------+   +----------------+
+|     Review     |   |   Distribution |
++--------+-------+   +-------+--------+
+         |                   |
+         v                   v
++----------------+
+|    Approval    |
++----------------+
+
+           |
+           v
+
++----------------+
+|   Compliance   |
++----------------+
+```
+
+---
+
+# Projects Context
+
+## Purpose
+
+Organize documents within projects.
+
+## Responsibilities
+
+- Project management
+- Project metadata
+- Customer information
+- Project status
+
+## Aggregates
+
+### Project
+
+```text
+Project
+ ├─ ProjectNumber
+ ├─ Name
+ ├─ Customer
+ └─ Status
+```
+
+## Domain Events
+
+```text
+ProjectCreated
+ProjectArchived
+```
+
+---
+
+# Document Management Context
+
+## Purpose
+
+Manage controlled documents and revisions.
+
+## Responsibilities
+
+- Document registration
+- Revision management
+- Metadata
+- Classification
+
+## Aggregates
+
+### ControlledDocument
+
+```text
+ControlledDocument
+ ├─ DocumentNumber
+ ├─ Title
+ ├─ Classification
+ └─ Revisions
+```
+
+### Revision
+
+```text
+Revision
+ ├─ RevisionNumber
+ ├─ Status
+ ├─ FileReference
+ └─ CreatedDate
+```
+
+## Domain Events
+
+```text
+DocumentCreated
+RevisionCreated
+RevisionUpdated
+RevisionReleased
+RevisionArchived
+```
+
+## Owned Concepts
+
+```text
+Document Number
+Revision Number
+Document Classification
+Document Status
+```
+
+---
+
+# Review Context
+
+## Purpose
+
+Conduct substantive reviews.
+
+## Responsibilities
+
+- Review workflows
+- Review tasks
+- Comment management
+
+## Aggregates
+
+### ReviewProcess
+
+```text
+ReviewProcess
+ ├─ RevisionId
+ ├─ Reviewers
+ └─ Status
+```
+
+### ReviewComment
+
+```text
+ReviewComment
+ ├─ Author
+ ├─ Text
+ └─ Status
+```
+
+## Domain Events
+
+```text
+ReviewStarted
+ReviewCompleted
+CommentAdded
+CommentClosed
+```
+
+## Owned Concepts
+
+```text
+Reviewer
+Review Comment
+Review Status
+```
+
+---
+
+# Approval Context
+
+## Purpose
+
+Provide formal approval of documents.
+
+## Responsibilities
+
+- Approval workflows
+- Approval steps
+- Decisions
+
+## Aggregates
+
+### ApprovalWorkflow
+
+```text
+ApprovalWorkflow
+ ├─ RevisionId
+ ├─ Steps
+ └─ Status
+```
+
+### ApprovalStep
+
+```text
+ApprovalStep
+ ├─ Approver
+ ├─ DueDate
+ └─ Decision
+```
+
+## Domain Events
+
+```text
+ApprovalRequested
+ApprovalGranted
+ApprovalRejected
+ApprovalWithdrawn
+```
+
+## Owned Concepts
+
+```text
+Approver
+Approval Step
+Approval Route
+Decision
+```
+
+---
+
+# Distribution Context
+
+## Purpose
+
+Distribute released documents.
+
+## Responsibilities
+
+- Distribution lists
+- Recipients
+- Receipt confirmations
+
+## Aggregates
+
+### DistributionPackage
+
+```text
+DistributionPackage
+ ├─ Documents
+ ├─ Recipients
+ └─ DistributionDate
+```
+
+### Receipt
+
+```text
+Receipt
+ ├─ Recipient
+ ├─ ReceivedAt
+ └─ Confirmed
+```
+
+## Domain Events
+
+```text
+DistributionCreated
+DocumentDelivered
+ReceiptConfirmed
+```
+
+## Owned Concepts
+
+```text
+Recipient
+Distribution List
+Receipt
+```
+
+---
+
+# Compliance Context
+
+## Purpose
+
+Auditability and regulatory compliance.
+
+## Responsibilities
+
+- Audit trails
+- Retention periods
+- History
+
+## Aggregates
+
+### AuditRecord
+
+```text
+AuditRecord
+ ├─ Timestamp
+ ├─ User
+ ├─ Event
+ └─ Details
+```
+
+### RetentionPolicy
+
+```text
+RetentionPolicy
+ ├─ Classification
+ ├─ RetentionPeriod
+ └─ ArchiveRules
+```
+
+## Domain Events
+
+```text
+AuditRecordCreated
+RetentionPolicyUpdated
+DocumentRetentionExpired
+```
+
+## Owned Concepts
+
+```text
+Audit Trail
+Retention Policy
+Regulatory Requirement
+```
+
+---
+
+# Context Relationships
+
+## Document Management -> Review
+
+```text
+RevisionCreated
+    ↓
+Review Started
+```
+
+Document Management provides a Revision to the Review context.
+
+---
+
+## Review -> Approval
+
+```text
+ReviewCompleted
+    ↓
+Approval Requested
+```
+
+A Review must be completed successfully before Approval can proceed.
+
+---
+
+## Approval -> Distribution
+
+```text
+ApprovalGranted
+    ↓
+RevisionReleased
+    ↓
+DistributionCreated
+```
+
+Only released documents may be distributed.
+
+---
+
+## All Contexts -> Compliance
+
+```text
+Any Domain Event
+      ↓
+Audit Record
+```
+
+Compliance records events from all contexts.
+
+---
+
+# Context Ownership Matrix
+
+| Concept | Owner Context |
+|----------|----------|
+| Project | Projects |
+| Controlled Document | Document Management |
+| Revision | Document Management |
+| Review | Review |
+| Review Comment | Review |
+| Approval Workflow | Approval |
+| Approval Step | Approval |
+| Distribution Package | Distribution |
+| Recipient | Distribution |
+| Audit Record | Compliance |
+| Retention Policy | Compliance |
+
+---
+
+# Future Contexts
+
+These contexts may be added later:
+
+## Notifications
+
+```text
+Email
+Reminder
+Subscription
+```
+
+## Organizations
+
+```text
+Company
+Department
+Team
+```
+
+## Identity & Access
+
+```text
+User
+Role
+Permission
+Group
+```
+
+## Electronic Signatures
+
+```text
+Signature
+Certificate
+Validation
+```
+
+## Change Management
+
+```text
+ChangeRequest
+ImpactAssessment
+ChangeApproval
+```

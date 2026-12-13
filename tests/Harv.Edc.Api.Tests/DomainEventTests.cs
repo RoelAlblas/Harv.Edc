@@ -1,0 +1,81 @@
+using Harv.Edc.Application;
+using Harv.Edc.Application.Abstractions;
+using Harv.Edc.Domain.Projects;
+using Harv.Edc.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Harv.Edc.Api.Tests;
+
+public sealed class DomainEventTests
+{
+    [Fact]
+    public async Task UnitOfWork_DispatchesProjectCreatedAfterSaveOnce()
+    {
+        var options = new DbContextOptionsBuilder<EdcDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new EdcDbContext(options);
+        var handler = new CaptureHandler(options);
+        var unit = new UnitOfWork(db, new DomainEventDispatcher([handler]));
+        var project = new Project("P-1", "Name", "Description");
+        db.Projects.Add(project);
+
+        await unit.SaveChangesAsync();
+        await unit.SaveChangesAsync();
+
+        Assert.Equal(project.Id, Assert.Single(handler.ProjectIds));
+        Assert.Empty(project.DomainEvents);
+    }
+
+    [Fact]
+    public async Task UnitOfWork_PropagatesHandlerFailureAfterPersistence()
+    {
+        var options = new DbContextOptionsBuilder<EdcDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new EdcDbContext(options);
+        var unit = new UnitOfWork(db, new DomainEventDispatcher([new FailingHandler()]));
+        var project = new Project("P-2", "Name", "Description");
+        db.Projects.Add(project);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => unit.SaveChangesAsync());
+
+        Assert.NotNull(await db.Projects.FindAsync(project.Id));
+        Assert.Empty(project.DomainEvents);
+    }
+
+    [Fact]
+    public async Task UnitOfWork_DoesNotDispatchWhenSaveIsCancelled()
+    {
+        var options = new DbContextOptionsBuilder<EdcDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new EdcDbContext(options);
+        var handler = new CaptureHandler(options);
+        var unit = new UnitOfWork(db, new DomainEventDispatcher([handler]));
+        var project = new Project("P-3", "Name", "Description");
+        db.Projects.Add(project);
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => unit.SaveChangesAsync(cancellation.Token));
+
+        Assert.Empty(handler.ProjectIds);
+        Assert.IsType<ProjectCreated>(Assert.Single(project.DomainEvents));
+    }
+
+    private sealed class CaptureHandler(DbContextOptions<EdcDbContext> options) : DomainEventHandler<ProjectCreated>
+    {
+        public List<Guid> ProjectIds { get; } = [];
+
+        protected override async Task HandleAsync(ProjectCreated domainEvent, CancellationToken cancellationToken)
+        {
+            await using var verification = new EdcDbContext(options);
+            Assert.NotNull(await verification.Projects.FindAsync([domainEvent.ProjectId], cancellationToken));
+            ProjectIds.Add(domainEvent.ProjectId);
+        }
+    }
+
+    private sealed class FailingHandler : DomainEventHandler<ProjectCreated>
+    {
+        protected override Task HandleAsync(ProjectCreated domainEvent, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("Handler failed.");
+    }
+}

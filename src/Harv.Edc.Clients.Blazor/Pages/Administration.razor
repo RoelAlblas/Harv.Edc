@@ -1,0 +1,301 @@
+@page "/admin/{Section}"
+@implements IDisposable
+@inject Harv.Edc.Clients.Blazor.Administration.AdministrationClient Client
+@inject Harv.Edc.Clients.Blazor.Authentication.LoginSession Session
+@inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
+@inject ILogger<Administration> Logger
+@inject IDialogService Dialogs
+@using Harv.Edc.Clients.Blazor.Administration
+@using Harv.Edc.Clients.Blazor.Components
+@using System.Net
+
+<PageTitle>@Language[TitleKey] - @Branding.CompanyName</PageTitle>
+@inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
+
+@if (!Session.IsAuthenticated)
+{
+    <main class="login-page"><section class="login-content"><h1>@Language["SignIn"]</h1><p>@Language["SessionExpired"]</p><a href="/">@Language["RequestLink"]</a></section></main>
+}
+else if (!IsValidSection)
+{
+    <h1>@Language["NotFound"]</h1>
+}
+else if (!Session.IsAdministrator)
+{
+    <h1>@Language["AccessDenied"]</h1>
+    <p role="alert">@Language["Forbidden"]</p>
+}
+else
+{
+    <div class="administration-page">
+        <header class="administration-header">
+            <div><h1 @ref="_pageHeading" tabindex="-1" class="administration-title"><MudIcon Icon="@AdministrationIcons.ForSection(Section)" Size="Size.Large" aria-hidden="true" /><span>@Language[TitleKey]</span></h1><p>@Language["AdminDescription"]</p></div>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Disabled="@(_busy || (IsAssignment && !_optionsLoaded))" OnClick="BeginCreate">@Language["Add"]</MudButton>
+        </header>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" role="alert" Class="mb-4">@Language[_error] <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Refresh" OnClick="ReloadAsync" Disabled="@_busy">@Language["Retry"]</MudButton></MudAlert>
+        }
+        @if (_editing)
+        {
+            <MudPaper Class="pa-5 mb-5" Elevation="1">
+                <form @onsubmit="SaveAsync" @onsubmit:preventDefault novalidate aria-labelledby="administration-editor-title">
+                    <h2 id="administration-editor-title" @ref="_editorHeading" tabindex="-1">@Language[_id is null ? "Add" : "Edit"] @Language[TitleKey]</h2>
+                    <div class="administration-fields">
+                        @if (IsAssignment)
+                        {
+                            <MudSelect T="Guid" Label="@Language[FirstLabel]" @bind-Value="_firstId" Required="true" Disabled="@_busy" Clearable="true" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter">
+                                <MudSelectItem T="Guid" Value="@Guid.Empty">@Language["Select"]</MudSelectItem>
+                                @foreach (var option in _options.First) { <MudSelectItem T="Guid" Value="@option.Id">@option.Label</MudSelectItem> }
+                            </MudSelect>
+                            <MudSelect T="Guid" Label="@Language[SecondLabel]" @bind-Value="_secondId" Required="true" Disabled="@_busy" Clearable="true" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter">
+                                <MudSelectItem T="Guid" Value="@Guid.Empty">@Language["Select"]</MudSelectItem>
+                                @foreach (var option in _options.Second) { <MudSelectItem T="Guid" Value="@option.Id">@option.Label</MudSelectItem> }
+                            </MudSelect>
+                        }
+                        else
+                        {
+                            <MudTextField T="string" Label="@Language[NameLabel]" @bind-Value="_name" Required="true" Disabled="@_busy" />
+                            <MudTextField T="string" Label="@Language[DetailLabel]" @bind-Value="_detail" Required="true" Disabled="@_busy" />
+                            @if (Section == "users")
+                            {
+                                <MudTextField T="string" Label="@Language["Username"]" @bind-Value="_extra" Required="true" Disabled="@_busy" />
+                                @if (_id is not null) { <MudSwitch T="bool" @bind-Value="_active" Color="Color.Primary" Disabled="@_busy">@Language["Active"]</MudSwitch> }
+                            }
+                            @if (Section == "roles") { <MudSwitch T="bool" @bind-Value="_systemRole" Color="Color.Primary" Disabled="@_busy">@Language["SystemRole"]</MudSwitch> }
+                        }
+                    </div>
+                    @if (_formError is not null) { <MudAlert Severity="Severity.Error" role="alert" Class="mt-3">@Language[_formError]</MudAlert> }
+                    <div class="administration-actions">
+                        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" Disabled="@_busy">@Language["Save"]</MudButton>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Close" Disabled="@_busy" OnClick="CancelEdit">@Language["Cancel"]</MudButton>
+                    </div>
+                </form>
+            </MudPaper>
+        }
+        <MudPaper Elevation="1" Class="administration-grid">
+            @if (!IsAssignment)
+            {
+                <div class="pa-3">
+                    <MudTextField T="string" Value="_search" ValueChanged="OnSearchChanged" Immediate="true" DebounceInterval="400" Label="@Language["Search"]" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                    @if (!string.IsNullOrEmpty(_search)) { <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Clear" OnClick="ClearSearchAsync">@Language["ClearSearch"]</MudButton> }
+                </div>
+            }
+            <MudDataGrid @key="(Section, Session.Version)" @ref="_grid" T="AdministrationRow" ServerData="LoadRowsAsync" SortMode="SortMode.Single" Filterable="false" ShowColumnOptions="false" Hover="true" Dense="true" TableAttributes="@GridAttributes">
+                <Columns>
+                    <PropertyColumn Property="x => x.Name" Title="@Language[NameLabel]" Sortable="@(!IsAssignment)" />
+                    <PropertyColumn Property="x => x.Detail" Title="@Language[DetailLabel]" Sortable="@(!IsAssignment)" />
+                    @if (Section == "users")
+                    {
+                        <PropertyColumn Property="x => x.Extra" Title="@Language["Username"]" />
+                        <TemplateColumn Title="@Language["Status"]" Sortable="false"><CellTemplate>@Language[context.Item.Active ? "Active" : "Inactive"]</CellTemplate></TemplateColumn>
+                    }
+                    @if (Section == "roles")
+                    {
+                        <TemplateColumn Title="@Language["SystemRole"]" Sortable="false"><CellTemplate>@Language[context.Item.IsSystemRole ? "Yes" : "No"]</CellTemplate></TemplateColumn>
+                    }
+                    <TemplateColumn Title="@Language["Actions"]" Sortable="false">
+                        <CellTemplate>
+                            <div class="administration-row-actions">
+                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" Disabled="@_busy" aria-label="@RowActionLabel("Edit", context.Item)" OnClick="@(() => BeginEdit(context.Item))" />
+                                @if (Section != "users") { <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Size="Size.Small" Color="Color.Error" Disabled="@_busy" aria-label="@RowActionLabel("Delete", context.Item)" OnClick="@(() => DeleteAsync(context.Item))" /> }
+                            </div>
+                        </CellTemplate>
+                    </TemplateColumn>
+                </Columns>
+                <LoadingContent><span role="status">@Language["Loading"]</span></LoadingContent>
+                <NoRecordsContent>@if (!_loadFailed) { @Language["NoRecords"] }</NoRecordsContent>
+                <PagerContent><MudDataGridPager T="AdministrationRow" RowsPerPageString="@Language["RowsPerPage"]" InfoFormat="@Language["PageInfo"]" /></PagerContent>
+            </MudDataGrid>
+        </MudPaper>
+    </div>
+}
+
+@code {
+    protected override void OnInitialized()
+    {
+        Language.Changed += OnLanguageChanged;
+        Session.Changed += OnSessionChanged;
+    }
+
+    private void OnLanguageChanged() => _ = InvokeAsync(StateHasChanged);
+    private void OnSessionChanged() => _ = InvokeAsync(() =>
+    {
+        if (_disposed) return;
+        _sessionCancellation.Cancel();
+        _sessionCancellation.Dispose();
+        _sessionCancellation = new CancellationTokenSource();
+        _editing = false;
+        _focusEditor = _focusPage = false;
+        _loadedSection = null;
+        OnParametersSet();
+        StateHasChanged();
+    });
+
+    public void Dispose()
+    {
+        _disposed = true;
+        Language.Changed -= OnLanguageChanged;
+        Session.Changed -= OnSessionChanged;
+        _sessionCancellation.Cancel();
+        _sessionCancellation.Dispose();
+    }
+
+    [Parameter] public string Section { get; set; } = "users";
+    private CancellationTokenSource _sessionCancellation = new();
+    private MudDataGrid<AdministrationRow>? _grid;
+    private ElementReference _pageHeading, _editorHeading;
+    private AdministrationOptions _options = AdministrationOptions.Empty;
+    private string? _loadedSection, _error, _formError, _search;
+    private bool _busy, _editing, _active = true, _systemRole, _optionsLoaded, _loadFailed;
+    private bool _focusEditor, _focusPage, _disposed;
+    private int _rowCount;
+    private Guid? _id;
+    private Guid _firstId, _secondId;
+    private string _name = "", _detail = "", _extra = "";
+    private bool IsValidSection => Section is "users" or "roles" or "permissions" or "user-roles" or "role-permissions";
+    private bool IsAssignment => Section is "user-roles" or "role-permissions";
+    private string TitleKey => Section switch { "users" => "Users", "roles" => "Roles", "permissions" => "Permissions", "user-roles" => "UserRoles", "role-permissions" => "RolePermissions", _ => "NotFound" };
+    private string FirstLabel => Section == "user-roles" ? "User" : "Role";
+    private string SecondLabel => Section == "user-roles" ? "Role" : "Permission";
+    private string NameLabel => IsAssignment ? FirstLabel : Section switch { "users" => "DisplayName", "roles" => "RoleName", _ => "PermissionKey" };
+    private string DetailLabel => IsAssignment ? SecondLabel : Section == "users" ? "Email" : "Description";
+    private Dictionary<string, object> GridAttributes => new() { ["aria-label"] = Language[TitleKey] };
+    private string RowActionLabel(string action, AdministrationRow row) => $"{Language[action]}: {row.Name} - {row.Detail}";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusEditor && _editing) { _focusEditor = false; await _editorHeading.FocusAsync(); }
+        else if (_focusPage) { _focusPage = false; await _pageHeading.FocusAsync(); }
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (_loadedSection != Section)
+        {
+            _loadedSection = Section;
+            _editing = false;
+            _options = AdministrationOptions.Empty;
+            _optionsLoaded = false;
+            _search = null;
+            _error = null;
+            _loadFailed = false;
+            _focusEditor = _focusPage = false;
+            _rowCount = 0;
+        }
+    }
+
+    private async Task<GridData<AdministrationRow>> LoadRowsAsync(GridState<AdministrationRow> state, CancellationToken cancellationToken)
+    {
+        var section = Section;
+        var version = Session.Version;
+        var empty = new GridData<AdministrationRow> { Items = [], TotalItems = 0 };
+        if (!Session.IsAdministrator || !IsValidSection) return empty;
+        using var requestCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _sessionCancellation.Token);
+        _error = null;
+        try
+        {
+            if (IsAssignment && !_optionsLoaded)
+            {
+                var options = await Client.LoadOptionsAsync(section, requestCancellation.Token);
+                if (Section != section || Session.Version != version || !Session.IsAdministrator) return empty;
+                _options = options;
+                _optionsLoaded = true;
+            }
+
+            var sort = state.SortDefinitions.FirstOrDefault();
+            var page = await Client.LoadPageAsync(section, new AdministrationQuery(state.Page + 1, state.PageSize, _search, SortKey(sort?.SortBy), sort?.Descending ?? false), _options, requestCancellation.Token);
+            if (Section != section || Session.Version != version || !Session.IsAdministrator) return empty;
+            _loadFailed = false;
+            _rowCount = page.Rows.Count;
+            return new GridData<AdministrationRow> { Items = page.Rows, TotalItems = page.TotalCount };
+        }
+        catch (OperationCanceledException) when (requestCancellation.IsCancellationRequested) { return empty; }
+        catch (Exception ex) when (IsRequestFailure(ex))
+        {
+            Logger.LogWarning(ex, "Could not load administration data for {Section}", section);
+            if (Section == section && Session.Version == version && Session.IsAdministrator) { _loadFailed = true; _error = ErrorKey(ex); }
+            return empty;
+        }
+        finally { if (!_disposed) _ = InvokeAsync(StateHasChanged); }
+    }
+
+    private string? SortKey(string? property) => (Section, property) switch
+    {
+        ("users", nameof(AdministrationRow.Name)) => "displayName",
+        ("users", nameof(AdministrationRow.Detail)) => "email",
+        ("users", nameof(AdministrationRow.Extra)) => "username",
+        ("roles", nameof(AdministrationRow.Name)) => "name",
+        ("roles", nameof(AdministrationRow.Detail)) => "description",
+        ("permissions", nameof(AdministrationRow.Name)) => "key",
+        ("permissions", nameof(AdministrationRow.Detail)) => "description",
+        _ => null
+    };
+
+    private async Task ReloadAsync()
+    {
+        if (_grid is not null) await _grid.ReloadServerData();
+    }
+
+    private async Task OnSearchChanged(string? value)
+    {
+        _search = value;
+        if (_grid is null) return;
+        if (_grid.CurrentPage != 0) _grid.NavigateTo(Page.First);
+        else await _grid.ReloadServerData();
+    }
+
+    private Task ClearSearchAsync() => OnSearchChanged(null);
+
+    private void BeginCreate() { _id = null; _name = _detail = _extra = ""; _active = true; _systemRole = false; _firstId = _secondId = Guid.Empty; _formError = null; _editing = _focusEditor = true; }
+    private void BeginEdit(AdministrationRow row) { _id = row.Id; _name = row.Name; _detail = row.Detail; _extra = row.Extra; _active = row.Active; _systemRole = row.IsSystemRole; _firstId = row.FirstId; _secondId = row.SecondId; _formError = null; _editing = _focusEditor = true; }
+    private void CancelEdit() { _editing = false; _focusEditor = false; _focusPage = true; }
+
+    private async Task SaveAsync()
+    {
+        if (_busy || !Session.IsAdministrator) return;
+        if ((IsAssignment && (_firstId == Guid.Empty || _secondId == Guid.Empty)) || (!IsAssignment && (string.IsNullOrWhiteSpace(_name) || string.IsNullOrWhiteSpace(_detail) || (Section == "users" && string.IsNullOrWhiteSpace(_extra))))) { _formError = "RequiredFields"; return; }
+        if (Section == "users" && !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(_detail)) { _formError = "EmailInvalid"; return; }
+        _busy = true;
+        _formError = null;
+        var section = Section;
+        var version = Session.Version;
+        try
+        {
+            await Client.SaveAsync(section, _id, _name, _detail, _extra, _active, _systemRole, _firstId, _secondId);
+            if (Section == section && Session.Version == version && Session.IsAdministrator) { CancelEdit(); await ReloadAsync(); }
+        }
+        catch (Exception ex) when (IsRequestFailure(ex))
+        {
+            Logger.LogWarning(ex, "Could not save administration data for {Section}", section);
+            if (Section == section && Session.Version == version && Session.IsAdministrator) _formError = ErrorKey(ex);
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task DeleteAsync(AdministrationRow row)
+    {
+        var section = Section;
+        var version = Session.Version;
+        if (_busy || !Session.IsAdministrator) return;
+        var parameters = new DialogParameters<ConfirmDeleteDialog> { { x => x.Text, string.Format(Language["ConfirmDeleteText"], row.Name, row.Detail) } };
+        var dialog = await Dialogs.ShowAsync<ConfirmDeleteDialog>(Language["ConfirmDelete"], parameters);
+        var result = await dialog.Result;
+        if (result is null || result.Canceled || Section != section || Session.Version != version || !Session.IsAdministrator) return;
+        _busy = true;
+        try { await Client.DeleteAsync(section, row.Id); if (Section == section && Session.Version == version && Session.IsAdministrator) { _focusPage = true; await ReloadAfterDeleteAsync(); } }
+        catch (Exception ex) when (IsRequestFailure(ex)) { Logger.LogWarning(ex, "Could not delete administration data for {Section}", section); if (Section == section && Session.Version == version && Session.IsAdministrator) _error = ErrorKey(ex); }
+        finally { _busy = false; }
+    }
+
+    private async Task ReloadAfterDeleteAsync()
+    {
+        if (_grid is null) return;
+        // Deleting the only row of the last page would otherwise leave an empty page.
+        if (_rowCount == 1 && _grid.CurrentPage > 0) _grid.NavigateTo(Page.Previous);
+        else await _grid.ReloadServerData();
+    }
+
+    private static bool IsRequestFailure(Exception ex) => ex is AdministrationException or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException;
+    private static string ErrorKey(Exception ex) => ex is AdministrationException { StatusCode: HttpStatusCode.Forbidden } ? "Forbidden" : ex is AdministrationException { StatusCode: HttpStatusCode.Unauthorized } ? "SessionExpired" : "AdministrationError";
+}

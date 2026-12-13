@@ -1,0 +1,11 @@
+@implements IDisposable
+@inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
+
+<img class="company-logo" src="theme/logo.svg" alt="" />
+<p class="company-name">@Branding.CompanyName</p>
+
+@code {
+    protected override void OnInitialized() => Branding.Changed += OnBrandingChanged;
+    private void OnBrandingChanged() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose() => Branding.Changed -= OnBrandingChanged;
+}

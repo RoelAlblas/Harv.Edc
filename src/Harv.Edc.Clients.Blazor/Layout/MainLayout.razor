@@ -1,0 +1,79 @@
+﻿@inherits LayoutComponentBase
+@implements IDisposable
+@inject Harv.Edc.Clients.Blazor.Authentication.LoginSession Session
+@inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
+@inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
+@inject NavigationManager Navigation
+@using Harv.Edc.Clients.Blazor.Administration
+
+<MudThemeProvider />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+@if (Session.IsAuthenticated)
+{
+    <div class="application-shell">
+        <aside class="application-sidebar">
+            <div class="application-brand"><CompanyBrand /></div>
+            <nav aria-label="@Language["Administration"]">
+                <NavLink href="/" Match="NavLinkMatch.All"><MudIcon Icon="@Icons.Material.Filled.Dashboard" Size="Size.Small" aria-hidden="true" /><span>@Language["Overview"]</span></NavLink>
+                <NavLink href="/projects"><MudIcon Icon="@Icons.Material.Filled.Folder" Size="Size.Small" aria-hidden="true" /><span>@Language["Projects"]</span></NavLink>
+                @if (Session.IsAdministrator)
+                {
+                <details class="nav-group" open="@IsAccessManagementRoute">
+                    <summary>@Language["AccessManagement"]</summary>
+                    <NavLink href="/admin/users"><MudIcon Icon='@AdministrationIcons.ForSection("users")' Size="Size.Small" aria-hidden="true" /><span>@Language["Users"]</span></NavLink>
+                    <NavLink href="/admin/roles"><MudIcon Icon='@AdministrationIcons.ForSection("roles")' Size="Size.Small" aria-hidden="true" /><span>@Language["Roles"]</span></NavLink>
+                    <NavLink href="/admin/permissions"><MudIcon Icon='@AdministrationIcons.ForSection("permissions")' Size="Size.Small" aria-hidden="true" /><span>@Language["Permissions"]</span></NavLink>
+                    <NavLink href="/admin/user-roles"><MudIcon Icon='@AdministrationIcons.ForSection("user-roles")' Size="Size.Small" aria-hidden="true" /><span>@Language["UserRoles"]</span></NavLink>
+                    <NavLink href="/admin/role-permissions"><MudIcon Icon='@AdministrationIcons.ForSection("role-permissions")' Size="Size.Small" aria-hidden="true" /><span>@Language["RolePermissions"]</span></NavLink>
+                </details>
+                <NavLink href="/admin/settings"><MudIcon Icon="@Icons.Material.Filled.Settings" Size="Size.Small" aria-hidden="true" /><span>@Language["Settings"]</span></NavLink>
+                }
+            </nav>
+            <div class="application-sidebar-footer">
+                <LanguageSelector OnChanged="StateHasChanged" />
+                <button type="button" class="app-button app-button-inverse application-signout" @onclick="SignOut"><MudIcon Icon="@Icons.Material.Filled.Logout" Size="Size.Small" aria-hidden="true" />@Language["SignOut"]</button>
+            </div>
+        </aside>
+        <main class="application-main">@Body</main>
+    </div>
+}
+else
+{
+    @Body
+}
+
+@code {
+    private bool IsAccessManagementRoute
+    {
+        get
+        {
+            var path = new Uri(Navigation.Uri).AbsolutePath.TrimEnd('/');
+            return new[] { "/admin/users", "/admin/roles", "/admin/permissions", "/admin/user-roles", "/admin/role-permissions" }
+                .Contains(path, StringComparer.OrdinalIgnoreCase);
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnSessionChanged;
+        Language.Changed += OnLanguageChanged;
+    }
+
+    private void OnSessionChanged() => _ = InvokeAsync(StateHasChanged);
+    private void OnLanguageChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Session.Changed -= OnSessionChanged;
+        Language.Changed -= OnLanguageChanged;
+    }
+
+    private void SignOut()
+    {
+        Session.SignOut();
+        Navigation.NavigateTo("/", forceLoad: false);
+    }
+}

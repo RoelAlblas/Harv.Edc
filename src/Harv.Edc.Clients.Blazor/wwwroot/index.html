@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Sign in</title>
+    <base href="/" />
+    <link rel="icon" id="site-favicon" href="theme/favicon.svg" />
+    <link rel="preload" id="webassembly" />
+    <link rel="stylesheet" href="_content/MudBlazor/MudBlazor.min.css" />
+    <link rel="stylesheet" href="css/app.css" />
+    <link rel="stylesheet" href="theme/theme.css" />
+    <!-- If you add any scoped CSS files, uncomment the following to load them
+    <link href="Harv.Edc.Clients.Blazor.styles.css" rel="stylesheet" /> -->
+    <script type="importmap"></script>
+</head>
+
+<body>
+    <div id="app">
+        <main class="login-page">
+            <section class="login-content" role="status" aria-label="Loading application">
+                <div class="loading-indicator" aria-hidden="true">
+                    <svg class="loading-progress">
+                        <circle r="40%" cx="50%" cy="50%" />
+                        <circle r="40%" cx="50%" cy="50%" />
+                    </svg>
+                    <div class="loading-progress-text"></div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <div id="blazor-error-ui">
+        <span id="startup-error-text">An unhandled error has occurred.</span>
+        <a href="." class="reload">Reload</a>
+        <span class="dismiss">🗙</span>
+    </div>
+    <script src="language.js"></script>
+    <script src="_content/MudBlazor/MudBlazor.min.js"></script>
+    <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
+</body>
+
+</html>

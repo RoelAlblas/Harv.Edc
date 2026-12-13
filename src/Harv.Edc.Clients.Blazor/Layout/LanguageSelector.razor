@@ -1,0 +1,32 @@
+@inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
+
+<div class="language-selector" role="group" aria-label="@Language["Language"]">
+    <button class="language-button" type="button" title="English" aria-label="English" lang="en"
+            aria-pressed="@(Language.Current == "en")" @onclick='() => ChangeAsync("en")'>
+        <svg class="language-flag" viewBox="0 0 60 30" aria-hidden="true" focusable="false">
+            <path fill="#012169" d="M0 0h60v30H0z" />
+            <path stroke="#fff" stroke-width="6" d="M0 0l60 30M60 0L0 30" />
+            <path stroke="#c8102e" stroke-width="2" d="M0 0l60 30M60 0L0 30" />
+            <path stroke="#fff" stroke-width="10" d="M30 0v30M0 15h60" />
+            <path stroke="#c8102e" stroke-width="6" d="M30 0v30M0 15h60" />
+        </svg>
+    </button>
+    <button class="language-button" type="button" title="Nederlands" aria-label="Nederlands" lang="nl"
+            aria-pressed="@(Language.Current == "nl")" @onclick='() => ChangeAsync("nl")'>
+        <svg class="language-flag" viewBox="0 0 60 30" aria-hidden="true" focusable="false">
+            <path fill="#ae1c28" d="M0 0h60v10H0z" />
+            <path fill="#fff" d="M0 10h60v10H0z" />
+            <path fill="#21468b" d="M0 20h60v10H0z" />
+        </svg>
+    </button>
+</div>
+
+@code {
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private async Task ChangeAsync(string language)
+    {
+        await Language.SetAsync(language);
+        await OnChanged.InvokeAsync();
+    }
+}

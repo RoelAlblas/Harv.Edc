@@ -1,0 +1,56 @@
+<Solution>
+  <Folder Name="/docs/">
+    <File Path="docs/bounded-contexts.md" />
+    <File Path="docs/document-lifecycle.md" />
+    <File Path="docs/domain-events.md" />
+    <File Path="docs/domain-glossary.md" />
+    <File Path="docs/login-setup.md" />
+  </Folder>
+  <Folder Name="/docs/adr/">
+    <File Path="docs/adr/ADR-001-ubiquitous-language-first.md" />
+    <File Path="docs/adr/ADR-002-revision-is-aggregate-root.md" />
+    <File Path="docs/adr/ADR-003-documents-are-never-deleted.md" />
+    <File Path="docs/adr/ADR-004-state-machine-lifecycle.md" />
+    <File Path="docs/adr/ADR-005-files-stored-outside-database.md" />
+    <File Path="docs/adr/ADR-006-domain-events-for-cross-context-communication.md" />
+    <File Path="docs/adr/ADR-007-sql-server-as-primary-database.md" />
+    <File Path="docs/adr/ADR-008-clean-architecture-structure.md" />
+    <File Path="docs/adr/ADR-009-english-as-project-language.md" />
+    <File Path="docs/adr/ADR-010-frontend-in-same-repository.md" />
+    <File Path="docs/adr/ADR-011-shared-contracts-project.md" />
+    <File Path="docs/adr/ADR-012-blazor-chosen-as-primary-frontend.md" />
+    <File Path="docs/adr/ADR-013-api-first-architecture.md" />
+    <File Path="docs/adr/ADR-014-utc-storage-client-local-display.md" />
+    <File Path="docs/adr/ADR-015-specification-pattern.md" />
+    <File Path="docs/adr/ADR-016-vertical-slice-architecture.md" />
+    <File Path="docs/adr/ADR-017-case-sensitive-project-number-uniqueness.md" />
+    <File Path="docs/adr/ADR-018-generic-repository-and-unit-of-work.md" />
+    <File Path="docs/adr/ADR-019-building-blocks-library-boundary.md" />
+    <File Path="docs/adr/ADR-020-csharp-file-and-type-naming.md" />
+    <File Path="docs/adr/ADR-021-sparse-project-patch-updates.md" />
+    <File Path="docs/adr/ADR-022-application-results-in-contracts.md" />
+    <File Path="docs/adr/ADR-022-rule-based-request-validation.md" />
+    <File Path="docs/adr/ADR-023-application-results-and-api-mapping.md" />
+    <File Path="docs/adr/ADR-023-built-in-minimal-api-validation.md" />
+    <File Path="docs/adr/ADR-024-api-feature-requests-and-handler-interfaces.md" />
+    <File Path="docs/adr/ADR-025-passwordless-email-link-authentication.md" />
+    <File Path="docs/adr/ADR-026-english-and-dutch-localization.md" />
+    <File Path="docs/adr/ADR-027-company-level-theming.md" />
+    <File Path="docs/adr/ADR-028-fluentvalidation-for-application-inputs.md" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Harv.Edc.Api/Harv.Edc.Api.csproj" />
+    <Project Path="src/Harv.Edc.Application/Harv.Edc.Application.csproj" />
+    <Project Path="src/Harv.Edc.BuildingBlocks/Harv.Edc.BuildingBlocks.csproj" />
+    <Project Path="src/Harv.Edc.Clients.Blazor/Harv.Edc.Clients.Blazor.csproj" />
+    <Project Path="src/Harv.Edc.Contracts/Harv.Edc.Contracts.csproj" />
+    <Project Path="src/Harv.Edc.Domain/Harv.Edc.Domain.csproj" />
+    <Project Path="src/Harv.Edc.Infrastructure/Harv.Edc.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Harv.Edc.Api.Tests/Harv.Edc.Api.Tests.csproj" />
+    <Project Path="tests/Harv.Edc.Application.Tests/Harv.Edc.Application.Tests.csproj" />
+    <Project Path="tests/Harv.Edc.BuildingBlocks.Tests/Harv.Edc.BuildingBlocks.Tests.csproj" />
+    <Project Path="tests/Harv.Edc.Domain.Tests/Harv.Edc.Domain.Tests.csproj" />
+  </Folder>
+</Solution>

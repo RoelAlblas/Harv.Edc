@@ -1,0 +1,24 @@
+<span class="field-help @(_open ? "is-open" : "") @(_dismissed ? "is-dismissed" : "")" @onmouseleave="OnMouseLeave">
+    <button type="button" class="field-help-trigger" aria-label="@Label" aria-describedby="@Id"
+            @onclick="Toggle" @onfocus="OnFocus" @onblur="OnBlur" @onkeydown="OnKeyDown">
+        <MudIcon Icon="@Icons.Material.Outlined.Info" Size="Size.Small" aria-hidden="true" />
+    </button>
+    <span id="@Id" class="field-help-text" role="tooltip">@Text</span>
+</span>
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public string Text { get; set; } = "";
+
+    private bool _open, _dismissed;
+
+    private void Toggle() { _open = !_open; _dismissed = !_open; }
+    private void OnFocus() => _dismissed = false;
+    private void OnBlur() { _open = false; _dismissed = false; }
+    private void OnMouseLeave() => _dismissed = false;
+    private void OnKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape") { _open = false; _dismissed = true; }
+    }
+}

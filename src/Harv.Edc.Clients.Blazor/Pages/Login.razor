@@ -1,0 +1,104 @@
+@page "/login"
+@implements IDisposable
+@inject Harv.Edc.Clients.Blazor.Authentication.LoginClient LoginClient
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
+@inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
+
+<PageTitle>@Language["CompleteSignIn"] - @Branding.CompanyName</PageTitle>
+
+<main class="login-page">
+    <section class="login-content login-confirmation" aria-labelledby="login-heading">
+        <LanguageSelector OnChanged="StateHasChanged" />
+        <CompanyBrand />
+        <h1 id="login-heading">@Language["CompleteSignIn"]</h1>
+
+        @if (_token is null)
+        {
+            <p class="login-error" role="alert">@Language[_error ?? "MissingToken"]</p>
+            <a href="/">@Language["RequestLink"]</a>
+        }
+        else
+        {
+            <p>@Language["ConfirmSignIn"]</p>
+            <button class="app-button app-button-login login-button" type="button" @onclick="CompleteSignInAsync" disabled="@_isSigningIn">
+                <MudIcon Icon="@Icons.Material.Filled.Login" Size="Size.Small" aria-hidden="true" />
+                @Language[_isSigningIn ? "SigningIn" : "SignIn"]
+            </button>
+            @if (_error is not null)
+            {
+                <p class="login-error" role="alert">@Language[_error]</p>
+                <a href="/">@Language["RequestNewLink"]</a>
+            }
+        }
+    </section>
+</main>
+
+@code {
+    [SupplyParameterFromQuery(Name = "token")]
+    public string? Token { get; set; }
+
+    [SupplyParameterFromQuery(Name = "language")]
+    public string? LinkLanguage { get; set; }
+
+    private string? _token;
+    private string? _error;
+    private bool _isSigningIn;
+
+    protected override void OnInitialized() => Language.Changed += OnLanguageChanged;
+
+    private void OnLanguageChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Language.Changed -= OnLanguageChanged;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _token = string.IsNullOrWhiteSpace(Token) ? null : Token;
+        if (_token is not null && LinkLanguage is "en" or "nl")
+            await Language.SetAsync(LinkLanguage);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && _token is not null)
+            await JS.InvokeVoidAsync("history.replaceState", null, "", Navigation.ToAbsoluteUri("login").ToString());
+    }
+
+    private async Task CompleteSignInAsync()
+    {
+        if (_token is null || _isSigningIn)
+            return;
+
+        _isSigningIn = true;
+        _error = null;
+        try
+        {
+            if (await LoginClient.ExchangeAsync(_token))
+            {
+                _token = null;
+                Navigation.NavigateTo("/");
+                return;
+            }
+
+            _token = null;
+            _error = "InvalidToken";
+        }
+        catch (HttpRequestException)
+        {
+            _error = "ExchangeConnectionFailed";
+        }
+        catch (TaskCanceledException)
+        {
+            _error = "ExchangeTimeout";
+        }
+        catch (InvalidOperationException)
+        {
+            _error = "InvalidResponse";
+        }
+        finally
+        {
+            _isSigningIn = false;
+        }
+    }
+}
