@@ -12,9 +12,11 @@ public sealed class AuditClient(HttpClient http)
 {
     private static readonly AuditJsonContext Json = AuditJsonContext.Default;
 
-    public async Task<IReadOnlyList<AuditRow>> ListAsync(Guid? subjectId = null, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<AuditRow>> ListAsync(Guid? subjectId = null, Guid? actorEmployeeId = null, CancellationToken cancellationToken = default)
     {
-        var path = subjectId is { } id ? $"api/audit?subjectId={id}" : "api/audit";
+        var path = "api/audit";
+        if (subjectId is { } id) path += $"?subjectId={id}";
+        if (actorEmployeeId is { } actorId) path += $"{(path.Contains('?') ? "&" : "?")}actorEmployeeId={actorId}";
         using var response = await http.GetAsync(path, cancellationToken);
         if (!response.IsSuccessStatusCode)
             throw new AdministrationException(response.StatusCode);

@@ -4,4 +4,4 @@ using Harv.Edc.Contracts.Revisions;
 
 namespace Harv.Edc.Application.Revisions;
 
-public sealed record ListRevisionsInput(Guid? DocumentId) : IRequest<Result<ListRevisionsResult>>;
+public sealed record ListRevisionsInput(Guid? DocumentId, Guid? OwnerId) : IRequest<Result<ListRevisionsResult>>;

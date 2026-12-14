@@ -3,12 +3,16 @@
 @inject Harv.Edc.Clients.Blazor.Employees.EmployeesClient Client
 @inject Harv.Edc.Clients.Blazor.Projects.ProjectsClient ProjectsClient
 @inject Harv.Edc.Clients.Blazor.Documents.DocumentsClient DocumentsClient
+@inject Harv.Edc.Clients.Blazor.Revisions.RevisionsClient RevisionsClient
+@inject Harv.Edc.Clients.Blazor.Audit.AuditClient AuditClient
 @inject Harv.Edc.Clients.Blazor.Authentication.LoginSession Session
 @inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
 @inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
 @using Harv.Edc.Clients.Blazor.Employees
 @using Harv.Edc.Clients.Blazor.Projects
 @using Harv.Edc.Clients.Blazor.Documents
+@using Harv.Edc.Clients.Blazor.Revisions
+@using Harv.Edc.Clients.Blazor.Audit
 @using Harv.Edc.Clients.Blazor.Components
 
 <PageTitle>@Language["EmployeeDetails"] - @Branding.CompanyName</PageTitle>
@@ -141,7 +145,42 @@ else
                         new() { Title = Language["Title"], Value = item => ((DocumentRow)item).Title }
                     ]
                 });
+                var revisions = await RevisionsClient.ListAsync(null, Id);
+                _relations.Add(new RelationsMenu.RelationDefinition
+                {
+                    Label = Language["Revisions"],
+                    Icon = Icons.Material.Filled.History,
+                    Count = revisions.Count,
+                    Items = revisions.Cast<object>().ToList(),
+                    Columns =
+                    [
+                        new() { Title = "", Value = _ => "", Link = item => $"/revisions/{((RevisionListRow)item).Id}" },
+                        new() { Title = Language["RevisionNumber"], Value = item => ((RevisionListRow)item).RevisionNumber },
+                        new() { Title = Language["Document"], Value = item => $"{((RevisionListRow)item).DocumentNumber} - {((RevisionListRow)item).DocumentTitle}" },
+                        new() { Title = Language["Status"], Value = item => Language[$"RevisionStatus_{((RevisionListRow)item).Status}"] },
+                        new() { Title = Language["CreatedAt"], Value = item => ((RevisionListRow)item).CreatedDate.LocalDateTime.ToString("g") }
+                    ]
+                });
             }
+            var auditRows = await AuditClient.ListAsync(null, Id);
+            _relations.Add(new RelationsMenu.RelationDefinition
+            {
+                Label = Language["Audit"],
+                Icon = Icons.Material.Filled.FactCheck,
+                Count = auditRows.Count,
+                Items = auditRows.Cast<object>().ToList(),
+                Columns =
+                [
+                    new() { Title = Language["OccurredAt"], Value = item => ((AuditRow)item).OccurredAt.LocalDateTime.ToString("g") },
+                    new() { Title = Language["EventType"], Value = item => ((AuditRow)item).EventType },
+                    new() { Title = Language["InitiatedBy"], Value = item => ((AuditRow)item).ActorName ?? "—" },
+                    new() { Title = Language["Payload"], Value = item =>
+                    {
+                        var payload = ((AuditRow)item).Payload ?? "";
+                        return payload.Length > 90 ? payload.Substring(0, 90) + "…" : payload;
+                    } }
+                ]
+            });
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

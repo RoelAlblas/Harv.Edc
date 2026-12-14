@@ -2,12 +2,15 @@
 @implements IDisposable
 @inject Harv.Edc.Clients.Blazor.Revisions.RevisionsClient Client
 @inject Harv.Edc.Clients.Blazor.Reviews.ReviewsClient ReviewsClient
+@inject Harv.Edc.Clients.Blazor.Audit.AuditClient AuditClient
 @inject Harv.Edc.Clients.Blazor.Employees.EmployeesClient EmployeesClient
 @inject Harv.Edc.Clients.Blazor.Users.UsersClient UsersClient
 @inject Harv.Edc.Clients.Blazor.Authentication.LoginSession Session
 @inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
 @inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
 @inject NavigationManager Navigation
+@using Harv.Edc.Clients.Blazor.Components
+@using Harv.Edc.Clients.Blazor.Audit
 @using Harv.Edc.Clients.Blazor.Employees
 @using Harv.Edc.Clients.Blazor.Revisions
 @using Harv.Edc.Contracts.Reviews
@@ -37,6 +40,8 @@ else
         }
         else if (_revision is not null)
         {
+            <div class="project-details-layout">
+            <div class="project-details-main">
             <MudPaper Class="pa-5" Elevation="1">
                 <h1 class="administration-title"><MudIcon Icon="@Icons.Material.Filled.History" Size="Size.Large" aria-hidden="true" /><span>@_revision.DocumentNumber — @Language["Revision"] @_revision.RevisionNumber</span></h1>
                 <dl class="project-details">
@@ -216,6 +221,16 @@ else
                     }
                 </MudPaper>
             }
+            </div>
+            @if (_relations.Count > 0)
+            {
+                <div class="project-details-relations">
+                    <MudPaper Class="pa-2" Elevation="1">
+                        <RelationsMenu Relations="_relations" />
+                    </MudPaper>
+                </div>
+            }
+            </div>
         }
     </div>
 }
@@ -229,6 +244,7 @@ else
     }
 
     private RevisionListRow? _revision;
+    private List<RelationsMenu.RelationDefinition> _relations = [];
     private IReadOnlyList<ReviewResult>? _reviews;
     private string? _error;
     private bool _loading = true;
@@ -279,6 +295,33 @@ else
             }
             _startingReview = false;
             _reviewsActionError = null;
+            _relations = [];
+            if (Session.IsAdministrator)
+            {
+                try
+                {
+                    var auditRows = await AuditClient.ListAsync(Id);
+                    _relations.Add(new RelationsMenu.RelationDefinition
+                    {
+                        Label = Language["Audit"],
+                        Icon = Icons.Material.Filled.FactCheck,
+                        Count = auditRows.Count,
+                        Items = auditRows.Cast<object>().ToList(),
+                        Columns =
+                        [
+                            new() { Title = Language["OccurredAt"], Value = item => ((AuditRow)item).OccurredAt.LocalDateTime.ToString("g") },
+                            new() { Title = Language["EventType"], Value = item => ((AuditRow)item).EventType },
+                            new() { Title = Language["InitiatedBy"], Value = item => ((AuditRow)item).ActorName ?? "—" },
+                            new() { Title = Language["Payload"], Value = item =>
+                            {
+                                var payload = ((AuditRow)item).Payload ?? "";
+                                return payload.Length > 90 ? payload.Substring(0, 90) + "…" : payload;
+                            } }
+                        ]
+                    });
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException) { }
+            }
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

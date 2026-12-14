@@ -4,4 +4,4 @@ using Harv.Edc.Contracts.Audit;
 
 namespace Harv.Edc.Application.Audit;
 
-public sealed record ListAuditRecordsInput(Guid? SubjectId) : IRequest<Result<ListAuditRecordsResult>>;
+public sealed record ListAuditRecordsInput(Guid? SubjectId, Guid? ActorEmployeeId) : IRequest<Result<ListAuditRecordsResult>>;

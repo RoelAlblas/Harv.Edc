@@ -20,7 +20,8 @@ public sealed class ListAuditRecordsHandler(
         var employees = (await repositoryEmployees.GetAllAsync(cancellationToken))
             .ToDictionary(employee => employee.Id);
         var items = records
-            .Where(record => input.SubjectId is null || record.SubjectId == input.SubjectId)
+            .Where(record => (input.SubjectId is null || record.SubjectId == input.SubjectId)
+                && (input.ActorEmployeeId is null || record.ActorEmployeeId == input.ActorEmployeeId))
             .OrderByDescending(record => record.OccurredAt)
             .Select(record => new AuditRecordResult(
                 record.Id,

@@ -29,9 +29,11 @@ public sealed class RevisionsClient(HttpClient http)
 {
     private static readonly RevisionsJsonContext Json = RevisionsJsonContext.Default;
 
-    public async Task<IReadOnlyList<RevisionListRow>> ListAsync(Guid? documentId = null, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<RevisionListRow>> ListAsync(Guid? documentId = null, Guid? ownerId = null, CancellationToken cancellationToken = default)
     {
-        var path = documentId is { } id ? $"api/revisions?documentId={id}" : "api/revisions";
+        var path = "api/revisions";
+        if (documentId is { } docId) path += $"?documentId={docId}";
+        if (ownerId is { } ownId) path += $"{(path.Contains('?') ? "&" : "?")}ownerId={ownId}";
         var result = await GetAsync(path, Json.ListRevisionsResult, cancellationToken);
         return result.Revisions.Select(ToRow).ToList();
     }

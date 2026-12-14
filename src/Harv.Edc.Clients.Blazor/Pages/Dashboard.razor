@@ -179,7 +179,7 @@
                 if (!cancellation.IsCancellationRequested && Session.Token == token && Session.IsAdministrator) _userCount = userCount;
                 var employeePage = await EmployeesClient.LoadPageAsync(new Harv.Edc.Clients.Blazor.Employees.EmployeeQuery(1, 1), cancellation.Token);
                 if (!cancellation.IsCancellationRequested && Session.Token == token && Session.IsAdministrator) _employeeCount = employeePage.TotalCount;
-                var auditRecords = await AuditClient.ListAsync(null, cancellation.Token);
+                var auditRecords = await AuditClient.ListAsync(null, null, cancellation.Token);
                 if (!cancellation.IsCancellationRequested && Session.Token == token && Session.IsAdministrator) _auditCount = auditRecords.Count;
             }
             if (Session.HasPermission("projects.view"))
@@ -191,7 +191,7 @@
             {
                 var documentCount = await DocumentsClient.LoadPageAsync(new Harv.Edc.Clients.Blazor.Documents.DocumentQuery(1, 1), cancellation.Token);
                 if (!cancellation.IsCancellationRequested && Session.Token == token && Session.HasPermission("documents.view")) _documentCount = documentCount.TotalCount;
-                var revisions = await RevisionsClient.ListAsync(null, cancellation.Token);
+                var revisions = await RevisionsClient.ListAsync(null, null, cancellation.Token);
                 if (!cancellation.IsCancellationRequested && Session.Token == token && Session.HasPermission("documents.view")) _revisionCount = revisions.Count;
             }
         }

@@ -17,7 +17,8 @@ public static class AuditEndpoints
 
     private static async Task<Results<Ok<ListAuditRecordsResult>, ProblemHttpResult>> List(
         [FromQuery] Guid? subjectId,
+        [FromQuery] Guid? actorEmployeeId,
         IRequestHandler<ListAuditRecordsInput, Result<ListAuditRecordsResult>> handler,
         CancellationToken cancellationToken) =>
-        (await handler.HandleAsync(new ListAuditRecordsInput(subjectId), cancellationToken)).ToOk();
+        (await handler.HandleAsync(new ListAuditRecordsInput(subjectId, actorEmployeeId), cancellationToken)).ToOk();
 }

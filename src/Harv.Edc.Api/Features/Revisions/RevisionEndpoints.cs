@@ -33,9 +33,10 @@ public static class RevisionEndpoints
 
     private static async Task<Results<Ok<ListRevisionsResult>, ProblemHttpResult>> List(
         [FromQuery] Guid? documentId,
+        [FromQuery] Guid? ownerId,
         IRequestHandler<ListRevisionsInput, Result<ListRevisionsResult>> handler,
         CancellationToken cancellationToken) =>
-        (await handler.HandleAsync(new ListRevisionsInput(documentId), cancellationToken)).ToOk();
+        (await handler.HandleAsync(new ListRevisionsInput(documentId, ownerId), cancellationToken)).ToOk();
 
     private static async Task<Results<Ok<RevisionResult>, ProblemHttpResult>> Get(
         Guid id,
