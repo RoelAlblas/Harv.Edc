@@ -1,0 +1,91 @@
+@page "/documents/{Id:guid}"
+@implements IDisposable
+@inject Harv.Edc.Clients.Blazor.Documents.DocumentsClient Client
+@inject Harv.Edc.Clients.Blazor.Projects.ProjectsClient ProjectsClient
+@inject Harv.Edc.Clients.Blazor.Authentication.LoginSession Session
+@inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
+@inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
+@using Harv.Edc.Clients.Blazor.Documents
+@using Harv.Edc.Clients.Blazor.Projects
+
+<PageTitle>@Language["DocumentDetails"] - @Branding.CompanyName</PageTitle>
+
+@if (!Session.IsAuthenticated)
+{
+    <main class="login-page"><section class="login-content"><h1>@Language["SignIn"]</h1><p>@Language["SessionExpired"]</p><a href="/">@Language["RequestLink"]</a></section></main>
+}
+else if (!Session.HasPermission("documents.view"))
+{
+    <h1>@Language["AccessDenied"]</h1>
+    <p role="alert">@Language["Forbidden"]</p>
+}
+else
+{
+    <div class="administration-page">
+        <MudButton Href="/documents" Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ArrowBack">@Language["BackToDocuments"]</MudButton>
+        @if (_loading)
+        {
+            <span role="status">@Language["Loading"]</span>
+        }
+        else if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" role="alert" Class="mb-4">@Language[_error] <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Refresh" OnClick="LoadAsync">@Language["Retry"]</MudButton></MudAlert>
+        }
+        else if (_document is not null)
+        {
+            <MudPaper Class="pa-5" Elevation="1">
+                <h1 class="administration-title"><MudIcon Icon="@Icons.Material.Filled.Description" Size="Size.Large" aria-hidden="true" /><span>@_document.DocumentNumber - @_document.Title</span></h1>
+                <dl class="project-details">
+                    <dt>@Language["DocumentNumber"]</dt><dd>@_document.DocumentNumber</dd>
+                    <dt>@Language["Title"]</dt><dd>@_document.Title</dd>
+                    <dt>@Language["Classification"]</dt><dd>@_document.Classification</dd>
+                    <dt>@Language["Project"]</dt><dd>@_document.ProjectNumber - @_document.ProjectName</dd>
+                    <dt>@Language["RevisionCount"]</dt><dd>@_document.RevisionCount</dd>
+                </dl>
+            </MudPaper>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private DocumentRow? _document;
+    private string? _error;
+    private bool _loading = true;
+    private bool _disposed;
+
+    protected override void OnInitialized() => Language.Changed += OnLanguageChanged;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Session.IsAuthenticated && Session.HasPermission("documents.view")) await LoadAsync();
+    }
+
+    private void OnLanguageChanged() => _ = InvokeAsync(() => { if (!_disposed) StateHasChanged(); });
+
+    public void Dispose()
+    {
+        _disposed = true;
+        Language.Changed -= OnLanguageChanged;
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _document = await Client.GetAsync(Id);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _document = null;
+            _error = "DocumentLoadFailed";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}

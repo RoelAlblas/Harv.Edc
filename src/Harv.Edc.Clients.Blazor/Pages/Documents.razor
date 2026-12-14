@@ -1,0 +1,312 @@
+@page "/documents"
+@implements IDisposable
+@inject Harv.Edc.Clients.Blazor.Documents.DocumentsClient Client
+@inject Harv.Edc.Clients.Blazor.Projects.ProjectsClient ProjectsClient
+@inject Harv.Edc.Clients.Blazor.Authentication.LoginSession Session
+@inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
+@inject ILogger<Documents> Logger
+@inject IDialogService Dialogs
+@inject NavigationManager Navigation
+@using Harv.Edc.Clients.Blazor.Components
+@using Harv.Edc.Clients.Blazor.Documents
+@using Harv.Edc.Clients.Blazor.Administration
+@using System.Net
+
+<PageTitle>@Language["Documents"] - @Branding.CompanyName</PageTitle>
+@inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
+
+@if (!Session.IsAuthenticated)
+{
+    <main class="login-page"><section class="login-content"><h1>@Language["SignIn"]</h1><p>@Language["SessionExpired"]</p><a href="/">@Language["RequestLink"]</a></section></main>
+}
+else if (!Session.HasPermission("documents.view"))
+{
+    <h1>@Language["AccessDenied"]</h1>
+    <p role="alert">@Language["Forbidden"]</p>
+}
+else
+{
+    <div class="administration-page">
+        <header class="administration-header">
+            <div><h1 @ref="_pageHeading" tabindex="-1" class="administration-title"><MudIcon Icon="@Icons.Material.Filled.Description" Size="Size.Large" aria-hidden="true" /><span>@Language["Documents"]</span></h1><p>@Language["DocumentsDescription"]</p></div>
+            @if (Session.HasPermission("documents.create"))
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Disabled="@_busy" OnClick="BeginCreate">@Language["Add"]</MudButton>
+            }
+        </header>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" role="alert" Class="mb-4">@Language[_error] <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Refresh" OnClick="ReloadAsync" Disabled="@_busy">@Language["Retry"]</MudButton></MudAlert>
+        }
+        @if (_editing)
+        {
+            <MudPaper Class="pa-5 mb-5" Elevation="1">
+                <form @onsubmit="SaveAsync" @onsubmit:preventDefault novalidate aria-labelledby="documents-editor-title">
+                    <h2 id="documents-editor-title" @ref="_editorHeading" tabindex="-1">@Language[_id is null ? "Add" : "Edit"] @Language["Documents"]</h2>
+                    <div class="administration-fields">
+                        <MudTextField T="string" Label="@Language["DocumentNumber"]" @bind-Value="_documentNumber" Required="true" Disabled="@_busy" />
+                        <MudTextField T="string" Label="@Language["Title"]" @bind-Value="_title" Required="true" Disabled="@_busy" />
+                        <MudTextField T="string" Label="@Language["Classification"]" @bind-Value="_classification" Required="true" Disabled="@_busy" />
+                        @if (_id is null || (Session.HasPermission("projects.view") && !_loadingProjects && _projectsError is null))
+                        {
+                            <MudSelect T="Guid?" Label="@Language["Project"]" @bind-Value="_projectId" Required="true" Disabled="@(_busy || _loadingProjects || _projectsError is not null)">
+                                @foreach (var project in _projects)
+                                {
+                                    <MudSelectItem T="Guid?" Value="@((Guid?)project.Id)">@project.ProjectNumber - @project.Name</MudSelectItem>
+                                }
+                            </MudSelect>
+                        }
+                        else
+                        {
+                            <MudTextField T="string" Label="@Language["Project"]" Value="_projectDisplay" ReadOnly="true" />
+                        }
+                    </div>
+                    @if (_projectsError is not null && (_id is null || Session.HasPermission("projects.view")))
+                    {
+                        <MudAlert Severity="Severity.Error" role="alert" Class="mt-3">@Language[_projectsError] <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" OnClick="LoadProjectsAsync" Disabled="@_loadingProjects">@Language["Retry"]</MudButton></MudAlert>
+                    }
+                    else if (_id is null && !_loadingProjects && _projects.Count == 0)
+                    {
+                        <MudAlert Severity="Severity.Info" Class="mt-3">@Language["NoProjectsForDocument"]</MudAlert>
+                    }
+                    @if (_id is not null && !Session.HasPermission("projects.view"))
+                    {
+                        <MudAlert Severity="Severity.Info" Class="mt-3">@Language["ProjectChangeRequiresView"]</MudAlert>
+                    }
+                    @if (_formError is not null) { <MudAlert Severity="Severity.Error" role="alert" Class="mt-3">@Language[_formError]</MudAlert> }
+                    <div class="administration-actions">
+                        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" Disabled="@_busy">@Language["Save"]</MudButton>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Close" Disabled="@_busy" OnClick="CancelEdit">@Language["Cancel"]</MudButton>
+                    </div>
+                </form>
+            </MudPaper>
+        }
+        <MudPaper Elevation="1" Class="administration-grid">
+            <div class="pa-3">
+                <MudTextField T="string" Value="_search" ValueChanged="OnSearchChanged" Immediate="true" DebounceInterval="400" Label="@Language["Search"]" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                @if (!string.IsNullOrEmpty(_search)) { <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Clear" OnClick="ClearSearchAsync">@Language["ClearSearch"]</MudButton> }
+            </div>
+            <MudDataGrid @key="Session.Version" @ref="_grid" T="DocumentRow" ServerData="LoadRowsAsync" SortMode="SortMode.Single" Filterable="false" ShowColumnOptions="false" Hover="true" Dense="true" TableAttributes="@GridAttributes" RowStyle="cursor: pointer;">
+                <Columns>
+                    <TemplateColumn Title="" Sortable="false">
+                        <CellTemplate>
+                            <MudIconButton Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" Color="Color.Primary" OnClick="@(() => Navigation.NavigateTo($"/documents/{context.Item.Id}"))" aria-label="@Language["ViewDetails"]" />
+                        </CellTemplate>
+                    </TemplateColumn>
+                    <PropertyColumn Property="x => x.DocumentNumber" Title="@Language["DocumentNumber"]" Sortable="true" />
+                    <PropertyColumn Property="x => x.Title" Title="@Language["Title"]" Sortable="true" />
+                    <PropertyColumn Property="x => x.Classification" Title="@Language["Classification"]" Sortable="true" />
+                    <PropertyColumn Property="x => x.ProjectNumber" Title="@Language["Project"]" Sortable="true" />
+                    <PropertyColumn Property="x => x.RevisionCount" Title="@Language["Revisions"]" Sortable="true" />
+                    <TemplateColumn Title="@Language["Actions"]" Sortable="false">
+                        <CellTemplate>
+                            <div class="administration-row-actions" @onclick:stopPropagation>
+                                @if (Session.HasPermission("documents.update"))
+                                {
+                                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" Disabled="@_busy" aria-label="@RowActionLabel("Edit", context.Item)" OnClick="@(() => BeginEdit(context.Item))" />
+                                }
+                                @if (Session.HasPermission("documents.delete"))
+                                {
+                                    <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Size="Size.Small" Color="Color.Error" Disabled="@_busy" aria-label="@RowActionLabel("Delete", context.Item)" OnClick="@(() => DeleteAsync(context.Item))" />
+                                }
+                            </div>
+                        </CellTemplate>
+                    </TemplateColumn>
+                </Columns>
+                <LoadingContent><span role="status">@Language["Loading"]</span></LoadingContent>
+                <NoRecordsContent>@if (!_loadFailed) { @Language["NoRecords"] }</NoRecordsContent>
+                <PagerContent><MudDataGridPager T="DocumentRow" RowsPerPageString="@Language["RowsPerPage"]" InfoFormat="@Language["PageInfo"]" /></PagerContent>
+            </MudDataGrid>
+        </MudPaper>
+    </div>
+}
+
+@code {
+    protected override void OnInitialized()
+    {
+        Language.Changed += OnLanguageChanged;
+        Session.Changed += OnSessionChanged;
+        _ = LoadProjectsAsync();
+    }
+
+    private void OnLanguageChanged() => _ = InvokeAsync(StateHasChanged);
+    private void OnSessionChanged() => _ = InvokeAsync(async () =>
+    {
+        if (_disposed) return;
+        _sessionCancellation.Cancel();
+        _sessionCancellation.Dispose();
+        _sessionCancellation = new CancellationTokenSource();
+        _editing = false;
+        _focusEditor = _focusPage = false;
+        _error = _projectsError = null;
+        _loadingProjects = false;
+        _projects.Clear();
+        StateHasChanged();
+        await LoadProjectsAsync();
+        if (!_disposed) StateHasChanged();
+    });
+
+    public void Dispose()
+    {
+        _disposed = true;
+        Language.Changed -= OnLanguageChanged;
+        Session.Changed -= OnSessionChanged;
+        _sessionCancellation.Cancel();
+        _sessionCancellation.Dispose();
+    }
+
+    private CancellationTokenSource _sessionCancellation = new();
+    private MudDataGrid<DocumentRow>? _grid;
+    private ElementReference _pageHeading, _editorHeading;
+    private string? _error, _formError, _search, _projectsError;
+    private bool _busy, _editing, _loadFailed, _disposed, _loadingProjects;
+    private bool _focusEditor, _focusPage;
+    private int _rowCount;
+    private Guid? _id;
+    private Guid? _projectId, _originalProjectId;
+    private string _documentNumber = "", _title = "", _classification = "", _projectDisplay = "";
+    private List<Harv.Edc.Clients.Blazor.Projects.ProjectRow> _projects = [];
+    private Dictionary<string, object> GridAttributes => new() { ["aria-label"] = Language["Documents"] };
+    private string RowActionLabel(string action, DocumentRow row) => $"{Language[action]}: {row.DocumentNumber} - {row.Title}";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusEditor && _editing) { _focusEditor = false; await _editorHeading.FocusAsync(); }
+        else if (_focusPage) { _focusPage = false; await _pageHeading.FocusAsync(); }
+    }
+
+    private async Task LoadProjectsAsync()
+    {
+        if (!Session.IsAuthenticated || (!Session.HasPermission("documents.create") && !Session.HasPermission("documents.update"))) return;
+        var version = Session.Version;
+        var cancellation = _sessionCancellation.Token;
+        _loadingProjects = true;
+        _projectsError = null;
+        try
+        {
+            if (!Session.HasPermission("projects.view"))
+            {
+                if (Session.HasPermission("documents.create")) _projectsError = "Forbidden";
+                return;
+            }
+            var page = await ProjectsClient.LoadPageAsync(new Harv.Edc.Clients.Blazor.Projects.ProjectQuery(1, int.MaxValue), cancellation);
+            if (Session.Version == version && Session.IsAuthenticated) _projects = page.Projects.ToList();
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+        catch (Exception ex) when (IsRequestFailure(ex))
+        {
+            Logger.LogWarning(ex, "Could not load projects for document selection");
+            if (Session.Version == version && Session.IsAuthenticated) _projectsError = ErrorKey(ex);
+        }
+        finally
+        {
+            if (Session.Version == version) _loadingProjects = false;
+            if (!_disposed) _ = InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task<GridData<DocumentRow>> LoadRowsAsync(GridState<DocumentRow> state, CancellationToken cancellationToken)
+    {
+        var version = Session.Version;
+        var empty = new GridData<DocumentRow> { Items = [], TotalItems = 0 };
+        if (!Session.IsAuthenticated || !Session.HasPermission("documents.view")) return empty;
+        using var requestCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _sessionCancellation.Token);
+        _error = null;
+        try
+        {
+            var sort = state.SortDefinitions.FirstOrDefault();
+            var page = await Client.LoadPageAsync(new DocumentQuery(state.Page + 1, state.PageSize, null, _search, sort?.SortBy, sort?.Descending ?? false), requestCancellation.Token);
+            if (Session.Version != version || !Session.IsAuthenticated || !Session.HasPermission("documents.view")) return empty;
+            _loadFailed = false;
+            _rowCount = page.Documents.Count;
+            return new GridData<DocumentRow> { Items = page.Documents, TotalItems = page.TotalCount };
+        }
+        catch (OperationCanceledException) when (requestCancellation.IsCancellationRequested) { return empty; }
+        catch (Exception ex) when (IsRequestFailure(ex))
+        {
+            Logger.LogWarning(ex, "Could not load documents");
+            if (Session.Version == version && Session.IsAuthenticated && Session.HasPermission("documents.view")) { _loadFailed = true; _error = ErrorKey(ex); }
+            return empty;
+        }
+        finally { if (!_disposed) _ = InvokeAsync(StateHasChanged); }
+    }
+
+    private async Task ReloadAsync()
+    {
+        if (_grid is not null) await _grid.ReloadServerData();
+    }
+
+    private async Task OnSearchChanged(string? value)
+    {
+        _search = value;
+        if (_grid is null) return;
+        if (_grid.CurrentPage != 0) _grid.NavigateTo(Page.First);
+        else await _grid.ReloadServerData();
+    }
+
+    private Task ClearSearchAsync() => OnSearchChanged(null);
+
+    private void BeginCreate() { _id = null; _documentNumber = _title = _classification = ""; _projectId = _originalProjectId = null; _projectDisplay = ""; _formError = null; _editing = _focusEditor = true; }
+    private void BeginEdit(DocumentRow row) { _id = row.Id; _documentNumber = row.DocumentNumber; _title = row.Title; _classification = row.Classification; _projectId = _originalProjectId = row.ProjectId; _projectDisplay = $"{row.ProjectNumber} - {row.ProjectName}"; _formError = null; _editing = _focusEditor = true; }
+    private void CancelEdit() { _editing = false; _focusEditor = false; _focusPage = true; }
+
+    private async Task SaveAsync()
+    {
+        if (_busy || !Session.IsAuthenticated) return;
+        if (_id is null && !Session.HasPermission("documents.create")) return;
+        if (_id is not null && !Session.HasPermission("documents.update")) return;
+        if (string.IsNullOrWhiteSpace(_documentNumber) || string.IsNullOrWhiteSpace(_title) || string.IsNullOrWhiteSpace(_classification) || _projectId is null || _projectId == Guid.Empty) { _formError = "RequiredFields"; return; }
+        if (_id is null && _loadingProjects) { _formError = "ProjectsLoading"; return; }
+        if (_id is null && _projectsError is not null) { _formError = _projectsError; return; }
+        if (_id is null && _projects.Count == 0) { _formError = "NoProjectsAvailable"; return; }
+        _busy = true;
+        _formError = null;
+        var version = Session.Version;
+        try
+        {
+            if (_id is null)
+            {
+                await Client.CreateAsync(new DocumentRequest(_documentNumber, _title, _classification, _projectId.Value));
+            }
+            else
+            {
+                await Client.UpdateAsync(_id.Value, new DocumentPatchRequest(
+                    string.IsNullOrWhiteSpace(_documentNumber) ? null : _documentNumber,
+                    string.IsNullOrWhiteSpace(_title) ? null : _title,
+                    string.IsNullOrWhiteSpace(_classification) ? null : _classification,
+                    _projectId == _originalProjectId ? null : _projectId));
+            }
+            if (Session.Version == version && Session.IsAuthenticated) { CancelEdit(); await ReloadAsync(); }
+        }
+        catch (Exception ex) when (IsRequestFailure(ex))
+        {
+            Logger.LogWarning(ex, "Could not save document");
+            if (Session.Version == version && Session.IsAuthenticated) _formError = ErrorKey(ex);
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task DeleteAsync(DocumentRow row)
+    {
+        var version = Session.Version;
+        if (_busy || !Session.IsAuthenticated || !Session.HasPermission("documents.delete")) return;
+        var parameters = new DialogParameters<ConfirmDeleteDialog> { { x => x.Text, string.Format(Language["ConfirmDeleteText"], row.DocumentNumber, row.Title) } };
+        var dialog = await Dialogs.ShowAsync<ConfirmDeleteDialog>(Language["ConfirmDelete"], parameters);
+        var result = await dialog.Result;
+        if (result is null || result.Canceled || Session.Version != version || !Session.IsAuthenticated) return;
+        _busy = true;
+        try { await Client.DeleteAsync(row.Id); if (Session.Version == version && Session.IsAuthenticated) { _focusPage = true; await ReloadAfterDeleteAsync(); } }
+        catch (Exception ex) when (IsRequestFailure(ex)) { Logger.LogWarning(ex, "Could not delete document"); if (Session.Version == version && Session.IsAuthenticated) _error = ErrorKey(ex); }
+        finally { _busy = false; }
+    }
+
+    private async Task ReloadAfterDeleteAsync()
+    {
+        if (_grid is null) return;
+        if (_rowCount == 1 && _grid.CurrentPage > 0) _grid.NavigateTo(Page.Previous);
+        else await _grid.ReloadServerData();
+    }
+
+    private static bool IsRequestFailure(Exception ex) => ex is AdministrationException or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException;
+    private static string ErrorKey(Exception ex) => ex is AdministrationException { StatusCode: HttpStatusCode.Forbidden } ? "Forbidden" : ex is AdministrationException { StatusCode: HttpStatusCode.Unauthorized } ? "SessionExpired" : "AdministrationError";
+}

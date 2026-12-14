@@ -95,6 +95,11 @@ builder.Services.AddAuthorization(options =>
         .RequireAuthenticatedUser()
         .RequireAssertion(context => context.User.Claims.Any(claim => claim.Type == "permission" &&
             string.Equals(claim.Value, "projects.delete", StringComparison.OrdinalIgnoreCase))));
+    foreach (var permission in new[] { "documents.view", "documents.create", "documents.update", "documents.delete" })
+        options.AddPolicy(permission, policy => policy
+            .RequireAuthenticatedUser()
+            .RequireAssertion(context => context.User.Claims.Any(claim => claim.Type == "permission" &&
+                string.Equals(claim.Value, permission, StringComparison.OrdinalIgnoreCase))));
 });
 
 builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
@@ -178,12 +183,11 @@ app.UseAuthorization();
 
 app.MapGet("/api/branding", async (HttpContext context,
         IRequestHandler<GetSiteSettingsInput, Result<GetSiteSettingsResult>> handler,
-        IOptions<EmailThemeOptions> emailTheme,
         CancellationToken cancellationToken) =>
 {
     context.Response.Headers.CacheControl = "no-store";
     return (await handler.HandleAsync(new GetSiteSettingsInput(), cancellationToken))
-        .ToOk(result => SettingsEndpoints.ToResponse(result, emailTheme.Value.Background));
+        .ToOk(result => SettingsEndpoints.ToResponse(result));
 }).AllowAnonymous();
 app.MapApiEndpoints();
 

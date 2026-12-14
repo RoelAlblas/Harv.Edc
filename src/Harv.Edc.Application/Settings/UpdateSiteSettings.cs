@@ -7,15 +7,11 @@ using Harv.Edc.Contracts.Settings;
 namespace Harv.Edc.Application.Settings;
 
 public sealed record UpdateSiteSettingsInput(string? CompanyName, string? FaviconUrl, string? LoginBackgroundUrl, string? DefaultLanguage,
-    string? ThemeText, string? ThemePanel, string? ThemeCompanyName, string? ThemeInputBorder, string? ThemeInputBackground, string? ThemeInputText,
-    string? ThemeAccent, string? ThemeButtonBackground, string? ThemeButtonText, string? ThemeFocus, string? ThemeLoadingTrack, string? ThemeSelectionBackground,
-    string? ThemeEmailBackground)
+    string? ThemeText, string? ThemePanel, string? ThemeAccent, string? ThemeSurface, string? ThemeSurfaceText)
     : IRequest<Result<UpdateSiteSettingsResult>>;
 
 public sealed record UpdateSiteSettingsResult(string CompanyName, string FaviconUrl, string LoginBackgroundUrl, string DefaultLanguage,
-    string ThemeText, string ThemePanel, string ThemeCompanyName, string ThemeInputBorder, string ThemeInputBackground, string ThemeInputText,
-    string ThemeAccent, string ThemeButtonBackground, string ThemeButtonText, string ThemeFocus, string ThemeLoadingTrack, string ThemeSelectionBackground,
-    string? ThemeEmailBackground);
+    string ThemeText, string ThemePanel, string ThemeAccent, string ThemeSurface, string ThemeSurfaceText);
 
 public sealed class UpdateSiteSettingsValidator : AbstractValidator<UpdateSiteSettingsInput>
 {
@@ -31,17 +27,9 @@ public sealed class UpdateSiteSettingsValidator : AbstractValidator<UpdateSiteSe
             .WithMessage("Default language must be English, Dutch, or browser language.");
         RuleFor(input => input.ThemeText).Must(IsValidHexColor).WithMessage("Theme color must be a valid hex color or rgba value.");
         RuleFor(input => input.ThemePanel).Must(IsValidHexColor).WithMessage("Theme color must be a valid hex color or rgba value.");
-        RuleFor(input => input.ThemeCompanyName).Must(IsValidHexColor).WithMessage("Theme color must be a valid hex color or rgba value.");
-        RuleFor(input => input.ThemeInputBorder).Must(IsValidHexColor).WithMessage("Theme color must be a valid hex color or rgba value.");
-        RuleFor(input => input.ThemeInputBackground).Must(IsValidHexColor).WithMessage("Theme color must be a valid hex color or rgba value.");
-        RuleFor(input => input.ThemeInputText).Must(IsValidHexColor).WithMessage("Theme color must be a valid hex color or rgba value.");
         RuleFor(input => input.ThemeAccent).Must(IsValidHexColor).WithMessage("Theme color must be a valid hex color or rgba value.");
-        RuleFor(input => input.ThemeButtonBackground).Must(IsValidHexColor).WithMessage("Theme color must be a valid hex color or rgba value.");
-        RuleFor(input => input.ThemeButtonText).Must(IsValidHexColor).WithMessage("Theme color must be a valid hex color or rgba value.");
-        RuleFor(input => input.ThemeFocus).Must(IsValidHexColor).WithMessage("Theme color must be a valid hex color or rgba value.");
-        RuleFor(input => input.ThemeLoadingTrack).Must(IsValidHexColor).WithMessage("Theme color must be a valid hex color or rgba value.");
-        RuleFor(input => input.ThemeSelectionBackground).Must(IsValidHexColor).WithMessage("Theme color must be a valid hex color or rgba value.");
-        RuleFor(input => input.ThemeEmailBackground).Must(color => color is null || ThemeColor.IsValid(color)).WithMessage("Email background must be a valid hex color or RGB/RGBA value.");
+        RuleFor(input => input.ThemeSurface).Must(IsValidHexColor).WithMessage("Theme color must be a valid hex color or rgba value.");
+        RuleFor(input => input.ThemeSurfaceText).Must(IsValidHexColor).WithMessage("Theme color must be a valid hex color or rgba value.");
     }
 
     private static bool IsImageUrl(string? value) => string.IsNullOrEmpty(value) ||
@@ -61,23 +49,15 @@ public sealed class UpdateSiteSettingsHandler(ISettingsStore settings, IValidato
                 return error;
 
             var result = new UpdateSiteSettingsResult(
-                input.CompanyName!.Trim(), 
-                input.FaviconUrl ?? "", 
-                input.LoginBackgroundUrl ?? "", 
+                input.CompanyName!.Trim(),
+                input.FaviconUrl ?? "",
+                input.LoginBackgroundUrl ?? "",
                 input.DefaultLanguage ?? "",
-                input.ThemeText ?? ThemeDefaults.Text,
-                input.ThemePanel ?? ThemeDefaults.Panel,
-                input.ThemeCompanyName ?? ThemeDefaults.CompanyName,
-                input.ThemeInputBorder ?? ThemeDefaults.InputBorder,
-                input.ThemeInputBackground ?? ThemeDefaults.InputBackground,
-                input.ThemeInputText ?? ThemeDefaults.InputText,
-                input.ThemeAccent ?? ThemeDefaults.Accent,
-                input.ThemeButtonBackground ?? ThemeDefaults.ButtonBackground,
-                input.ThemeButtonText ?? ThemeDefaults.ButtonText,
-                input.ThemeFocus ?? ThemeDefaults.Focus,
-                input.ThemeLoadingTrack ?? ThemeDefaults.LoadingTrack,
-                input.ThemeSelectionBackground ?? ThemeDefaults.SelectionBackground,
-                input.ThemeEmailBackground ?? await settings.GetAsync(SettingKeys.ThemeEmailBackground, cancellationToken));
+                input.ThemeText ?? await settings.GetAsync(SettingKeys.ThemeText, cancellationToken) ?? ThemeDefaults.Text,
+                input.ThemePanel ?? await settings.GetAsync(SettingKeys.ThemePanel, cancellationToken) ?? ThemeDefaults.Panel,
+                input.ThemeAccent ?? await settings.GetAsync(SettingKeys.ThemeAccent, cancellationToken) ?? ThemeDefaults.Accent,
+                input.ThemeSurface ?? await settings.GetAsync(SettingKeys.ThemeSurface, cancellationToken) ?? ThemeDefaults.Surface,
+                input.ThemeSurfaceText ?? await settings.GetAsync(SettingKeys.ThemeSurfaceText, cancellationToken) ?? ThemeDefaults.SurfaceText);
 
             var values = new Dictionary<string, string>
             {
@@ -87,19 +67,10 @@ public sealed class UpdateSiteSettingsHandler(ISettingsStore settings, IValidato
                 [SettingKeys.DefaultLanguage] = result.DefaultLanguage,
                 [SettingKeys.ThemeText] = result.ThemeText,
                 [SettingKeys.ThemePanel] = result.ThemePanel,
-                [SettingKeys.ThemeCompanyName] = result.ThemeCompanyName,
-                [SettingKeys.ThemeInputBorder] = result.ThemeInputBorder,
-                [SettingKeys.ThemeInputBackground] = result.ThemeInputBackground,
-                [SettingKeys.ThemeInputText] = result.ThemeInputText,
                 [SettingKeys.ThemeAccent] = result.ThemeAccent,
-                [SettingKeys.ThemeButtonBackground] = result.ThemeButtonBackground,
-                [SettingKeys.ThemeButtonText] = result.ThemeButtonText,
-                [SettingKeys.ThemeFocus] = result.ThemeFocus,
-                [SettingKeys.ThemeLoadingTrack] = result.ThemeLoadingTrack,
-                [SettingKeys.ThemeSelectionBackground] = result.ThemeSelectionBackground
+                [SettingKeys.ThemeSurface] = result.ThemeSurface,
+                [SettingKeys.ThemeSurfaceText] = result.ThemeSurfaceText
             };
-            if (result.ThemeEmailBackground is not null)
-                values[SettingKeys.ThemeEmailBackground] = result.ThemeEmailBackground;
             await settings.SetManyAsync(values, cancellationToken);
             return Result<UpdateSiteSettingsResult>.Ok(result);
         });

@@ -18,7 +18,14 @@
             <div class="application-brand"><CompanyBrand /></div>
             <nav aria-label="@Language["Administration"]">
                 <NavLink href="/" Match="NavLinkMatch.All"><MudIcon Icon="@Icons.Material.Filled.Dashboard" Size="Size.Small" aria-hidden="true" /><span>@Language["Overview"]</span></NavLink>
-                <NavLink href="/projects"><MudIcon Icon="@Icons.Material.Filled.Folder" Size="Size.Small" aria-hidden="true" /><span>@Language["Projects"]</span></NavLink>
+                @if (Session.HasPermission("projects.view"))
+                {
+                    <NavLink href="/projects"><MudIcon Icon="@Icons.Material.Filled.Folder" Size="Size.Small" aria-hidden="true" /><span>@Language["Projects"]</span></NavLink>
+                }
+                @if (Session.HasPermission("documents.view"))
+                {
+                    <NavLink href="/documents"><MudIcon Icon="@Icons.Material.Filled.Description" Size="Size.Small" aria-hidden="true" /><span>@Language["Documents"]</span></NavLink>
+                }
                 @if (Session.IsAdministrator)
                 {
                 <details class="nav-group" open="@IsAccessManagementRoute">

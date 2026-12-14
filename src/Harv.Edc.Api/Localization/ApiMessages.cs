@@ -11,6 +11,7 @@ public static class ApiMessages
         ["Description is required."] = "Beschrijving is verplicht.",
         ["Project name is required."] = "Projectnaam is verplicht.",
         ["Project description is required."] = "Projectbeschrijving is verplicht.",
+        ["Project ID must not be empty."] = "Project-ID mag niet leeg zijn.",
         ["Username is required."] = "Gebruikersnaam is verplicht.",
         ["Display name is required."] = "Weergavenaam is verplicht.",
         ["Email is required."] = "E-mailadres is verplicht.",

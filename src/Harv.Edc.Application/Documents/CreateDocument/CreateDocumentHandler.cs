@@ -1,0 +1,35 @@
+using FluentValidation;
+using Harv.Edc.Application.Abstractions;
+using Harv.Edc.BuildingBlocks.Requests;
+using Harv.Edc.BuildingBlocks.Results;
+using Harv.Edc.Contracts.Documents;
+using Harv.Edc.Domain.Documents;
+using Harv.Edc.Domain.Projects;
+
+namespace Harv.Edc.Application.Documents;
+
+public sealed class CreateDocumentHandler(
+    IRepository<ControlledDocument> repositoryDocuments,
+    IRepository<Project> repositoryProjects,
+    IUnitOfWork unitOfWork,
+    IValidator<CreateDocumentInput> validator)
+    : IRequestHandler<CreateDocumentInput, Result<CreateDocumentResult>>
+{
+    public Task<Result<CreateDocumentResult>> HandleAsync(
+        CreateDocumentInput input,
+        CancellationToken cancellationToken = default) =>
+        ResultExceptionBoundary.ExecuteAsync<CreateDocumentResult>(async () =>
+        {
+            if (await validator.ValidateErrorAsync(input, cancellationToken) is { } error)
+                return error;
+
+            var project = await repositoryProjects.GetByIdAsync(input.ProjectId, cancellationToken);
+            if (project is null)
+                return Result<CreateDocumentResult>.NotFound();
+
+            var document = new ControlledDocument(input.DocumentNumber, input.Title, input.Classification, project);
+            await repositoryDocuments.AddAsync(document, cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            return Result<CreateDocumentResult>.Ok(new CreateDocumentResult(document.Id, document.DocumentNumber, document.Title, document.Classification, document.ProjectId));
+        });
+}

@@ -141,6 +141,17 @@ public sealed class AdministrationAccessibilityTests : BunitContext, IAsyncLifet
         Assert.Equal("ascending", component.Find("th[aria-sort]").GetAttribute("aria-sort"));
     }
 
+    [Theory]
+    [InlineData("user-roles")]
+    [InlineData("role-permissions")]
+    public void AssignmentGrid_OffersSortControls(string section)
+    {
+        var component = Render<Administration>(parameters => parameters.Add(x => x.Section, section));
+        component.WaitForAssertion(() => Assert.Equal(2, component.FindAll("th button[aria-label='Sort']").Count));
+        component.Find("th button[aria-label='Sort']").Click();
+        component.WaitForAssertion(() => Assert.Equal("ascending", component.Find("th[aria-sort]").GetAttribute("aria-sort")));
+    }
+
     [Fact]
     public void Editor_SubmitsValidValues()
     {

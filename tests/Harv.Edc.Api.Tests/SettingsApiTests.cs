@@ -110,7 +110,7 @@ public sealed class SettingsApiTests
         Assert.Equal(HttpStatusCode.OK, reset.StatusCode);
         using var scope = factory.Services.CreateScope();
         var rows = await scope.ServiceProvider.GetRequiredService<EdcDbContext>().Set<Setting>().ToDictionaryAsync(setting => setting.Key, setting => setting.Value);
-        Assert.Equal(16, rows.Count);
+        Assert.Equal(9, rows.Count);
         Assert.Equal("", rows["FaviconUrl"]);
         Assert.Equal("", rows["LoginBackgroundUrl"]);
         Assert.Equal("", rows["DefaultLanguage"]);
@@ -147,11 +147,8 @@ public sealed class SettingsApiTests
         var values = new
         {
             companyName = "Example", faviconUrl = "", loginBackgroundUrl = "", defaultLanguage = "en",
-            themeText = "#112233", themePanel = "#223344", themeCompanyName = "#334455",
-            themeInputBorder = "#445566", themeInputBackground = "#ffffff", themeInputText = "#111111",
-            themeAccent = "#556677", themeButtonBackground = "#667788", themeButtonText = "#778899",
-            themeFocus = "#889900", themeLoadingTrack = "#990011", themeSelectionBackground = "#aabbcc",
-            themeEmailBackground = "#123456"
+            themeText = "#112233", themePanel = "#223344", themeAccent = "#556677",
+            themeSurface = "#aabbcc", themeSurfaceText = "#334455"
         };
         using var update = await client.PutAsJsonAsync("/api/settings", values);
         Assert.Equal(HttpStatusCode.OK, update.StatusCode);
@@ -159,53 +156,51 @@ public sealed class SettingsApiTests
         using var branding = await client.GetAsync("/api/branding");
         using var json = JsonDocument.Parse(await branding.Content.ReadAsStringAsync());
         Assert.Equal(values.themeText, json.RootElement.GetProperty("themeText").GetString());
-        Assert.Equal(values.themeSelectionBackground, json.RootElement.GetProperty("themeSelectionBackground").GetString());
-        Assert.Equal(values.themeEmailBackground, json.RootElement.GetProperty("themeEmailBackground").GetString());
+        Assert.Equal(values.themeSurface, json.RootElement.GetProperty("themeSurface").GetString());
+        Assert.Equal(values.themeSurfaceText, json.RootElement.GetProperty("themeSurfaceText").GetString());
 
         factory.Email.Clear();
         using var response = await client.PostAsJsonAsync("/api/auth/login-link", new { email = knownUser ? "test@example.com" : "unknown@example.com" });
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var html = Assert.Single(factory.Email.Messages).HtmlBody;
-        Assert.Contains("<body style=\"margin:0;padding:0;background-color:#123456;", html);
-        Assert.Contains("style=\"background-color:#123456;\"", html);
-        Assert.Contains("background-color:#223344", html);
-        Assert.Contains("border:1px solid #445566", html);
+        Assert.Contains("<body style=\"margin:0;padding:0;background-color:#223344;", html);
+        Assert.Contains("style=\"background-color:#223344;\"", html);
+        Assert.Contains("border:1px solid #556677", html);
         Assert.Contains("color:#112233", html);
-        Assert.Contains("color:#334455", html);
+        Assert.Contains("color:#556677", html);
         if (knownUser)
         {
-            Assert.Contains("background-color:#667788", html);
-            Assert.Contains("border:1px solid #556677", html);
-            Assert.Contains("color:#778899", html);
+            Assert.Contains("background-color:#556677", html);
+            Assert.Contains("color:#223344", html);
             Assert.Contains("style=\"color:#556677;\"", html);
         }
 
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await factory.GetJwtAsync(client));
-        using var secondUpdate = await client.PutAsJsonAsync("/api/settings", values with { themePanel = "#abcdef", themeEmailBackground = "#fedcba" });
+        using var secondUpdate = await client.PutAsJsonAsync("/api/settings", values with { themePanel = "#abcdef", themeAccent = "#fedcba" });
         Assert.Equal(HttpStatusCode.OK, secondUpdate.StatusCode);
         factory.Email.Clear();
         using var secondResponse = await client.PostAsJsonAsync("/api/auth/login-link", new { email = knownUser ? "test@example.com" : "unknown@example.com" });
         Assert.Equal(HttpStatusCode.OK, secondResponse.StatusCode);
         var updatedHtml = Assert.Single(factory.Email.Messages).HtmlBody;
         Assert.Contains("background-color:#abcdef", updatedHtml);
-        Assert.Contains("<body style=\"margin:0;padding:0;background-color:#fedcba;", updatedHtml);
+        Assert.Contains("border:1px solid #fedcba", updatedHtml);
     }
 
     [Fact]
-    public async Task EmailBackground_InvalidValueIsRejectedAndOlderUpdatesPreserveSavedColor()
+    public async Task ThemeColor_InvalidValueIsRejectedAndOlderUpdatesPreserveSavedColor()
     {
         using var factory = new ProjectApiFactory();
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await factory.GetJwtAsync(client));
-        using var saved = await client.PutAsJsonAsync("/api/settings", new { companyName = "Example", themeEmailBackground = "#123456" });
+        using var saved = await client.PutAsJsonAsync("/api/settings", new { companyName = "Example", themePanel = "#123456" });
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
-        using var invalid = await client.PutAsJsonAsync("/api/settings", new { companyName = "Example", themeEmailBackground = "red; color:blue" });
+        using var invalid = await client.PutAsJsonAsync("/api/settings", new { companyName = "Example", themePanel = "red; color:blue" });
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
         using var legacy = await client.PutAsJsonAsync("/api/settings", new { companyName = "Example" });
         Assert.Equal(HttpStatusCode.OK, legacy.StatusCode);
         using var branding = await client.GetAsync("/api/branding");
         using var json = JsonDocument.Parse(await branding.Content.ReadAsStringAsync());
-        Assert.Equal("#123456", json.RootElement.GetProperty("themeEmailBackground").GetString());
+        Assert.Equal("#123456", json.RootElement.GetProperty("themePanel").GetString());
     }
 
     [Theory]

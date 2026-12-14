@@ -1,0 +1,122 @@
+@page "/projects/{Id:guid}"
+@implements IDisposable
+@inject Harv.Edc.Clients.Blazor.Projects.ProjectsClient Client
+@inject Harv.Edc.Clients.Blazor.Documents.DocumentsClient DocumentsClient
+@inject Harv.Edc.Clients.Blazor.Authentication.LoginSession Session
+@inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
+@inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
+@using Harv.Edc.Clients.Blazor.Projects
+@using Harv.Edc.Clients.Blazor.Documents
+@using Harv.Edc.Clients.Blazor.Components
+
+<PageTitle>@Language["ProjectDetails"] - @Branding.CompanyName</PageTitle>
+
+@if (!Session.IsAuthenticated)
+{
+    <main class="login-page"><section class="login-content"><h1>@Language["SignIn"]</h1><p>@Language["SessionExpired"]</p><a href="/">@Language["RequestLink"]</a></section></main>
+}
+else if (!Session.HasPermission("projects.view"))
+{
+    <h1>@Language["AccessDenied"]</h1>
+    <p role="alert">@Language["Forbidden"]</p>
+}
+else
+{
+    <div class="administration-page">
+        <MudButton Href="/projects" Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ArrowBack">@Language["BackToProjects"]</MudButton>
+        @if (_loading)
+        {
+            <span role="status">@Language["Loading"]</span>
+        }
+        else if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" role="alert" Class="mb-4">@Language[_error] <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Refresh" OnClick="LoadAsync">@Language["Retry"]</MudButton></MudAlert>
+        }
+        else if (_project is not null)
+        {
+            <div class="project-details-layout">
+                <div class="project-details-main">
+                    <MudPaper Class="pa-5" Elevation="1">
+                        <h1 class="administration-title"><MudIcon Icon="@Icons.Material.Filled.Folder" Size="Size.Large" aria-hidden="true" /><span>@_project.ProjectNumber - @_project.Name</span></h1>
+                        <dl class="project-details">
+                            <dt>@Language["ProjectNumber"]</dt><dd>@_project.ProjectNumber</dd>
+                            <dt>@Language["Name"]</dt><dd>@_project.Name</dd>
+                            <dt>@Language["Description"]</dt><dd>@_project.Description</dd>
+                        </dl>
+                    </MudPaper>
+                </div>
+                <div class="project-details-relations">
+                    <MudPaper Class="pa-2" Elevation="1">
+                        <RelationsMenu Relations="_relations" />
+                    </MudPaper>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private ProjectRow? _project;
+    private List<DocumentRow> _documents = [];
+    private List<RelationsMenu.RelationDefinition> _relations = [];
+    private string? _error;
+    private bool _loading = true;
+    private bool _disposed;
+
+    protected override void OnInitialized() => Language.Changed += OnLanguageChanged;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Session.IsAuthenticated && Session.HasPermission("projects.view")) await LoadAsync();
+    }
+
+    private void OnLanguageChanged() => _ = InvokeAsync(() => { if (!_disposed) StateHasChanged(); });
+
+    public void Dispose()
+    {
+        _disposed = true;
+        Language.Changed -= OnLanguageChanged;
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _project = await Client.GetAsync(Id);
+            _documents = [];
+            _relations = [];
+            if (Session.HasPermission("documents.view"))
+            {
+                var page = await DocumentsClient.LoadPageAsync(new DocumentQuery(1, 1000, Id));
+                _documents = page.Documents.ToList();
+                _relations.Add(new RelationsMenu.RelationDefinition
+                {
+                    Label = Language["Documents"],
+                    Icon = Icons.Material.Filled.Description,
+                    Count = _documents.Count,
+                    Items = _documents.Cast<object>().ToList(),
+                    Columns =
+                    [
+                        new() { Title = "", Value = _ => "", Link = item => $"/documents/{((DocumentRow)item).Id}" },
+                        new() { Title = Language["DocumentNumber"], Value = item => ((DocumentRow)item).DocumentNumber },
+                        new() { Title = Language["Title"], Value = item => ((DocumentRow)item).Title },
+                        new() { Title = Language["Classification"], Value = item => ((DocumentRow)item).Classification }
+                    ]
+                });
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _project = null;
+            _error = "ProjectLoadFailed";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}

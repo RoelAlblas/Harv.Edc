@@ -22,6 +22,16 @@ else
                 <p role="alert">@Language["BrandingLoadFailed"]</p>
                 <button class="app-button app-button-login login-button" type="button" @onclick="LoadBrandingAsync"><MudIcon Icon="@Icons.Material.Filled.Refresh" Size="Size.Small" aria-hidden="true" />@Language["Retry"]</button>
             }
+            else
+            {
+                <div class="loading-indicator" aria-hidden="true">
+                    <svg class="loading-progress">
+                        <circle r="40%" cx="50%" cy="50%" />
+                        <circle r="40%" cx="50%" cy="50%" />
+                    </svg>
+                    <div class="loading-progress-text"></div>
+                </div>
+            }
         </section>
     </main>
 }

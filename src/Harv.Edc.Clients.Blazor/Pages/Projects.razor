@@ -5,6 +5,7 @@
 @inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
 @inject ILogger<Projects> Logger
 @inject IDialogService Dialogs
+@inject NavigationManager Navigation
 @using Harv.Edc.Clients.Blazor.Components
 @using Harv.Edc.Clients.Blazor.Projects
 @using Harv.Edc.Clients.Blazor.Administration
@@ -63,14 +64,19 @@ else
                 <MudTextField T="string" Value="_search" ValueChanged="OnSearchChanged" Immediate="true" DebounceInterval="400" Label="@Language["Search"]" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense" />
                 @if (!string.IsNullOrEmpty(_search)) { <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Clear" OnClick="ClearSearchAsync">@Language["ClearSearch"]</MudButton> }
             </div>
-            <MudDataGrid @key="Session.Version" @ref="_grid" T="ProjectRow" ServerData="LoadRowsAsync" SortMode="SortMode.Single" Filterable="false" ShowColumnOptions="false" Hover="true" Dense="true" TableAttributes="@GridAttributes">
+            <MudDataGrid @key="Session.Version" @ref="_grid" T="ProjectRow" ServerData="LoadRowsAsync" SortMode="SortMode.Single" Filterable="false" ShowColumnOptions="false" Hover="true" Dense="true" TableAttributes="@GridAttributes" RowStyle="cursor: pointer;">
                 <Columns>
+                    <TemplateColumn Title="" Sortable="false">
+                        <CellTemplate>
+                            <MudIconButton Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" Color="Color.Primary" OnClick="@(() => Navigation.NavigateTo($"/projects/{context.Item.Id}"))" aria-label="@Language["OpenProject"]" />
+                        </CellTemplate>
+                    </TemplateColumn>
                     <PropertyColumn Property="x => x.ProjectNumber" Title="@Language["ProjectNumber"]" Sortable="true" />
                     <PropertyColumn Property="x => x.Name" Title="@Language["Name"]" Sortable="true" />
                     <PropertyColumn Property="x => x.Description" Title="@Language["Description"]" Sortable="true" />
                     <TemplateColumn Title="@Language["Actions"]" Sortable="false">
                         <CellTemplate>
-                            <div class="administration-row-actions">
+                            <div class="administration-row-actions" @onclick:stopPropagation>
                                 @if (Session.HasPermission("projects.update"))
                                 {
                                     <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" Disabled="@_busy" aria-label="@RowActionLabel("Edit", context.Item)" OnClick="@(() => BeginEdit(context.Item))" />
@@ -131,6 +137,7 @@ else
     private string _projectNumber = "", _name = "", _description = "";
     private Dictionary<string, object> GridAttributes => new() { ["aria-label"] = Language["Projects"] };
     private string RowActionLabel(string action, ProjectRow row) => $"{Language[action]}: {row.ProjectNumber} - {row.Name}";
+    private void NavigateToProjectClick(TableRowClickEventArgs<ProjectRow> args) => Navigation.NavigateTo($"/projects/{args.Item.Id}");
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -147,7 +154,8 @@ else
         _error = null;
         try
         {
-            var page = await Client.LoadPageAsync(new ProjectQuery(state.Page + 1, state.PageSize, _search), requestCancellation.Token);
+            var sort = state.SortDefinitions.FirstOrDefault();
+            var page = await Client.LoadPageAsync(new ProjectQuery(state.Page + 1, state.PageSize, _search, sort?.SortBy, sort?.Descending ?? false), requestCancellation.Token);
             if (Session.Version != version || !Session.IsAuthenticated || !Session.HasPermission("projects.view")) return empty;
             _loadFailed = false;
             _rowCount = page.Projects.Count;

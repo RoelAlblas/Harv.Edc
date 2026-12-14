@@ -31,6 +31,7 @@ public sealed class AdministrationVisibilityTests : BunitContext, IAsyncLifetime
         Services.AddSingleton(_language);
         Services.AddSingleton<AdministrationClient>();
         Services.AddSingleton<ProjectsClient>();
+        Services.AddSingleton<Harv.Edc.Clients.Blazor.Documents.DocumentsClient>();
         Services.AddSingleton<SiteBranding>();
         Services.AddMudServices();
     }
@@ -119,6 +120,23 @@ public sealed class AdministrationVisibilityTests : BunitContext, IAsyncLifetime
         Assert.Contains("7", component.Find(".dashboard-card-value").TextContent);
         await component.InvokeAsync(() => _session.SignIn(AdministrationTestTokens.Create("viewer"), 60));
         component.WaitForAssertion(() => Assert.Empty(component.FindAll("a[href='/admin/users']")));
+        Assert.Equal(1, _handler.Requests);
+    }
+
+    [Fact]
+    public async Task Dashboard_ShowsDocumentCountOnlyWithPermissionAndLocalizes()
+    {
+        Render<MudPopoverProvider>();
+        _session.SignIn(AdministrationTestTokens.WithPayload("{\"permission\":[\"documents.view\"]}"), 60);
+        var component = Render<Dashboard>();
+        component.WaitForAssertion(() => Assert.Equal("2", component.Find(".dashboard-card-value").TextContent.Trim()));
+        Assert.Single(component.FindAll("a[href='/documents']"));
+        Assert.Equal(1, _handler.Requests);
+
+        await component.InvokeAsync(() => _language.SetAsync("nl"));
+        component.WaitForAssertion(() => Assert.Contains("Bekijk documenten", component.Markup));
+        await component.InvokeAsync(() => _session.SignIn(AdministrationTestTokens.Create("viewer"), 60));
+        component.WaitForAssertion(() => Assert.Empty(component.FindAll("a[href='/documents']")));
         Assert.Equal(1, _handler.Requests);
     }
 
@@ -217,6 +235,14 @@ public sealed class AdministrationVisibilityTests : BunitContext, IAsyncLifetime
             if (request.RequestUri!.AbsolutePath == "/api/projects")
             {
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { projects = Array.Empty<object>(), totalCount = 0 }) };
+            }
+            if (request.RequestUri!.AbsolutePath == "/api/documents")
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { documents = new[]
+                {
+                    new { id = Guid.NewGuid(), documentNumber = "D-1", title = "First", classification = "Internal", projectId = Guid.NewGuid(), projectNumber = "P-1", projectName = "Project", revisionCount = 0 },
+                    new { id = Guid.NewGuid(), documentNumber = "D-2", title = "Second", classification = "Internal", projectId = Guid.NewGuid(), projectNumber = "P-1", projectName = "Project", revisionCount = 0 }
+                } }) };
             }
             throw new InvalidOperationException("Unexpected API request.");
         }

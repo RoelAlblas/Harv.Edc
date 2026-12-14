@@ -1,6 +1,7 @@
 using Harv.Edc.Clients.Blazor;
 using Harv.Edc.Clients.Blazor.Authentication;
 using Harv.Edc.Clients.Blazor.Branding;
+using Harv.Edc.Clients.Blazor.Documents;
 using Harv.Edc.Clients.Blazor.Localization;
 using Harv.Edc.Clients.Blazor.Projects;
 using Microsoft.AspNetCore.Components.Web;
@@ -29,6 +30,7 @@ builder.Services.AddScoped<SiteBranding>();
 builder.Services.AddScoped<SettingsClient>();
 builder.Services.AddScoped<Harv.Edc.Clients.Blazor.Administration.AdministrationClient>();
 builder.Services.AddScoped<ProjectsClient>();
+builder.Services.AddScoped<DocumentsClient>();
 builder.Services.AddMudServices();
 builder.Services.AddScoped<MudBlazor.MudLocalizer, AdministrationMudLocalizer>();
 builder.Services.AddScoped<MudBlazor.ILocalizationInterceptor>(services =>

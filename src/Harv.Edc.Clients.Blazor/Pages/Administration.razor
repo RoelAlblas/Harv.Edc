@@ -83,8 +83,8 @@ else
             }
             <MudDataGrid @key="(Section, Session.Version)" @ref="_grid" T="AdministrationRow" ServerData="LoadRowsAsync" SortMode="SortMode.Single" Filterable="false" ShowColumnOptions="false" Hover="true" Dense="true" TableAttributes="@GridAttributes">
                 <Columns>
-                    <PropertyColumn Property="x => x.Name" Title="@Language[NameLabel]" Sortable="@(!IsAssignment)" />
-                    <PropertyColumn Property="x => x.Detail" Title="@Language[DetailLabel]" Sortable="@(!IsAssignment)" />
+                    <PropertyColumn Property="x => x.Name" Title="@Language[NameLabel]" Sortable="true" />
+                    <PropertyColumn Property="x => x.Detail" Title="@Language[DetailLabel]" Sortable="true" />
                     @if (Section == "users")
                     {
                         <PropertyColumn Property="x => x.Extra" Title="@Language["Username"]" />
@@ -229,6 +229,8 @@ else
         ("roles", nameof(AdministrationRow.Detail)) => "description",
         ("permissions", nameof(AdministrationRow.Name)) => "key",
         ("permissions", nameof(AdministrationRow.Detail)) => "description",
+        ("user-roles" or "role-permissions", nameof(AdministrationRow.Name)) => nameof(AdministrationRow.Name),
+        ("user-roles" or "role-permissions", nameof(AdministrationRow.Detail)) => nameof(AdministrationRow.Detail),
         _ => null
     };
 

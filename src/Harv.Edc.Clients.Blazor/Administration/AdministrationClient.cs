@@ -76,11 +76,21 @@ public sealed class AdministrationClient(HttpClient http)
             }
             case "user-roles":
             {
+                if (query.SortBy is not null)
+                {
+                    var assignments = await ReadAllAsync("api/user-roles", Json.ListUserRolesResult, result => result.UserRoles, cancellationToken);
+                    return SortAssignments(assignments.Select(x => new AdministrationRow(x.Id, Label(options.First, x.UserId), Label(options.Second, x.RoleId), "", FirstId: x.UserId, SecondId: x.RoleId)), query);
+                }
                 var result = await GetAsync("api/user-roles" + QueryString(query, false), Json.ListUserRolesResult, cancellationToken);
                 return new(result.UserRoles.Select(x => new AdministrationRow(x.Id, Label(options.First, x.UserId), Label(options.Second, x.RoleId), "", FirstId: x.UserId, SecondId: x.RoleId)).ToArray(), result.TotalCount);
             }
             case "role-permissions":
             {
+                if (query.SortBy is not null)
+                {
+                    var assignments = await ReadAllAsync("api/role-permissions", Json.ListRolePermissionsResult, result => result.RolePermissions, cancellationToken);
+                    return SortAssignments(assignments.Select(x => new AdministrationRow(x.Id, Label(options.First, x.RoleId), Label(options.Second, x.PermissionId), "", FirstId: x.RoleId, SecondId: x.PermissionId)), query);
+                }
                 var result = await GetAsync("api/role-permissions" + QueryString(query, false), Json.ListRolePermissionsResult, cancellationToken);
                 return new(result.RolePermissions.Select(x => new AdministrationRow(x.Id, Label(options.First, x.RoleId), Label(options.Second, x.PermissionId), "", FirstId: x.RoleId, SecondId: x.PermissionId)).ToArray(), result.TotalCount);
             }
@@ -91,6 +101,20 @@ public sealed class AdministrationClient(HttpClient http)
 
     public async Task<int> CountUsersAsync(CancellationToken cancellationToken = default) =>
         (await GetAsync("api/users?page=1&pageSize=1", Json.ListUsersResult, cancellationToken)).TotalCount;
+
+    private static AdministrationPage SortAssignments(IEnumerable<AdministrationRow> rows, AdministrationQuery query)
+    {
+        Func<AdministrationRow, string> key = query.SortBy switch
+        {
+            nameof(AdministrationRow.Name) => row => row.Name,
+            nameof(AdministrationRow.Detail) => row => row.Detail,
+            _ => throw new ArgumentOutOfRangeException(nameof(query), query.SortBy, "Unsupported assignment sort field.")
+        };
+        var all = rows.ToArray();
+        var sorted = (query.Descending ? all.OrderByDescending(key, StringComparer.CurrentCultureIgnoreCase) : all.OrderBy(key, StringComparer.CurrentCultureIgnoreCase))
+            .ThenBy(row => row.Id);
+        return new(sorted.Skip((query.Page - 1) * query.PageSize).Take(query.PageSize).ToArray(), all.Length);
+    }
 
     private async Task<IReadOnlyList<TItem>> ReadAllAsync<TResult, TItem>(string path, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TResult> type, Func<TResult, IReadOnlyList<TItem>> items, CancellationToken cancellationToken)
     {

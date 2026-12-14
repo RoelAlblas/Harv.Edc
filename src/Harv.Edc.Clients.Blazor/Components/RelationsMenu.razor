@@ -1,0 +1,119 @@
+@inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
+
+<div class="relations-sidebar">
+    <div class="relations-sidebar-icons">
+        @foreach (var relation in Relations)
+        {
+            <button type="button" class="relation-icon @(relation.IsExpanded ? "active" : "")" @onclick="() => ToggleRelation(relation)" title="@relation.Label">
+                <MudIcon Icon="@relation.Icon" Size="Size.Medium" />
+                <span class="relation-badge">@relation.Count</span>
+            </button>
+        }
+    </div>
+</div>
+
+@if (Relations.Any(r => r.IsExpanded))
+{
+    <div class="relations-overlay" @onclick="CloseAllRelations">
+        <div class="relations-grid-container" @onclick:stopPropagation="true">
+            @foreach (var relation in Relations.Where(r => r.IsExpanded))
+            {
+                <div class="relation-grid-content">
+                    <div class="relation-grid-header">
+                        <span>@relation.Label</span>
+                        <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="() => CloseRelation(relation)" aria-label="@Language["Close"]" />
+                    </div>
+                    <div class="relation-grid-body">
+                        <MudSimpleTable Dense="true" Hover="true" aria-label="@relation.Label" Class="relations-table" Elevation="0">
+                            <thead>
+                                <tr>
+                                    @foreach (var column in relation.Columns)
+                                    {
+                                        <th>@column.Title</th>
+                                    }
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in relation.Items)
+                                {
+                                    <tr>
+                                        @foreach (var column in relation.Columns)
+                                        {
+                                            <td>
+                                                @if (column.Link is not null)
+                                                {
+                                                    var link = column.Link(item);
+                                                    if (!string.IsNullOrEmpty(link))
+                                                    {
+                                                        <a href="@link" class="relation-details-link" aria-label="@Language["ViewDetails"]">
+                                                            <MudIcon Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" />
+                                                        </a>
+                                                    }
+                                                    else
+                                                    {
+                                                        @column.Value(item)
+                                                    }
+                                                }
+                                                else
+                                                {
+                                                    @column.Value(item)
+                                                }
+                                            </td>
+                                        }
+                                    </tr>
+                                }
+                            </tbody>
+                        </MudSimpleTable>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public List<RelationDefinition> Relations { get; set; } = [];
+
+    private void ToggleRelation(RelationDefinition relation)
+    {
+        // Close all other relations
+        foreach (var r in Relations.Where(r => r != relation))
+        {
+            r.IsExpanded = false;
+        }
+        // Toggle the clicked relation
+        relation.IsExpanded = !relation.IsExpanded;
+        StateHasChanged();
+    }
+
+    private void CloseRelation(RelationDefinition relation)
+    {
+        relation.IsExpanded = false;
+        StateHasChanged();
+    }
+
+    private void CloseAllRelations()
+    {
+        foreach (var r in Relations)
+        {
+            r.IsExpanded = false;
+        }
+    }
+
+    public class RelationDefinition
+    {
+        public string Label { get; set; } = "";
+        public string Icon { get; set; } = "";
+        public int Count { get; set; }
+        public List<object> Items { get; set; } = [];
+        public List<ColumnDefinition> Columns { get; set; } = [];
+        public bool IsExpanded { get; set; }
+    }
+
+    public class ColumnDefinition
+    {
+        public string Title { get; set; } = "";
+        public Func<object, object> Value { get; set; } = _ => "";
+        public Func<object, string>? Link { get; set; }
+    }
+}

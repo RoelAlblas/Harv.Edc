@@ -1,6 +1,7 @@
 @implements IDisposable
 @inject Harv.Edc.Clients.Blazor.Administration.AdministrationClient Client
 @inject Harv.Edc.Clients.Blazor.Projects.ProjectsClient ProjectsClient
+@inject Harv.Edc.Clients.Blazor.Documents.DocumentsClient DocumentsClient
 @inject Harv.Edc.Clients.Blazor.Authentication.LoginSession Session
 @inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
 @inject ILogger<Dashboard> Logger
@@ -59,12 +60,34 @@
             </MudPaper>
         </MudItem>
         }
+        @if (Session.HasPermission("documents.view"))
+        {
+        <MudItem xs="12" sm="6" md="4">
+            <MudPaper Class="pa-5 dashboard-card" Elevation="1">
+                <div class="dashboard-card-icon"><MudIcon Icon="@Icons.Material.Filled.Description" Size="Size.Large" /></div>
+                <div>
+                    <p class="dashboard-card-label">@Language["Documents"]</p>
+                    @if (_loading)
+                    {
+                        <MudProgressCircular Size="Size.Small" Indeterminate="true" aria-label="@Language["Documents"]" />
+                    }
+                    else
+                    {
+                        <p class="dashboard-card-value">@(_documentCount?.ToString("N0") ?? "–")</p>
+                    }
+                    <p class="dashboard-card-hint">@Language["DocumentsMetricHint"]</p>
+                    <MudLink Href="/documents">@Language["ViewDocuments"]</MudLink>
+                </div>
+            </MudPaper>
+        </MudItem>
+        }
     </MudGrid>
 </div>
 
 @code {
     private int? _userCount;
     private int? _projectCount;
+    private int? _documentCount;
     private bool _loading = true;
     private string? _error;
     private CancellationTokenSource? _loadCancellation;
@@ -74,12 +97,14 @@
     {
         Language.Changed += OnLanguageChanged;
         Session.Changed += OnSessionChanged;
-        if (Session.IsAdministrator || Session.HasPermission("projects.view")) await LoadAsync();
+        if (CanLoadMetrics()) await LoadAsync();
     }
+
+    private bool CanLoadMetrics() => Session.IsAdministrator || Session.HasPermission("projects.view") || Session.HasPermission("documents.view");
 
     private async Task LoadAsync()
     {
-        if ((!Session.IsAdministrator && !Session.HasPermission("projects.view")) || _disposed) return;
+        if (!CanLoadMetrics() || _disposed) return;
         _loadCancellation?.Cancel();
         var cancellation = new CancellationTokenSource();
         _loadCancellation = cancellation;
@@ -98,12 +123,17 @@
                 var projectCount = await ProjectsClient.LoadPageAsync(new Harv.Edc.Clients.Blazor.Projects.ProjectQuery(1, 1), cancellation.Token);
                 if (!cancellation.IsCancellationRequested && Session.Token == token && Session.HasPermission("projects.view")) _projectCount = projectCount.TotalCount;
             }
+            if (Session.HasPermission("documents.view"))
+            {
+                var documentCount = await DocumentsClient.LoadPageAsync(new Harv.Edc.Clients.Blazor.Documents.DocumentQuery(1, 1), cancellation.Token);
+                if (!cancellation.IsCancellationRequested && Session.Token == token && Session.HasPermission("documents.view")) _documentCount = documentCount.TotalCount;
+            }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
         catch (Exception exception) when (exception is HttpRequestException or Harv.Edc.Clients.Blazor.Administration.AdministrationException or System.Text.Json.JsonException or TaskCanceledException)
         {
             Logger.LogWarning(exception, "The dashboard metrics could not be loaded.");
-            if (!cancellation.IsCancellationRequested && Session.Token == token && (Session.IsAdministrator || Session.HasPermission("projects.view")))
+            if (!cancellation.IsCancellationRequested && Session.Token == token && CanLoadMetrics())
                 _error = exception is Harv.Edc.Clients.Blazor.Administration.AdministrationException { StatusCode: System.Net.HttpStatusCode.Forbidden } ? "Forbidden" :
                     exception is Harv.Edc.Clients.Blazor.Administration.AdministrationException { StatusCode: System.Net.HttpStatusCode.Unauthorized } ? "SessionExpired" : "AdministrationError";
         }
@@ -121,10 +151,11 @@
         _loadCancellation?.Cancel();
         _userCount = null;
         _projectCount = null;
+        _documentCount = null;
         _error = null;
         _loading = true;
         StateHasChanged();
-        if (Session.IsAdministrator || Session.HasPermission("projects.view")) await LoadAsync();
+        if (CanLoadMetrics()) await LoadAsync();
         if (!_disposed) StateHasChanged();
     });
 

@@ -33,20 +33,15 @@ public sealed class SettingsClient(HttpClient http)
         settings is not null && !string.IsNullOrWhiteSpace(settings.CompanyName) && settings.CompanyName.Length <= 100 && !settings.CompanyName.Any(char.IsControl) &&
         settings.FaviconUrl is not null && SiteBranding.IsValidUrl(settings.FaviconUrl) &&
         settings.LoginBackgroundUrl is not null && SiteBranding.IsValidUrl(settings.LoginBackgroundUrl) && settings.DefaultLanguage is "" or "en" or "nl" &&
-        IsValidHexColor(settings.ThemeText) && IsValidHexColor(settings.ThemePanel) && IsValidHexColor(settings.ThemeCompanyName) &&
-        IsValidHexColor(settings.ThemeInputBorder) && IsValidHexColor(settings.ThemeInputBackground) && IsValidHexColor(settings.ThemeInputText) &&
-        IsValidHexColor(settings.ThemeAccent) && IsValidHexColor(settings.ThemeButtonBackground) && IsValidHexColor(settings.ThemeButtonText) &&
-        IsValidHexColor(settings.ThemeFocus) && IsValidHexColor(settings.ThemeLoadingTrack) && IsValidHexColor(settings.ThemeSelectionBackground) &&
-        IsValidHexColor(settings.ThemeEmailBackground)
+        IsValidHexColor(settings.ThemeText) && IsValidHexColor(settings.ThemePanel) && IsValidHexColor(settings.ThemeAccent) &&
+        IsValidHexColor(settings.ThemeSurface) && IsValidHexColor(settings.ThemeSurfaceText)
             ? settings : throw new JsonException("The settings response is invalid.");
 
     private static bool IsValidHexColor(string? color) => string.IsNullOrEmpty(color) || ThemeColor.IsValid(color);
 }
 
 public sealed record SiteSettings(string CompanyName, string FaviconUrl, string LoginBackgroundUrl, string DefaultLanguage,
-    string ThemeText, string ThemePanel, string ThemeCompanyName, string ThemeInputBorder, string ThemeInputBackground, string ThemeInputText,
-    string ThemeAccent, string ThemeButtonBackground, string ThemeButtonText, string ThemeFocus, string ThemeLoadingTrack, string ThemeSelectionBackground,
-    string? ThemeEmailBackground);
+    string ThemeText, string ThemePanel, string ThemeAccent, string ThemeSurface, string ThemeSurfaceText);
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(SiteSettings))]

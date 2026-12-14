@@ -19,21 +19,18 @@ public static class SettingsEndpoints
         group.MapPut("/company-name", UpdateCompanyName);
     }
 
-    public static SettingsResponse ToResponse(GetSiteSettingsResult result, string emailBackground) =>
+    public static SettingsResponse ToResponse(GetSiteSettingsResult result) =>
         new(result.CompanyName, result.FaviconUrl, result.LoginBackgroundUrl, result.DefaultLanguage,
-            result.ThemeText, result.ThemePanel, result.ThemeCompanyName, result.ThemeInputBorder, result.ThemeInputBackground, result.ThemeInputText,
-            result.ThemeAccent, result.ThemeButtonBackground, result.ThemeButtonText, result.ThemeFocus, result.ThemeLoadingTrack, result.ThemeSelectionBackground,
-            result.ThemeEmailBackground ?? emailBackground);
+            result.ThemeText, result.ThemePanel, result.ThemeAccent, result.ThemeSurface, result.ThemeSurfaceText);
 
     private static async Task<Results<Ok<SettingsResponse>, ProblemHttpResult>> GetSiteSettings(
         IRequestHandler<GetSiteSettingsInput, Result<GetSiteSettingsResult>> handler,
-        IOptions<EmailThemeOptions> emailTheme,
         HttpContext context,
         CancellationToken cancellationToken)
     {
         context.Response.Headers.CacheControl = "no-store";
         return (await handler.HandleAsync(new GetSiteSettingsInput(), cancellationToken))
-            .ToOk(result => ToResponse(result, emailTheme.Value.Background));
+            .ToOk(result => ToResponse(result));
     }
 
     private static async Task<Results<Ok<UpdateSiteSettingsResult>, ProblemHttpResult>> UpdateSiteSettings(

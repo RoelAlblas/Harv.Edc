@@ -73,7 +73,7 @@ public sealed class SettingsPageTests : BunitContext, IAsyncLifetime
     [Fact]
     public void ResetTheme_UsesStylesheetDefaultsAndSavesImmediately()
     {
-        var defaults = new[] { "#010101", "#020202", "#030303", "#040404", "#050505", "#060606", "#070707", "#080808", "#090909", "#101010", "#111111", "#121212", "#131313" };
+        var defaults = new[] { "#010101", "#020202", "#030303", "#040404", "#050505" };
         JSInterop.Setup<string[]>("harvBranding.getDefaultThemeColors").SetResult(defaults);
         _session.SignIn(AdministrationTestTokens.Create("admin"), 60);
         var page = Render<Settings>();
@@ -84,8 +84,8 @@ public sealed class SettingsPageTests : BunitContext, IAsyncLifetime
         Assert.Empty(page.FindAll("#reset-theme-hint"));
         actions.QuerySelector("button[type='button']")!.Click();
         page.WaitForAssertion(() => Assert.Equal(_language["SettingsSaved"], page.Find("[role='status']").TextContent));
-        var fields = new[] { "theme-text", "theme-panel", "theme-company-name", "theme-input-border", "theme-input-background", "theme-input-text", "theme-accent", "theme-button-background", "theme-button-text", "theme-focus", "theme-loading-track", "theme-selection-background", "theme-email-background" };
-        var properties = new[] { "themeText", "themePanel", "themeCompanyName", "themeInputBorder", "themeInputBackground", "themeInputText", "themeAccent", "themeButtonBackground", "themeButtonText", "themeFocus", "themeLoadingTrack", "themeSelectionBackground", "themeEmailBackground" };
+        var fields = new[] { "theme-text", "theme-panel", "theme-accent", "theme-surface", "theme-surface-text" };
+        var properties = new[] { "themeText", "themePanel", "themeAccent", "themeSurface", "themeSurfaceText" };
         for (var index = 0; index < fields.Length; index++)
         {
             Assert.Equal(defaults[index], page.Find($"#{fields[index]}").GetAttribute("value"));
@@ -99,7 +99,7 @@ public sealed class SettingsPageTests : BunitContext, IAsyncLifetime
     [Fact]
     public void ResetTheme_InvalidFormDoesNotSave()
     {
-        JSInterop.Setup<string[]>("harvBranding.getDefaultThemeColors").SetResult(Enumerable.Repeat("#123456", 13).ToArray());
+        JSInterop.Setup<string[]>("harvBranding.getDefaultThemeColors").SetResult(Enumerable.Repeat("#123456", 5).ToArray());
         _session.SignIn(AdministrationTestTokens.Create("admin"), 60);
         var page = Render<Settings>();
         page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("form")));
@@ -112,7 +112,7 @@ public sealed class SettingsPageTests : BunitContext, IAsyncLifetime
     [Fact]
     public void ResetTheme_SaveFailureIsAnnounced()
     {
-        JSInterop.Setup<string[]>("harvBranding.getDefaultThemeColors").SetResult(Enumerable.Repeat("#123456", 13).ToArray());
+        JSInterop.Setup<string[]>("harvBranding.getDefaultThemeColors").SetResult(Enumerable.Repeat("#123456", 5).ToArray());
         _transport.PutStatus = HttpStatusCode.Forbidden;
         _session.SignIn(AdministrationTestTokens.Create("admin"), 60);
         var page = Render<Settings>();

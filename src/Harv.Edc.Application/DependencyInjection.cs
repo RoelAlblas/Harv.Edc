@@ -4,6 +4,7 @@ using Harv.Edc.BuildingBlocks;
 using Harv.Edc.Application.Abstractions;
 using Harv.Edc.Application.Auth;
 using Harv.Edc.Application.Authorization;
+using Harv.Edc.Application.Documents;
 using Harv.Edc.Application.Projects;
 using Harv.Edc.Application.Settings;
 using Harv.Edc.Application.Users;
@@ -21,6 +22,8 @@ public static class DependencyInjection
         services.AddScoped<IValidator<TokenRequest>, TokenRequestValidator>();
         services.AddScoped<IValidator<CreateProjectInput>, CreateProjectInputValidator>();
         services.AddScoped<IValidator<PatchProjectInput>, PatchProjectInputValidator>();
+        services.AddScoped<IValidator<CreateDocumentInput>, CreateDocumentInputValidator>();
+        services.AddScoped<IValidator<PatchDocumentInput>, PatchDocumentInputValidator>();
         services.AddScoped<IValidator<CreatePermissionInput>, CreatePermissionInputValidator>();
         services.AddScoped<IValidator<UpdatePermissionInput>, UpdatePermissionInputValidator>();
         services.AddScoped<IValidator<CreateRoleInput>, CreateRoleInputValidator>();

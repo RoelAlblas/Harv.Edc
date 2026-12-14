@@ -34,6 +34,7 @@ public sealed class LoginLanguageTests : BunitContext, IAsyncLifetime
         Services.AddSingleton<SiteBranding>();
         Services.AddSingleton<AdministrationClient>();
         Services.AddSingleton<ProjectsClient>();
+        Services.AddSingleton<Harv.Edc.Clients.Blazor.Documents.DocumentsClient>();
         Services.AddMudServices();
     }
 
@@ -64,7 +65,7 @@ public sealed class LoginLanguageTests : BunitContext, IAsyncLifetime
         using var colors = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(call.Arguments[0]));
         Assert.Equal("#123456", colors.RootElement.GetProperty("text").GetString());
         Assert.Equal("#abcdef", colors.RootElement.GetProperty("panel").GetString());
-        Assert.Equal("#654321", colors.RootElement.GetProperty("selectionBackground").GetString());
+        Assert.Equal("#654321", colors.RootElement.GetProperty("surface").GetString());
     }
 
     [Theory]
@@ -128,7 +129,7 @@ public sealed class LoginLanguageTests : BunitContext, IAsyncLifetime
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             if (request.RequestUri!.AbsolutePath == "/api/branding")
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { companyName = "Example", themeText = "#123456", themePanel = "#abcdef", themeSelectionBackground = "#654321" }) });
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { companyName = "Example", themeText = "#123456", themePanel = "#abcdef", themeAccent = "#111111", themeSurface = "#654321", themeSurfaceText = "#222222" }) });
             if (request.RequestUri.AbsolutePath == "/api/auth/login-link")
             {
                 RequestLanguage = request.Headers.AcceptLanguage.ToString();

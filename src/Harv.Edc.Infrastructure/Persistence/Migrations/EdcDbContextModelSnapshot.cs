@@ -16,7 +16,7 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213111522_SeedThemeColorsDefaults";
+    public override string LastMigrationId => "20261213155108_AddControlledDocumentsAndRevisions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -136,6 +136,85 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("UX_UserRoles_UserId_RoleId");
 
                 b.ToTable("UserRoles");
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Documents.ControlledDocument", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Classification")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<string>("DocumentNumber")
+                    .IsRequired()
+                    .HasMaxLength(450)
+                    .HasColumnType("nvarchar(450)")
+                    .UseCollation("Latin1_General_100_CS_AS");
+
+                b.Property<Guid>("ProjectId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("DocumentNumber")
+                    .IsUnique()
+                    .HasDatabaseName("UX_ControlledDocuments_DocumentNumber");
+
+                b.HasIndex("ProjectId");
+
+                b.ToTable("ControlledDocuments");
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Documents.Revision", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset?>("ArchivedDate")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<Guid>("ControlledDocumentId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("CreatedDate")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("FileReference")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<string>("Metadata")
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<DateTimeOffset?>("ReleasedDate")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("RevisionNumber")
+                    .IsRequired()
+                    .HasMaxLength(450)
+                    .HasColumnType("nvarchar(450)")
+                    .UseCollation("Latin1_General_100_CS_AS");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ControlledDocumentId", "RevisionNumber")
+                    .IsUnique()
+                    .HasDatabaseName("UX_Revisions_DocumentId_RevisionNumber");
+
+                b.ToTable("Revisions");
             });
 
         modelBuilder.Entity("Harv.Edc.Domain.Projects.Project", b =>
@@ -287,6 +366,26 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("Harv.Edc.Domain.Documents.ControlledDocument", b =>
+            {
+                b.HasOne("Harv.Edc.Domain.Projects.Project", "Project")
+                    .WithMany()
+                    .HasForeignKey("ProjectId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Project");
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Documents.Revision", b =>
+            {
+                b.HasOne("Harv.Edc.Domain.Documents.ControlledDocument", null)
+                    .WithMany("Revisions")
+                    .HasForeignKey("ControlledDocumentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("Harv.Edc.Domain.Users.LoginLinkToken", b =>
             {
                 b.HasOne("Harv.Edc.Domain.Users.User", null)
@@ -294,6 +393,11 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Documents.ControlledDocument", b =>
+            {
+                b.Navigation("Revisions");
             });
 #pragma warning restore 612, 618
     }

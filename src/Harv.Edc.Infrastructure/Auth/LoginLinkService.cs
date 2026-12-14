@@ -85,14 +85,14 @@ public sealed class LoginLinkService(
 
         var theme = new EmailThemeOptions
         {
-            Background = await ColorAsync(SettingKeys.ThemeEmailBackground, defaults.Background),
+            Background = await ColorAsync(SettingKeys.ThemePanel, defaults.Background),
             Panel = await ColorAsync(SettingKeys.ThemePanel, defaults.Panel),
-            Border = await ColorAsync(SettingKeys.ThemeInputBorder, defaults.Border),
+            Border = await ColorAsync(SettingKeys.ThemeAccent, defaults.Border),
             Text = await ColorAsync(SettingKeys.ThemeText, defaults.Text),
-            Accent = await ColorAsync(SettingKeys.ThemeCompanyName, defaults.Accent),
-            ButtonBackground = await ColorAsync(SettingKeys.ThemeButtonBackground, defaults.ButtonBackground),
+            Accent = await ColorAsync(SettingKeys.ThemeAccent, defaults.Accent),
+            ButtonBackground = await ColorAsync(SettingKeys.ThemeAccent, defaults.ButtonBackground),
             ButtonBorder = await ColorAsync(SettingKeys.ThemeAccent, defaults.ButtonBorder),
-            ButtonText = await ColorAsync(SettingKeys.ThemeButtonText, defaults.ButtonText),
+            ButtonText = await ColorAsync(SettingKeys.ThemePanel, defaults.ButtonText),
             Link = await ColorAsync(SettingKeys.ThemeAccent, defaults.Link),
             LogoUrl = defaults.LogoUrl
         };

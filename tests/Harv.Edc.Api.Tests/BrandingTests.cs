@@ -34,7 +34,7 @@ public sealed class BrandingTests
         client.DefaultRequestHeaders.AcceptLanguage.ParseAdd(language);
         using var brandingResponse = await client.GetAsync("/api/branding");
         using var brandingJson = JsonDocument.Parse(await brandingResponse.Content.ReadAsStringAsync());
-        Assert.Equal("#123456", brandingJson.RootElement.GetProperty("themeEmailBackground").GetString());
+        Assert.Equal("#001429", brandingJson.RootElement.GetProperty("themePanel").GetString());
         if (knownUser)
         {
             using var scope = factory.Services.CreateScope();

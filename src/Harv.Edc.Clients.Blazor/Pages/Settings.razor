@@ -62,48 +62,16 @@ else
                         <input id="theme-panel" type="color" @bind="_themePanel" disabled="@_busy" />
                     </div>
                     <div class="color-input-group">
-                        <label for="theme-company-name">@Language["ThemeCompanyName"]</label>
-                        <input id="theme-company-name" type="color" @bind="_themeCompanyName" disabled="@_busy" />
-                    </div>
-                    <div class="color-input-group">
-                        <label for="theme-input-border">@Language["ThemeInputBorder"]</label>
-                        <input id="theme-input-border" type="color" @bind="_themeInputBorder" disabled="@_busy" />
-                    </div>
-                    <div class="color-input-group">
-                        <label for="theme-input-background">@Language["ThemeInputBackground"]</label>
-                        <input id="theme-input-background" type="color" @bind="_themeInputBackground" disabled="@_busy" />
-                    </div>
-                    <div class="color-input-group">
-                        <label for="theme-input-text">@Language["ThemeInputText"]</label>
-                        <input id="theme-input-text" type="color" @bind="_themeInputText" disabled="@_busy" />
-                    </div>
-                    <div class="color-input-group">
                         <label for="theme-accent">@Language["ThemeAccent"]</label>
                         <input id="theme-accent" type="color" @bind="_themeAccent" disabled="@_busy" />
                     </div>
                     <div class="color-input-group">
-                        <label for="theme-button-background">@Language["ThemeButtonBackground"]</label>
-                        <input id="theme-button-background" type="color" @bind="_themeButtonBackground" disabled="@_busy" />
+                        <label for="theme-surface">@Language["ThemeSurface"]</label>
+                        <input id="theme-surface" type="color" @bind="_themeSurface" disabled="@_busy" />
                     </div>
                     <div class="color-input-group">
-                        <label for="theme-button-text">@Language["ThemeButtonText"]</label>
-                        <input id="theme-button-text" type="color" @bind="_themeButtonText" disabled="@_busy" />
-                    </div>
-                    <div class="color-input-group">
-                        <label for="theme-focus">@Language["ThemeFocus"]</label>
-                        <input id="theme-focus" type="color" @bind="_themeFocus" disabled="@_busy" />
-                    </div>
-                    <div class="color-input-group">
-                        <label for="theme-loading-track">@Language["ThemeLoadingTrack"]</label>
-                        <input id="theme-loading-track" type="color" @bind="_themeLoadingTrack" disabled="@_busy" />
-                    </div>
-                    <div class="color-input-group">
-                        <label for="theme-selection-background">@Language["ThemeSelectionBackground"]</label>
-                        <input id="theme-selection-background" type="color" @bind="_themeSelectionBackground" disabled="@_busy" />
-                    </div>
-                    <div class="color-input-group">
-                        <label for="theme-email-background">@Language["ThemeEmailBackground"]</label>
-                        <input id="theme-email-background" type="color" @bind="_themeEmailBackground" disabled="@_busy" />
+                        <label for="theme-surface-text">@Language["ThemeSurfaceText"]</label>
+                        <input id="theme-surface-text" type="color" @bind="_themeSurfaceText" disabled="@_busy" />
                     </div>
                 </div>
                 </div>
@@ -120,9 +88,8 @@ else
 
 @code {
     private string _name = "", _faviconUrl = "", _backgroundUrl = "", _defaultLanguage = "";
-    private string _themeText = ThemeDefaults.Text, _themePanel = ThemeDefaults.Panel, _themeCompanyName = ThemeDefaults.CompanyName, _themeInputBorder = ThemeDefaults.InputBorder, _themeInputBackground = ThemeDefaults.InputBackground, _themeInputText = ThemeDefaults.InputText;
-    private string _themeAccent = ThemeDefaults.Accent, _themeButtonBackground = ThemeDefaults.ButtonBackground, _themeButtonText = ThemeDefaults.ButtonText, _themeFocus = ThemeDefaults.Focus, _themeLoadingTrack = ThemeDefaults.LoadingTrack, _themeSelectionBackground = ThemeDefaults.SelectionBackground;
-    private string _themeEmailBackground = "#001735";
+    private string _themeText = ThemeDefaults.Text, _themePanel = ThemeDefaults.Panel, _themeAccent = ThemeDefaults.Accent,
+        _themeSurface = ThemeDefaults.Surface, _themeSurfaceText = ThemeDefaults.SurfaceText;
     private string? _error, _validationError;
     private bool _busy, _loaded, _saved, _disposed, _faviconError, _backgroundError;
     private CancellationTokenSource _sessionCancellation = new();
@@ -172,9 +139,7 @@ else
         try
         {
             var settings = await Client.UpdateAsync(new SiteSettings(_name, _faviconUrl, _backgroundUrl, _defaultLanguage,
-                _themeText, _themePanel, _themeCompanyName, _themeInputBorder, _themeInputBackground, _themeInputText,
-                _themeAccent, _themeButtonBackground, _themeButtonText, _themeFocus, _themeLoadingTrack, _themeSelectionBackground,
-                _themeEmailBackground), token);
+                _themeText, _themePanel, _themeAccent, _themeSurface, _themeSurfaceText), token);
             if (version != Session.Version || !Session.IsAdministrator || _disposed) return;
             Branding.Set(settings.CompanyName, settings.FaviconUrl, settings.LoginBackgroundUrl, settings.DefaultLanguage);
             await JS.InvokeVoidAsync("harvBranding.apply", settings.FaviconUrl, settings.LoginBackgroundUrl);
@@ -204,11 +169,9 @@ else
         {
             var colors = await JS.InvokeAsync<string[]>("harvBranding.getDefaultThemeColors");
             if (_disposed || version != Session.Version || !Session.IsAdministrator) return;
-            if (colors is null || colors.Length != 13 || colors.Any(color => !Harv.Edc.Contracts.Settings.ThemeColor.IsValid(color)))
+            if (colors is null || colors.Length != 5 || colors.Any(color => !Harv.Edc.Contracts.Settings.ThemeColor.IsValid(color)))
                 throw new InvalidOperationException("The original theme contains invalid colors.");
-            (_themeText, _themePanel, _themeCompanyName, _themeInputBorder, _themeInputBackground, _themeInputText,
-                _themeAccent, _themeButtonBackground, _themeButtonText, _themeFocus, _themeLoadingTrack, _themeSelectionBackground,
-                _themeEmailBackground) = (colors[0], colors[1], colors[2], colors[3], colors[4], colors[5], colors[6], colors[7], colors[8], colors[9], colors[10], colors[11], colors[12]);
+            (_themeText, _themePanel, _themeAccent, _themeSurface, _themeSurfaceText) = (colors[0], colors[1], colors[2], colors[3], colors[4]);
         }
         catch (Exception exception) when (exception is JSException or InvalidOperationException or System.Text.Json.JsonException)
         {
@@ -229,17 +192,9 @@ else
         _defaultLanguage = settings.DefaultLanguage;
         _themeText = settings.ThemeText;
         _themePanel = settings.ThemePanel;
-        _themeCompanyName = settings.ThemeCompanyName;
-        _themeInputBorder = settings.ThemeInputBorder;
-        _themeInputBackground = settings.ThemeInputBackground;
-        _themeInputText = settings.ThemeInputText;
         _themeAccent = settings.ThemeAccent;
-        _themeButtonBackground = settings.ThemeButtonBackground;
-        _themeButtonText = settings.ThemeButtonText;
-        _themeFocus = settings.ThemeFocus;
-        _themeLoadingTrack = settings.ThemeLoadingTrack;
-        _themeSelectionBackground = settings.ThemeSelectionBackground;
-        _themeEmailBackground = settings.ThemeEmailBackground ?? "#001735";
+        _themeSurface = settings.ThemeSurface;
+        _themeSurfaceText = settings.ThemeSurfaceText;
     }
 
     private static string ErrorKey(Exception exception) => exception is AdministrationException { StatusCode: HttpStatusCode.Forbidden } ? "Forbidden" :
@@ -255,17 +210,9 @@ else
         _name = _faviconUrl = _backgroundUrl = _defaultLanguage = "";
         _themeText = ThemeDefaults.Text;
         _themePanel = ThemeDefaults.Panel;
-        _themeCompanyName = ThemeDefaults.CompanyName;
-        _themeInputBorder = ThemeDefaults.InputBorder;
-        _themeInputBackground = ThemeDefaults.InputBackground;
-        _themeInputText = ThemeDefaults.InputText;
         _themeAccent = ThemeDefaults.Accent;
-        _themeButtonBackground = ThemeDefaults.ButtonBackground;
-        _themeButtonText = ThemeDefaults.ButtonText;
-        _themeFocus = ThemeDefaults.Focus;
-        _themeLoadingTrack = ThemeDefaults.LoadingTrack;
-        _themeSelectionBackground = ThemeDefaults.SelectionBackground;
-        _themeEmailBackground = "#001735";
+        _themeSurface = ThemeDefaults.Surface;
+        _themeSurfaceText = ThemeDefaults.SurfaceText;
         _error = _validationError = null;
         StateHasChanged();
         if (Session.IsAdministrator) await LoadAsync();

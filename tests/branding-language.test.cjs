@@ -123,30 +123,30 @@ test('theme reset retains stylesheet defaults and chooses readable page and sele
     const context = { window: {}, document, getComputedStyle, navigator: { language: 'en' }, localStorage: { getItem: () => null } };
     vm.runInNewContext(source, context);
     const branding = context.window.harvBranding;
-    branding.applyThemeColors({ text: '#ff0000', panel: '#123456', selectionBackground: '#000000' });
-    assert.equal(values.get('--theme-page-text'), 'var(--app-text, #17314b)');
-    assert.equal(values.get('--theme-grid-text'), 'var(--theme-text, #17314b)');
-    assert.equal(values.get('--theme-selection-text'), 'var(--app-primary-text, #fff)');
+    branding.applyThemeColors({ text: '#ff0000', panel: '#123456', surface: '#000000' });
+    assert.equal(values.get('--theme-page-text'), 'var(--theme-surface-text, #17314b)');
+    assert.equal(values.get('--theme-grid-text'), '#ffffff');
+    assert.equal(values.get('--theme-selection-text'), '#17314b');
     const restored = branding.getDefaultThemeColors();
     assert.equal(restored[0], '#f4f8ff');
     assert.equal(restored[1], '#10243d');
-    assert.equal(restored[11], '#24588b');
-    assert.equal(restored[12], '#0b1c32');
+    assert.equal(restored[2], '#72b4f2');
+    assert.equal(restored[3], '#ffffff');
+    assert.equal(restored[4], '#172b45');
     assert.equal(values.get('--theme-text'), '#ff0000');
-    const keys = ['text', 'panel', 'companyName', 'inputBorder', 'inputBackground', 'inputText', 'accent', 'buttonBackground', 'buttonText', 'focus', 'loadingTrack', 'selectionBackground'];
+    const keys = ['text', 'panel', 'accent', 'surface', 'surfaceText'];
     branding.applyThemeColors(Object.fromEntries(keys.map((key, index) => [key, restored[index]])));
     assert.equal(values.get('--theme-text'), '#f4f8ff');
-    assert.equal(values.get('--theme-page-text'), 'var(--app-text, #17314b)');
-    assert.equal(values.get('--theme-grid-text'), 'var(--app-text, #17314b)');
-    assert.equal(values.get('--theme-page-accent'), 'var(--theme-button-background, #075c92)');
-    assert.equal(values.get('--theme-selection-text'), 'var(--app-primary-text, #fff)');
+    assert.equal(values.get('--theme-page-text'), 'var(--theme-surface-text, #17314b)');
+    assert.equal(values.get('--theme-grid-text'), 'var(--theme-surface-text, #17314b)');
+    assert.equal(values.get('--theme-page-accent'), '#17314b');
+    assert.equal(values.get('--theme-selection-text'), '#17314b');
     values.set('--app-background', '#123456');
-    branding.applyThemeColors({ text: '#ffffff' });
-    assert.equal(values.get('--theme-page-text'), 'var(--theme-text, #17314b)');
+    branding.applyThemeColors({ surfaceText: '#ffffff' });
+    assert.equal(values.get('--theme-page-text'), 'var(--theme-surface-text, #17314b)');
     assert.equal(values.get('--theme-grid-text'), 'var(--app-text, #17314b)');
-    values.set('--mud-palette-surface', '#000000');
-    branding.applyThemeColors({ text: '#ffffff' });
-    assert.equal(values.get('--theme-grid-text'), 'var(--theme-text, #17314b)');
+    branding.applyThemeColors({ surface: '#000000', surfaceText: '#ffffff' });
+    assert.equal(values.get('--theme-grid-text'), 'var(--theme-surface-text, #17314b)');
 });
 
 test('default palette maintains contrast for text and controls', () => {
@@ -161,14 +161,8 @@ test('default palette maintains contrast for text and controls', () => {
     };
     for (const [foreground, background, minimum] of [
         ['--theme-text', '--theme-panel', 4.5],
-        ['--theme-company-name', '--theme-panel', 4.5],
-        ['--theme-input-text', '--theme-input-background', 4.5],
-        ['--theme-button-text', '--theme-button-background', 4.5],
-        ['--theme-button-text', '--theme-selection-background', 4.5],
-        ['--theme-input-border', '--theme-input-background', 3],
-        ['--theme-focus', '--theme-panel', 3],
-        ['--theme-focus', '--theme-input-background', 3],
-        ['--theme-accent', '--theme-selection-background', 3]
+        ['--theme-surface-text', '--theme-surface', 4.5],
+        ['--theme-accent', '--theme-panel', 3]
     ]) {
         const a = luminance(foreground), b = luminance(background);
         const contrast = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
@@ -181,6 +175,6 @@ test('administration grids map MudBlazor text colors to the grid theme', () => {
     const gridRule = /\.administration-grid\s*\{([^}]*)\}/.exec(css);
     assert.ok(gridRule);
     for (const property of ['--mud-palette-text-primary', '--mud-palette-text-secondary', '--mud-theme-on-surface']) {
-        assert.match(gridRule[1], new RegExp(`${property}:\\s*var\\(--theme-grid-text[,)]`));
+        assert.match(gridRule[1], new RegExp(`${property}:\\s*var\\(--theme-surface-text[,)]`));
     }
 });

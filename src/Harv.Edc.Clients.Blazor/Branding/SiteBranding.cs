@@ -27,16 +27,9 @@ public sealed class SiteBranding(HttpClient http)
             {
                 text = settings.ThemeText,
                 panel = settings.ThemePanel,
-                companyName = settings.ThemeCompanyName,
-                inputBorder = settings.ThemeInputBorder,
-                inputBackground = settings.ThemeInputBackground,
-                inputText = settings.ThemeInputText,
                 accent = settings.ThemeAccent,
-                buttonBackground = settings.ThemeButtonBackground,
-                buttonText = settings.ThemeButtonText,
-                focus = settings.ThemeFocus,
-                loadingTrack = settings.ThemeLoadingTrack,
-                selectionBackground = settings.ThemeSelectionBackground
+                surface = settings.ThemeSurface,
+                surfaceText = settings.ThemeSurfaceText
             });
         }
         catch (JSException exception)

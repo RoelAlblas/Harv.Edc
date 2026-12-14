@@ -72,6 +72,36 @@ public sealed class AdministrationClientTests
         Assert.Contains("/api/users#2", requestedPages);
     }
 
+    [Theory]
+    [InlineData("user-roles", "Name", false)]
+    [InlineData("user-roles", "Detail", true)]
+    [InlineData("role-permissions", "Name", false)]
+    [InlineData("role-permissions", "Detail", true)]
+    public async Task LoadPageAsync_SortsAssignmentLabelsAcrossAllPages(string section, string sortBy, bool descending)
+    {
+        var firstId = Guid.NewGuid();
+        var secondId = Guid.NewGuid();
+        var options = new AdministrationOptions(
+            [new(firstId, "Zulu"), new(secondId, "Alpha")],
+            [new(firstId, "Alpha"), new(secondId, "Zulu")]);
+        var paths = new List<string>();
+        using var http = new HttpClient(new StubHandler(request =>
+        {
+            var page = System.Web.HttpUtility.ParseQueryString(request.RequestUri!.Query)["page"];
+            paths.Add(page!);
+            var ids = page == "1" ? Enumerable.Repeat(firstId, 100).ToArray() : [secondId];
+            var content = section == "user-roles"
+                ? JsonContent.Create(new { userRoles = ids.Select(id => new { id = Guid.NewGuid(), userId = id, roleId = id }).ToArray(), totalCount = 101 })
+                : JsonContent.Create(new { rolePermissions = ids.Select(id => new { id = Guid.NewGuid(), roleId = id, permissionId = id }).ToArray(), totalCount = 101 });
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+        })) { BaseAddress = new Uri("https://example.test/") };
+        var result = await new AdministrationClient(http).LoadPageAsync(section, new AdministrationQuery(1, 1, SortBy: sortBy, Descending: descending), options);
+        Assert.Equal(101, result.TotalCount);
+        var row = Assert.Single(result.Rows);
+        Assert.Equal(secondId, row.FirstId);
+        Assert.Equal(new[] { "1", "2" }, paths);
+    }
+
     [Fact]
     public async Task SaveAsync_SendsCorrectUpdatePayload()
     {

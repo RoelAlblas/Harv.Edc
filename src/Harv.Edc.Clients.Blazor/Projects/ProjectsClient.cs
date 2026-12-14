@@ -30,7 +30,18 @@ public sealed class ProjectsClient(HttpClient http)
         }
 
         var totalCount = allProjects.Count;
-        var pagedProjects = allProjects
+        Func<ProjectRow, string>? sortKey = query.SortBy switch
+        {
+            nameof(ProjectRow.ProjectNumber) => row => row.ProjectNumber,
+            nameof(ProjectRow.Name) => row => row.Name,
+            nameof(ProjectRow.Description) => row => row.Description,
+            null => null,
+            _ => throw new ArgumentOutOfRangeException(nameof(query), query.SortBy, "Unsupported project sort field.")
+        };
+        IEnumerable<ProjectRow> ordered = sortKey is null ? allProjects :
+            (query.Descending ? allProjects.OrderByDescending(sortKey, StringComparer.CurrentCultureIgnoreCase) : allProjects.OrderBy(sortKey, StringComparer.CurrentCultureIgnoreCase))
+                .ThenBy(row => row.Id);
+        var pagedProjects = ordered
             .Skip((query.Page - 1) * query.PageSize)
             .Take(query.PageSize)
             .ToList();

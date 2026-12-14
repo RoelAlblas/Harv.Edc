@@ -59,17 +59,11 @@ window.harvBranding = (() => {
     const properties = {
             text: '--theme-text',
             panel: '--theme-panel',
-            companyName: '--theme-company-name',
-            inputBorder: '--theme-input-border',
-            inputBackground: '--theme-input-background',
-            inputText: '--theme-input-text',
             accent: '--theme-accent',
-            buttonBackground: '--theme-button-background',
-            buttonText: '--theme-button-text',
-            focus: '--theme-focus',
-            loadingTrack: '--theme-loading-track',
-            selectionBackground: '--theme-selection-background'
+            surface: '--theme-surface',
+            surfaceText: '--theme-surface-text'
         };
+    const derived = ['--theme-page-text', '--theme-grid-text', '--theme-page-accent', '--theme-selection-text', '--theme-on-accent'];
     const applyThemeColors = colors => {
         const root = document.documentElement;
         for (const [key, property] of Object.entries(properties)) {
@@ -102,20 +96,21 @@ window.harvBranding = (() => {
             };
             const white = [255, 255, 255];
             const page = blend(color('var(--app-background, #e7edf5)'), white);
-            const grid = blend(color('var(--mud-palette-surface, #fff)'), page);
-            const sidebar = blend(color('var(--theme-panel, #002547)'), white);
-            const selection = blend(color('var(--theme-selection-background, var(--app-sidebar-active, #075c92))'), sidebar);
-            root.style.setProperty('--theme-page-text', readable('var(--theme-text, #17314b)', page, 4.5, 'var(--app-text, #17314b)'));
-            root.style.setProperty('--theme-grid-text', readable('var(--theme-text, #17314b)', grid, 3, 'var(--app-text, #17314b)'));
-            root.style.setProperty('--theme-page-accent', readable('var(--theme-accent, #075c92)', page, 3, 'var(--theme-button-background, #075c92)'));
-            root.style.setProperty('--theme-selection-text', readable('var(--app-primary-text, #fff)', selection, 4.5, 'var(--theme-input-text, #102a43)'));
+            const surface = blend(color('var(--theme-surface, #fff)'), page);
+            const accent = blend(color('var(--theme-accent, #075c92)'), white);
+            const darkText = '#17314b';
+            root.style.setProperty('--theme-page-text', readable('var(--theme-surface-text, #17314b)', page, 4.5, 'var(--app-text, #17314b)'));
+            root.style.setProperty('--theme-grid-text', readable('var(--theme-surface-text, #17314b)', surface, 3, 'var(--app-text, #17314b)'));
+            root.style.setProperty('--theme-page-accent', readable('var(--theme-accent, #075c92)', page, 3, darkText));
+            root.style.setProperty('--theme-selection-text', readable('#ffffff', accent, 4.5, darkText));
+            root.style.setProperty('--theme-on-accent', readable('#ffffff', accent, 4.5, darkText));
         } finally {
             probe.remove();
         }
     };
     const getDefaultThemeColors = () => {
         const root = document.documentElement;
-        const names = [...Object.values(properties), '--theme-email-background'];
+        const names = Object.values(properties);
         const overrides = names.map(name => [name, root.style.getPropertyValue(name), root.style.getPropertyPriority(name)]);
         const probe = document.createElement('span');
         try {
