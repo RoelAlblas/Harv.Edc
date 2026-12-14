@@ -52,6 +52,8 @@ public sealed class PatchDocumentHandler(
             var effectiveOwner = owner ?? (document.OwnerId is { } existingOwnerId
                 ? await repositoryEmployees.GetByIdAsync(existingOwnerId, cancellationToken)
                 : null);
+            var employees = (await repositoryEmployees.GetAllAsync(cancellationToken))
+                .ToDictionary(employee => employee.Id);
             return Result<DocumentResult>.Ok(new DocumentResult(
                 document.Id,
                 document.DocumentNumber,
@@ -65,7 +67,9 @@ public sealed class PatchDocumentHandler(
                 effectiveOwner?.Name,
                 effectiveOwner?.UserId,
                 document.Revisions
-                    .Select(revision => new RevisionItem(revision.Id, revision.RevisionNumber, revision.Status.ToString(), revision.CreatedDate, revision.ReleasedDate))
+                    .Select(revision => new RevisionItem(revision.Id, revision.RevisionNumber, revision.Status.ToString(), revision.CreatedDate, revision.ReleasedDate,
+                        revision.OwnerId,
+                        revision.OwnerId is { } revisionOwnerId && employees.TryGetValue(revisionOwnerId, out var revisionOwner) ? revisionOwner.Name : null))
                     .ToArray()));
         });
 }

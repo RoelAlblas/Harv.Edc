@@ -11,16 +11,19 @@ public sealed record RevisionListRow(
     Guid DocumentId,
     string DocumentNumber,
     string DocumentTitle,
+    Guid? DocumentOwnerId,
     string RevisionNumber,
     string Status,
     string FileReference,
     string? Metadata,
     DateTimeOffset CreatedDate,
     DateTimeOffset? ReleasedDate,
-    DateTimeOffset? ArchivedDate);
+    DateTimeOffset? ArchivedDate,
+    Guid? OwnerId,
+    string? OwnerDisplayName);
 
-public sealed record RevisionRequest(Guid DocumentId, string RevisionNumber, string FileReference);
-public sealed record RevisionPatchRequest(string? RevisionNumber, string? FileReference, string? Metadata);
+public sealed record RevisionRequest(Guid DocumentId, string RevisionNumber, string FileReference, Guid? OwnerId);
+public sealed record RevisionPatchRequest(string? RevisionNumber, string? FileReference, string? Metadata, Guid? OwnerId);
 
 public sealed class RevisionsClient(HttpClient http)
 {
@@ -30,10 +33,11 @@ public sealed class RevisionsClient(HttpClient http)
     {
         var path = documentId is { } id ? $"api/revisions?documentId={id}" : "api/revisions";
         var result = await GetAsync(path, Json.ListRevisionsResult, cancellationToken);
-        return result.Revisions
-            .Select(x => new RevisionListRow(x.Id, x.DocumentId, x.DocumentNumber, x.DocumentTitle, x.RevisionNumber, x.Status, x.FileReference, x.Metadata, x.CreatedDate, x.ReleasedDate, x.ArchivedDate))
-            .ToList();
+        return result.Revisions.Select(ToRow).ToList();
     }
+
+    public async Task<RevisionListRow> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
+        ToRow(await GetAsync($"api/revisions/{id}", Json.RevisionResult, cancellationToken));
 
     public async Task<RevisionListRow> CreateAsync(RevisionRequest request, CancellationToken cancellationToken = default)
     {
@@ -53,7 +57,7 @@ public sealed class RevisionsClient(HttpClient http)
         await response.Content.ReadFromJsonAsync(Json.RevisionResult, cancellationToken) ?? throw new JsonException("The API returned an empty response.");
 
     private static RevisionListRow ToRow(RevisionResult x) =>
-        new(x.Id, x.DocumentId, x.DocumentNumber, x.DocumentTitle, x.RevisionNumber, x.Status, x.FileReference, x.Metadata, x.CreatedDate, x.ReleasedDate, x.ArchivedDate);
+        new(x.Id, x.DocumentId, x.DocumentNumber, x.DocumentTitle, x.DocumentOwnerId, x.RevisionNumber, x.Status, x.FileReference, x.Metadata, x.CreatedDate, x.ReleasedDate, x.ArchivedDate, x.OwnerId, x.OwnerDisplayName);
 
     public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
     {

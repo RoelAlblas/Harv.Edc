@@ -41,9 +41,19 @@ public sealed class PatchRevisionHandler(
 
             var actor = await EmployeeLookup.FindByUserAsync(repositoryEmployees, input.ActorUserId, cancellationToken);
             revision.Patch(input.RevisionNumber, input.FileReference, input.Metadata, actor?.Id);
+            if (input.OwnerId is { } newOwnerId)
+            {
+                var newOwner = await repositoryEmployees.GetByIdAsync(newOwnerId, cancellationToken);
+                if (newOwner is null)
+                    return Result<RevisionResult>.NotFound();
+                revision.AssignOwner(newOwner, actor?.Id);
+            }
 
             await repositoryRevisions.UpdateAsync(revision, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
-            return Result<RevisionResult>.Ok(RevisionResultMapper.Map(revision, document));
+            var ownerName = revision.OwnerId is { } effectiveOwnerId
+                ? (await repositoryEmployees.GetByIdAsync(effectiveOwnerId, cancellationToken))?.Name
+                : null;
+            return Result<RevisionResult>.Ok(RevisionResultMapper.Map(revision, document, ownerName));
         });
 }

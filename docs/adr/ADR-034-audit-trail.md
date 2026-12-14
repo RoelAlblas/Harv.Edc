@@ -19,7 +19,7 @@ BR-008 requires that every status change is recorded in an audit trail, and ISO 
 
 - `Revision` is now an `AggregateRoot` per ADR-002 and raises `RevisionStatusChanged` on every lifecycle transition (including `Reject`, newly added for the In Review → Draft path). Transition methods accept an optional `ActorEmployeeId` so status changes are attributable.
 - All existing domain events implement `IAuditedEvent` so their `SubjectId` is captured.
-- Audit records have no update or delete path; the entity exposes no mutators and the API exposes no endpoint. Physical tamper-resistance (e.g. SQL permissions or hashing) is out of scope for now and should be revisited before certification.
+- Audit records have no update or delete path; the entity exposes no mutators. Querying is allowed read-only through an admin-only endpoint (ADR-037). Physical tamper-resistance (e.g. SQL permissions or hashing) is out of scope for now and should be revisited before certification.
 
 ## Consequences
 

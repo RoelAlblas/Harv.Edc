@@ -1,4 +1,5 @@
 using Harv.Edc.Domain.Common;
+using Harv.Edc.Domain.Employees;
 
 namespace Harv.Edc.Domain.Documents;
 
@@ -12,16 +13,29 @@ public sealed class Revision : AggregateRoot
     public DateTimeOffset? ReleasedDate { get; private set; }
     public DateTimeOffset? ArchivedDate { get; private set; }
     public string? Metadata { get; private set; }
+    public Employee? Owner { get; private set; }
+    public Guid? OwnerId { get; private set; }
 
     private Revision() { }
 
-    internal Revision(Guid controlledDocumentId, string revisionNumber, string fileReference)
+    internal Revision(Guid controlledDocumentId, string revisionNumber, string fileReference, Employee? owner)
     {
         ControlledDocumentId = controlledDocumentId;
         RevisionNumber = Required(revisionNumber, "Revision number");
         FileReference = Required(fileReference, "File reference");
+        Owner = owner;
+        OwnerId = owner?.Id;
         Status = RevisionStatus.Draft;
         CreatedDate = DateTimeOffset.UtcNow;
+    }
+
+    public void AssignOwner(Employee? owner, Guid? actorEmployeeId = null)
+    {
+        EnsureDraft();
+        if (OwnerId == owner?.Id) return;
+        Owner = owner;
+        OwnerId = owner?.Id;
+        RaiseDomainEvent(new RevisionUpdated(Id, ControlledDocumentId, actorEmployeeId, RevisionNumber, FileReference, Metadata, OwnerId));
     }
 
     public void UpdateRevisionNumber(string revisionNumber)
@@ -49,7 +63,7 @@ public sealed class Revision : AggregateRoot
         if (fileReference is not null && fileReference.Trim() != FileReference) { UpdateFileReference(fileReference); changed = true; }
         if (metadata is not null && metadata != Metadata) { UpdateMetadata(metadata); changed = true; }
         if (changed)
-            RaiseDomainEvent(new RevisionUpdated(Id, ControlledDocumentId, actorEmployeeId, RevisionNumber, FileReference, Metadata));
+            RaiseDomainEvent(new RevisionUpdated(Id, ControlledDocumentId, actorEmployeeId, RevisionNumber, FileReference, Metadata, OwnerId));
     }
 
     public void StartReview(Guid? actorEmployeeId = null)

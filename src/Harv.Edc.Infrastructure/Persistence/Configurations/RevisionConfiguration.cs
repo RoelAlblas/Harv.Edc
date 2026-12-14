@@ -30,5 +30,10 @@ public sealed class RevisionConfiguration : IEntityTypeConfiguration<Revision>
         builder.Property(revision => revision.ReleasedDate);
         builder.Property(revision => revision.ArchivedDate);
         builder.Property(revision => revision.Metadata);
+
+        builder.HasOne(revision => revision.Owner)
+            .WithMany()
+            .HasForeignKey(revision => revision.OwnerId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

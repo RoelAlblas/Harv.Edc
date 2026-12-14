@@ -16,7 +16,7 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214143746_AddReviewsAndAuditRecords";
+    public override string LastMigrationId => "20261214152556_AddRevisionOwner";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -231,6 +231,9 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("Metadata")
                     .HasColumnType("nvarchar(max)");
 
+                b.Property<Guid?>("OwnerId")
+                    .HasColumnType("uniqueidentifier");
+
                 b.Property<DateTimeOffset?>("ReleasedDate")
                     .HasColumnType("datetimeoffset");
 
@@ -246,6 +249,8 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("nvarchar(50)");
 
                 b.HasKey("Id");
+
+                b.HasIndex("OwnerId");
 
                 b.HasIndex("ControlledDocumentId", "RevisionNumber")
                     .IsUnique()
@@ -571,6 +576,13 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("ControlledDocumentId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+
+                b.HasOne("Harv.Edc.Domain.Employees.Employee", "Owner")
+                    .WithMany()
+                    .HasForeignKey("OwnerId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.Navigation("Owner");
             });
 
         modelBuilder.Entity("Harv.Edc.Domain.Employees.Employee", b =>

@@ -1,0 +1,407 @@
+@page "/revisions/{Id:guid}"
+@implements IDisposable
+@inject Harv.Edc.Clients.Blazor.Revisions.RevisionsClient Client
+@inject Harv.Edc.Clients.Blazor.Reviews.ReviewsClient ReviewsClient
+@inject Harv.Edc.Clients.Blazor.Employees.EmployeesClient EmployeesClient
+@inject Harv.Edc.Clients.Blazor.Users.UsersClient UsersClient
+@inject Harv.Edc.Clients.Blazor.Authentication.LoginSession Session
+@inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
+@inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
+@inject NavigationManager Navigation
+@using Harv.Edc.Clients.Blazor.Employees
+@using Harv.Edc.Clients.Blazor.Revisions
+@using Harv.Edc.Contracts.Reviews
+
+<PageTitle>@Language["RevisionDetails"] - @Branding.CompanyName</PageTitle>
+
+@if (!Session.IsAuthenticated)
+{
+    <main class="login-page"><section class="login-content"><h1>@Language["SignIn"]</h1><p>@Language["SessionExpired"]</p><a href="/">@Language["RequestLink"]</a></section></main>
+}
+else if (!Session.HasPermission("documents.view"))
+{
+    <h1>@Language["AccessDenied"]</h1>
+    <p role="alert">@Language["Forbidden"]</p>
+}
+else
+{
+    <div class="administration-page">
+        <MudButton Href="/revisions" Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ArrowBack">@Language["BackToRevisions"]</MudButton>
+        @if (_loading)
+        {
+            <span role="status">@Language["Loading"]</span>
+        }
+        else if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" role="alert" Class="mb-4">@Language[_error] <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Refresh" OnClick="LoadAsync">@Language["Retry"]</MudButton></MudAlert>
+        }
+        else if (_revision is not null)
+        {
+            <MudPaper Class="pa-5" Elevation="1">
+                <h1 class="administration-title"><MudIcon Icon="@Icons.Material.Filled.History" Size="Size.Large" aria-hidden="true" /><span>@_revision.DocumentNumber — @Language["Revision"] @_revision.RevisionNumber</span></h1>
+                <dl class="project-details">
+                    <dt>@Language["RevisionNumber"]</dt><dd>@_revision.RevisionNumber</dd>
+                    <dt>@Language["Status"]</dt><dd><MudChip T="string" Color="@StatusColor(_revision.Status)" Size="Size.Small">@Language[$"RevisionStatus_{_revision.Status}"]</MudChip></dd>
+                    <dt>@Language["Document"]</dt>
+                    <dd>
+                        <a href="/documents/@_revision.DocumentId" class="relation-details-link">
+                            @_revision.DocumentNumber - @_revision.DocumentTitle
+                            <MudIcon Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" aria-hidden="true" />
+                        </a>
+                    </dd>
+                    <dt>@Language["FileReference"]</dt><dd>@_revision.FileReference</dd>
+                    @if (_revision.Metadata is not null)
+                    {
+                        <dt>@Language["Metadata"]</dt><dd>@_revision.Metadata</dd>
+                    }
+                    <dt>@Language["Owner"]</dt>
+                    <dd>
+                        @if (_revision.OwnerId is null)
+                        {
+                            @Language["NoOwner"]
+                        }
+                        else if (Session.IsAdministrator)
+                        {
+                            <a href="/employees/@_revision.OwnerId" class="relation-details-link">
+                                @_revision.OwnerDisplayName
+                                <MudIcon Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" aria-hidden="true" />
+                            </a>
+                        }
+                        else
+                        {
+                            @_revision.OwnerDisplayName
+                        }
+                    </dd>
+                    <dt>@Language["CreatedAt"]</dt><dd>@_revision.CreatedDate.LocalDateTime.ToString("g")</dd>
+                    <dt>@Language["ReleasedAt"]</dt><dd>@(_revision.ReleasedDate?.LocalDateTime.ToString("g") ?? "—")</dd>
+                </dl>
+            </MudPaper>
+
+            @if (_canViewReviews)
+            {
+                <MudPaper Class="pa-5 mt-5" Elevation="1">
+                    <h2 class="administration-title"><MudIcon Icon="@Icons.Material.Filled.FactCheck" Size="Size.Large" aria-hidden="true" /><span>@Language["Reviews"]</span></h2>
+                    @if (_canManageReviews && _revision.Status == "Draft")
+                    {
+                        @if (!_startingReview)
+                        {
+                            <MudButton Variant="Variant.Outlined" Color="Color.Secondary" Size="Size.Small" Disabled="@_busy" OnClick="BeginStartReviewAsync">@Language["StartReview"]</MudButton>
+                        }
+                        else
+                        {
+                            <MudPaper Class="pa-4 mb-4" Elevation="0" Outlined="true">
+                                <h3>@Language["StartReview"]</h3>
+                                @if (_employeesError is not null)
+                                {
+                                    <MudAlert Severity="Severity.Error" role="alert" Class="mb-3">@Language[_employeesError] <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" OnClick="LoadEmployeesAsync">@Language["Retry"]</MudButton></MudAlert>
+                                }
+                                else
+                                {
+                                    <MudSelect T="Guid" Label="@Language["Reviewers"]" @bind-SelectedValues="_selectedReviewerIds" MultiSelection="true" Disabled="@_busy" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter">
+                                        @foreach (var employee in _employees)
+                                        {
+                                            <MudSelectItem T="Guid" Value="employee.Id">@employee.Name (@employee.EmployeeNumber)</MudSelectItem>
+                                        }
+                                    </MudSelect>
+                                    @if (_formError is not null)
+                                    {
+                                        <MudAlert Severity="Severity.Warning" role="alert" Class="mt-3">@Language[_formError]</MudAlert>
+                                    }
+                                    <div class="mt-3">
+                                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@_busy" OnClick="StartReviewAsync">@Language["StartReview"]</MudButton>
+                                        <MudButton Variant="Variant.Text" Color="Color.Primary" Disabled="@_busy" OnClick="() => _startingReview = false">@Language["Cancel"]</MudButton>
+                                    </div>
+                                }
+                            </MudPaper>
+                        }
+                    }
+                    @if (_reviewsError is not null)
+                    {
+                        <MudAlert Severity="Severity.Error" role="alert" Class="mb-3">@Language[_reviewsError] <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" OnClick="LoadReviewsAsync">@Language["Retry"]</MudButton></MudAlert>
+                    }
+                    else if (_reviews is null)
+                    {
+                        <span role="status">@Language["Loading"]</span>
+                    }
+                    else if (_reviews.Count == 0)
+                    {
+                        <p>@Language["NoReviews"]</p>
+                    }
+                    else
+                    {
+                        @foreach (var review in _reviews)
+                        {
+                            <MudPaper Class="pa-4 mb-4" Elevation="0" Outlined="true">
+                                <div class="d-flex align-center gap-3 mb-2">
+                                    <h3 class="mb-0">@Language["Review"]</h3>
+                                    <MudChip T="string" Color="@StatusColor(review.Status)" Size="Size.Small">@Language[$"ReviewStatus_{review.Status}"]</MudChip>
+                                </div>
+                                <dl class="project-details">
+                                    <dt>@Language["StartedBy"]</dt><dd>@review.StartedByName — @review.StartedDate.LocalDateTime.ToString("g")</dd>
+                                    @if (review.CompletedDate is { } completed)
+                                    {
+                                        <dt>@Language["CompletedAt"]</dt><dd>@completed.LocalDateTime.ToString("g")</dd>
+                                    }
+                                </dl>
+                                <MudSimpleTable Dense="true" Class="mb-3">
+                                    <thead>
+                                        <tr><th>@Language["Reviewers"]</th><th>@Language["Decision"]</th><th>@Language["DecidedAt"]</th></tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var reviewer in review.Reviewers)
+                                        {
+                                            <tr>
+                                                <td>@reviewer.EmployeeName</td>
+                                                <td><MudChip T="string" Color="@StatusColor(reviewer.Decision)" Size="Size.Small">@Language[$"ReviewerDecision_{reviewer.Decision}"]</MudChip></td>
+                                                <td>@(reviewer.DecidedDate?.LocalDateTime.ToString("g") ?? "—")</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </MudSimpleTable>
+
+                                @if (CanDecide(review))
+                                {
+                                    <div class="d-flex gap-2 mb-3">
+                                        <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small" Disabled="@_busy" OnClick="@(() => SubmitDecisionAsync(review, "Accepted"))">@Language["Accept"]</MudButton>
+                                        <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" Disabled="@_busy" OnClick="@(() => SubmitDecisionAsync(review, "Rejected"))">@Language["Reject"]</MudButton>
+                                    </div>
+                                }
+
+                                <h4>@Language["Comments"]</h4>
+                                @if (review.Comments.Count == 0)
+                                {
+                                    <p>@Language["NoComments"]</p>
+                                }
+                                else
+                                {
+                                    <MudList T="string" Dense="true" Class="mb-3">
+                                        @foreach (var comment in review.Comments)
+                                        {
+                                            <MudListItem T="string">
+                                                <div class="d-flex align-center gap-2">
+                                                    <span><strong>@comment.AuthorName</strong> — @comment.CreatedDate.LocalDateTime.ToString("g")</span>
+                                                    <MudChip T="string" Color="@StatusColor(comment.Status)" Size="Size.Small">@Language[$"CommentStatus_{comment.Status}"]</MudChip>
+                                                </div>
+                                                <p>@comment.Text</p>
+                                                @if (comment.ClosedByName is not null)
+                                                {
+                                                    <p><em>@Language["ClosedBy"] @comment.ClosedByName — @comment.ClosedDate?.LocalDateTime.ToString("g")</em></p>
+                                                }
+                                                @if (CanCloseComment(review, comment))
+                                                {
+                                                    <div class="d-flex align-center gap-2">
+                                                        <MudSelect T="string" Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined" Label="@Language["CloseAs"]" @bind-Value="GetCloseStatus(comment.Id).Value" Style="max-width: 12rem;">
+                                                            <MudSelectItem T="string" Value="@("Accepted")">@Language["CommentStatus_Accepted"]</MudSelectItem>
+                                                            <MudSelectItem T="string" Value="@("Rejected")">@Language["CommentStatus_Rejected"]</MudSelectItem>
+                                                            <MudSelectItem T="string" Value="@("Closed")">@Language["CommentStatus_Closed"]</MudSelectItem>
+                                                        </MudSelect>
+                                                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" Disabled="@_busy" OnClick="() => CloseCommentAsync(review, comment)">@Language["CloseComment"]</MudButton>
+                                                    </div>
+                                                }
+                                            </MudListItem>
+                                        }
+                                    </MudList>
+                                }
+                                @if (CanComment(review))
+                                {
+                                    <MudTextField T="string" Label="@Language["AddComment"]" @bind-Value="_commentText" Disabled="@_busy" />
+                                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Class="mt-2" Disabled="@(_busy || string.IsNullOrWhiteSpace(_commentText))" OnClick="() => AddCommentAsync(review)">@Language["AddComment"]</MudButton>
+                                }
+                            </MudPaper>
+                        }
+                    }
+                    @if (_reviewsActionError is not null)
+                    {
+                        <MudAlert Severity="Severity.Error" role="alert" Class="mt-3">@Language[_reviewsActionError]</MudAlert>
+                    }
+                </MudPaper>
+            }
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private sealed class CloseStatus
+    {
+        public string Value = "Closed";
+    }
+
+    private RevisionListRow? _revision;
+    private IReadOnlyList<ReviewResult>? _reviews;
+    private string? _error;
+    private bool _loading = true;
+    private bool _disposed;
+    private bool _busy;
+    private bool _canViewReviews;
+    private bool _canManageReviews;
+    private Guid? _myEmployeeId;
+    private bool _startingReview;
+    private IReadOnlyList<EmployeeRow> _employees = [];
+    private IReadOnlyCollection<Guid> _selectedReviewerIds = [];
+    private readonly Dictionary<Guid, CloseStatus> _closeStatuses = new();
+    private string? _reviewsError;
+    private string? _reviewsActionError;
+    private string? _employeesError;
+    private string? _formError;
+    private string? _commentText;
+
+    protected override void OnInitialized() => Language.Changed += OnLanguageChanged;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Session.IsAuthenticated && Session.HasPermission("documents.view")) await LoadAsync();
+    }
+
+    private void OnLanguageChanged() => _ = InvokeAsync(() => { if (!_disposed) StateHasChanged(); });
+
+    public void Dispose()
+    {
+        _disposed = true;
+        Language.Changed -= OnLanguageChanged;
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _revision = await Client.GetAsync(Id);
+            _canViewReviews = Session.HasPermission("reviews.view");
+            _canManageReviews = Session.HasPermission("reviews.manage");
+            if (_canViewReviews || _canManageReviews)
+            {
+                try { _myEmployeeId = (await UsersClient.GetMeAsync()).EmployeeId; }
+                catch (Exception exception) when (exception is not OperationCanceledException) { _myEmployeeId = null; }
+                await LoadReviewsAsync();
+            }
+            _startingReview = false;
+            _reviewsActionError = null;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _revision = null;
+            _error = "RevisionLoadFailed";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task LoadReviewsAsync()
+    {
+        if (_revision is null) return;
+        _reviewsError = null;
+        try
+        {
+            _reviews = await ReviewsClient.ListAsync(_revision.DocumentId, _revision.Id);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _reviews = null;
+            _reviewsError = "ReviewLoadFailed";
+        }
+    }
+
+    private async Task BeginStartReviewAsync()
+    {
+        _startingReview = true;
+        _selectedReviewerIds = [];
+        _formError = null;
+        await LoadEmployeesAsync();
+    }
+
+    private async Task LoadEmployeesAsync()
+    {
+        _employeesError = null;
+        try
+        {
+            _employees = (await EmployeesClient.LookupAsync())
+                .Where(employee => employee.Id != _revision?.DocumentOwnerId)
+                .ToList();
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _employees = [];
+            _employeesError = "EmployeeLoadFailed";
+        }
+    }
+
+    private async Task StartReviewAsync()
+    {
+        var reviewerIds = _selectedReviewerIds.ToList();
+        if (reviewerIds.Count == 0 || _revision is null)
+        {
+            _formError = "ReviewersRequired";
+            return;
+        }
+        await RunActionAsync(async () =>
+        {
+            await ReviewsClient.StartAsync(_revision.DocumentId, _revision.Id, reviewerIds);
+            _startingReview = false;
+        });
+    }
+
+    private async Task SubmitDecisionAsync(ReviewResult review, string decision) =>
+        await RunActionAsync(() => ReviewsClient.SubmitDecisionAsync(_revision!.DocumentId, review.RevisionId, review.Id, decision));
+
+    private async Task AddCommentAsync(ReviewResult review)
+    {
+        var text = _commentText;
+        await RunActionAsync(async () =>
+        {
+            await ReviewsClient.AddCommentAsync(_revision!.DocumentId, review.RevisionId, review.Id, text!);
+            _commentText = null;
+        });
+    }
+
+    private async Task CloseCommentAsync(ReviewResult review, ReviewCommentResult comment) =>
+        await RunActionAsync(() => ReviewsClient.CloseCommentAsync(_revision!.DocumentId, review.RevisionId, review.Id, comment.Id, _closeStatuses[comment.Id].Value));
+
+    private async Task RunActionAsync(Func<Task> action)
+    {
+        _busy = true;
+        _reviewsActionError = null;
+        try
+        {
+            await action();
+            await LoadAsync();
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _reviewsActionError = "ReviewActionFailed";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private bool CanDecide(ReviewResult review) =>
+        _canManageReviews && _myEmployeeId is { } me && review.Status == "InProgress"
+            && review.Reviewers.Any(reviewer => reviewer.EmployeeId == me && reviewer.Decision == "Pending");
+
+    private bool CanComment(ReviewResult review) =>
+        _canManageReviews && _myEmployeeId is { } me && review.Status == "InProgress"
+            && (_revision?.DocumentOwnerId == me || review.Reviewers.Any(reviewer => reviewer.EmployeeId == me));
+
+    private bool CanCloseComment(ReviewResult review, ReviewCommentResult comment) =>
+        _canManageReviews && _myEmployeeId is { } me && review.Status == "InProgress" && comment.Status == "Open"
+            && (_revision?.DocumentOwnerId == me || comment.AuthorId == me);
+
+    private CloseStatus GetCloseStatus(Guid commentId) =>
+        _closeStatuses.TryGetValue(commentId, out var status) ? status : _closeStatuses[commentId] = new CloseStatus();
+
+    private static Color StatusColor(string status) => status switch
+    {
+        "InReview" or "InProgress" => Color.Info,
+        "Approved" or "Accepted" or "Completed" => Color.Success,
+        "Released" => Color.Primary,
+        "Rejected" => Color.Error,
+        "Obsolete" or "Archived" => Color.Dark,
+        _ => Color.Default
+    };
+}

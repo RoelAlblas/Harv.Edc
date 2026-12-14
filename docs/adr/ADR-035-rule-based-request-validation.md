@@ -1,4 +1,4 @@
-# ADR-022: Generic Rule-Based Request Validation
+# ADR-035: Generic Rule-Based Request Validation
 
 Application input validation now uses FluentValidation as described in [ADR-028](ADR-028-fluentvalidation-for-application-inputs.md); the original decision remains applicable to the reusable BuildingBlocks primitives.
 

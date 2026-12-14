@@ -4,12 +4,14 @@ using Harv.Edc.BuildingBlocks.Requests;
 using Harv.Edc.BuildingBlocks.Results;
 using Harv.Edc.Contracts.Revisions;
 using Harv.Edc.Domain.Documents;
+using Harv.Edc.Domain.Employees;
 
 namespace Harv.Edc.Application.Revisions;
 
 public sealed class CreateRevisionHandler(
     IRepository<ControlledDocument> repositoryDocuments,
     IRepository<Revision> repositoryRevisions,
+    IRepository<Employee> repositoryEmployees,
     IUnitOfWork unitOfWork,
     IValidator<CreateRevisionInput> validator)
     : IRequestHandler<CreateRevisionInput, Result<RevisionResult>>
@@ -26,10 +28,18 @@ public sealed class CreateRevisionHandler(
             if (document is null)
                 return Result<RevisionResult>.NotFound();
 
-            var revision = document.AddRevision(input.RevisionNumber, input.FileReference);
+            Employee? owner = null;
+            if (input.OwnerId is { } ownerId)
+            {
+                owner = await repositoryEmployees.GetByIdAsync(ownerId, cancellationToken);
+                if (owner is null)
+                    return Result<RevisionResult>.NotFound();
+            }
+
+            var revision = document.AddRevision(input.RevisionNumber, input.FileReference, owner);
             await repositoryRevisions.AddAsync(revision, cancellationToken);
             await repositoryDocuments.UpdateAsync(document, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
-            return Result<RevisionResult>.Ok(RevisionResultMapper.Map(revision, document));
+            return Result<RevisionResult>.Ok(RevisionResultMapper.Map(revision, document, owner?.Name));
         });
 }

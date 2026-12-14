@@ -2,7 +2,7 @@
 
 ## Context
 
-Application use cases need to validate their inputs independently of the HTTP transport. The generic rule-based validation primitives described in [ADR-022](ADR-022-rule-based-request-validation.md) provide reusable mechanics, but feature-specific application validation benefits from FluentValidation's declarative rules and asynchronous validation support. API boundary validation remains a separate concern as described in [ADR-023](ADR-023-built-in-minimal-api-validation.md).
+Application use cases need to validate their inputs independently of the HTTP transport. The generic rule-based validation primitives described in [ADR-035](ADR-035-rule-based-request-validation.md) provide reusable mechanics, but feature-specific application validation benefits from FluentValidation's declarative rules and asynchronous validation support. API boundary validation remains a separate concern as described in [ADR-036](ADR-036-built-in-minimal-api-validation.md).
 
 ## Decision
 
@@ -27,5 +27,5 @@ Project create and PATCH, login, settings, and user and authorization create/upd
 ## Related decisions
 
 - [ADR-019: Building Blocks Library Boundary](ADR-019-building-blocks-library-boundary.md)
-- [ADR-022: Generic Rule-Based Request Validation](ADR-022-rule-based-request-validation.md)
-- [ADR-023: Built-In Minimal API Request Validation](ADR-023-built-in-minimal-api-validation.md)
+- [ADR-035: Generic Rule-Based Request Validation](ADR-035-rule-based-request-validation.md)
+- [ADR-036: Built-In Minimal API Request Validation](ADR-036-built-in-minimal-api-validation.md)

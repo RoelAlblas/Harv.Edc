@@ -29,12 +29,12 @@ public sealed class ControlledDocument : AggregateRoot
         RaiseDomainEvent(new DocumentCreated(Id));
     }
 
-    public Revision AddRevision(string revisionNumber, string fileReference)
+    public Revision AddRevision(string revisionNumber, string fileReference, Employee? owner = null)
     {
         if (Revisions.Any(r => r.RevisionNumber == revisionNumber))
             throw new DomainException($"Revision {revisionNumber} already exists for document {DocumentNumber}.");
 
-        var revision = new Revision(Id, revisionNumber, fileReference);
+        var revision = new Revision(Id, revisionNumber, fileReference, owner);
         Revisions.Add(revision);
         RaiseDomainEvent(new RevisionCreated(revision.Id, Id));
         return revision;

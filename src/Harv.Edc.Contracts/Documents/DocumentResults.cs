@@ -6,7 +6,9 @@ public sealed record RevisionItem(
     string RevisionNumber,
     string Status,
     DateTimeOffset CreatedDate,
-    DateTimeOffset? ReleasedDate);
+    DateTimeOffset? ReleasedDate,
+    Guid? OwnerId,
+    string? OwnerDisplayName);
 
 public sealed record DocumentResult(
     Guid Id,

@@ -2,6 +2,7 @@
 @implements IDisposable
 @inject Harv.Edc.Clients.Blazor.Revisions.RevisionsClient Client
 @inject Harv.Edc.Clients.Blazor.Documents.DocumentsClient DocumentsClient
+@inject Harv.Edc.Clients.Blazor.Employees.EmployeesClient EmployeesClient
 @inject Harv.Edc.Clients.Blazor.Authentication.LoginSession Session
 @inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
 @inject ILogger<Revisions> Logger
@@ -10,6 +11,7 @@
 @using Harv.Edc.Clients.Blazor.Administration
 @using Harv.Edc.Clients.Blazor.Components
 @using Harv.Edc.Clients.Blazor.Documents
+@using Harv.Edc.Clients.Blazor.Employees
 @using Harv.Edc.Clients.Blazor.Revisions
 @using System.Net
 
@@ -61,6 +63,12 @@ else
                         <MudTextField T="string" Label="@Language["RevisionNumber"]" @bind-Value="_revisionNumber" Required="true" Disabled="@_busy" />
                         <MudTextField T="string" Label="@Language["FileReference"]" @bind-Value="_fileReference" Required="true" Disabled="@_busy" />
                         <MudTextField T="string" Label="@Language["Metadata"]" @bind-Value="_metadata" Disabled="@_busy" />
+                        <MudSelect T="Guid?" Label="@Language["Owner"]" @bind-Value="_ownerId" Disabled="@(_busy || _employeesError is not null)" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter">
+                            @foreach (var employee in _employees)
+                            {
+                                <MudSelectItem T="Guid?" Value="@((Guid?)employee.Id)">@employee.Name (@employee.EmployeeNumber)</MudSelectItem>
+                            }
+                        </MudSelect>
                     </div>
                     @if (_documentsError is not null && _id is null)
                     {
@@ -81,21 +89,10 @@ else
         <MudPaper Elevation="1" Class="administration-grid">
             <MudDataGrid @key="Session.Version" T="RevisionListRow" Items="_rows" SortMode="SortMode.Single" Filterable="false" ShowColumnOptions="false" Hover="true" Dense="true" TableAttributes="@GridAttributes">
                 <Columns>
-                    <PropertyColumn Property="x => x.DocumentNumber" Title="@Language["Document"]" Sortable="true" />
-                    <PropertyColumn Property="x => x.RevisionNumber" Title="@Language["RevisionNumber"]" Sortable="true" />
-                    <TemplateColumn Title="@Language["Status"]" Sortable="false">
-                        <CellTemplate>
-                            <MudChip T="string" Color="@StatusColor(context.Item.Status)" Size="Size.Small">@Language[$"RevisionStatus_{context.Item.Status}"]</MudChip>
-                        </CellTemplate>
-                    </TemplateColumn>
-                    <PropertyColumn Property="x => x.FileReference" Title="@Language["FileReference"]" Sortable="true" />
-                    <TemplateColumn Title="@Language["CreatedAt"]" Sortable="false">
-                        <CellTemplate>@context.Item.CreatedDate.LocalDateTime.ToString("g")</CellTemplate>
-                    </TemplateColumn>
                     <TemplateColumn Title="@Language["Actions"]" Sortable="false">
                         <CellTemplate>
                             <div class="administration-row-actions">
-                                <MudIconButton Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" Color="Color.Primary" aria-label="@Language["ViewDetails"]" OnClick="@(() => Navigation.NavigateTo($"/documents/{context.Item.DocumentId}"))" />
+                                <MudIconButton Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" Color="Color.Primary" aria-label="@Language["ViewDetails"]" OnClick="@(() => Navigation.NavigateTo($"/revisions/{context.Item.Id}"))" />
                                 @if (Session.HasPermission("documents.update") && context.Item.Status == "Draft")
                                 {
                                     <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" Disabled="@_busy" aria-label="@RowActionLabel("Edit", context.Item)" OnClick="@(() => BeginEdit(context.Item))" />
@@ -106,6 +103,18 @@ else
                                 }
                             </div>
                         </CellTemplate>
+                    </TemplateColumn>
+                    <PropertyColumn Property="x => x.DocumentNumber" Title="@Language["Document"]" Sortable="true" />
+                    <PropertyColumn Property="x => x.RevisionNumber" Title="@Language["RevisionNumber"]" Sortable="true" />
+                    <TemplateColumn Title="@Language["Status"]" Sortable="false">
+                        <CellTemplate>
+                            <MudChip T="string" Color="@StatusColor(context.Item.Status)" Size="Size.Small">@Language[$"RevisionStatus_{context.Item.Status}"]</MudChip>
+                        </CellTemplate>
+                    </TemplateColumn>
+                    <PropertyColumn Property="x => x.FileReference" Title="@Language["FileReference"]" Sortable="true" />
+                    <PropertyColumn Property="x => x.OwnerDisplayName" Title="@Language["Owner"]" Sortable="true" />
+                    <TemplateColumn Title="@Language["CreatedAt"]" Sortable="false">
+                        <CellTemplate>@context.Item.CreatedDate.LocalDateTime.ToString("g")</CellTemplate>
                     </TemplateColumn>
                 </Columns>
                 <LoadingContent><span role="status">@Language["Loading"]</span></LoadingContent>
@@ -119,10 +128,11 @@ else
 @code {
     private List<RevisionListRow> _rows = [];
     private List<DocumentRow> _documents = [];
-    private string? _error, _formError, _documentsError;
+    private List<EmployeeRow> _employees = [];
+    private string? _error, _formError, _documentsError, _employeesError;
     private bool _busy, _editing, _disposed, _loadingDocuments;
     private bool _focusEditor, _focusPage;
-    private Guid? _id, _documentId;
+    private Guid? _id, _documentId, _ownerId, _originalOwnerId;
     private string _documentDisplay = "", _revisionNumber = "", _fileReference = "", _metadata = "";
     private ElementReference _pageHeading, _editorHeading;
     private Dictionary<string, object> GridAttributes => new() { ["aria-label"] = Language["Revisions"] };
@@ -135,6 +145,7 @@ else
         if (!Session.IsAuthenticated || !Session.HasPermission("documents.view")) return;
         await LoadAsync();
         _ = LoadDocumentsAsync();
+        _ = LoadEmployeesAsync();
     }
 
     private void OnLanguageChanged() => _ = InvokeAsync(() => { if (!_disposed) StateHasChanged(); });
@@ -189,10 +200,30 @@ else
         }
     }
 
+    private async Task LoadEmployeesAsync()
+    {
+        if (!Session.IsAuthenticated || (!Session.HasPermission("documents.create") && !Session.HasPermission("documents.update"))) return;
+        _employeesError = null;
+        try
+        {
+            _employees = (await EmployeesClient.LookupAsync()).ToList();
+        }
+        catch (Exception ex) when (IsRequestFailure(ex))
+        {
+            Logger.LogWarning(ex, "Could not load employees for owner selection");
+            _employees = [];
+            _employeesError = ErrorKey(ex);
+        }
+        finally
+        {
+            if (!_disposed) _ = InvokeAsync(StateHasChanged);
+        }
+    }
+
     private Task ReloadAsync() => LoadAsync();
 
-    private void BeginCreate() { _id = null; _documentId = null; _documentDisplay = _revisionNumber = _fileReference = _metadata = ""; _formError = null; _editing = _focusEditor = true; }
-    private void BeginEdit(RevisionListRow row) { _id = row.Id; _documentId = row.DocumentId; _documentDisplay = $"{row.DocumentNumber} - {row.DocumentTitle}"; _revisionNumber = row.RevisionNumber; _fileReference = row.FileReference; _metadata = row.Metadata ?? ""; _formError = null; _editing = _focusEditor = true; }
+    private void BeginCreate() { _id = null; _documentId = null; _ownerId = _originalOwnerId = null; _documentDisplay = _revisionNumber = _fileReference = _metadata = ""; _formError = null; _editing = _focusEditor = true; }
+    private void BeginEdit(RevisionListRow row) { _id = row.Id; _documentId = row.DocumentId; _ownerId = _originalOwnerId = row.OwnerId; _documentDisplay = $"{row.DocumentNumber} - {row.DocumentTitle}"; _revisionNumber = row.RevisionNumber; _fileReference = row.FileReference; _metadata = row.Metadata ?? ""; _formError = null; _editing = _focusEditor = true; }
     private void CancelEdit() { _editing = false; _focusEditor = false; _focusPage = true; }
 
     private async Task SaveAsync()
@@ -207,13 +238,14 @@ else
         {
             if (_id is null)
             {
-                await Client.CreateAsync(new RevisionRequest(_documentId!.Value, _revisionNumber, _fileReference));
+                await Client.CreateAsync(new RevisionRequest(_documentId!.Value, _revisionNumber, _fileReference, _ownerId));
             }
             else
             {
                 await Client.UpdateAsync(_id.Value, new RevisionPatchRequest(
                     _revisionNumber, _fileReference,
-                    string.IsNullOrWhiteSpace(_metadata) ? "" : _metadata));
+                    string.IsNullOrWhiteSpace(_metadata) ? "" : _metadata,
+                    _ownerId != _originalOwnerId ? _ownerId : null));
             }
             CancelEdit();
             await LoadAsync();

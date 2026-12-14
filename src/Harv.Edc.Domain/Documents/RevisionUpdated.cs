@@ -8,7 +8,8 @@ public sealed record RevisionUpdated(
     Guid? ActorEmployeeId,
     string RevisionNumber,
     string FileReference,
-    string? Metadata) : IAuditedEvent
+    string? Metadata,
+    Guid? OwnerId) : IAuditedEvent
 {
     Guid IAuditedEvent.SubjectId => RevisionId;
 }

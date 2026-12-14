@@ -1,4 +1,4 @@
-# ADR-023: Built-In Minimal API Request Validation
+# ADR-036: Built-In Minimal API Request Validation
 
 ## Context
 

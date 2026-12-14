@@ -3,12 +3,14 @@ using Harv.Edc.BuildingBlocks.Requests;
 using Harv.Edc.BuildingBlocks.Results;
 using Harv.Edc.Contracts.Revisions;
 using Harv.Edc.Domain.Documents;
+using Harv.Edc.Domain.Employees;
 
 namespace Harv.Edc.Application.Revisions;
 
 public sealed class GetRevisionHandler(
     IRepository<Revision> repositoryRevisions,
-    IRepository<ControlledDocument> repositoryDocuments)
+    IRepository<ControlledDocument> repositoryDocuments,
+    IRepository<Employee> repositoryEmployees)
     : IRequestHandler<GetRevisionInput, Result<RevisionResult>>
 {
     public async Task<Result<RevisionResult>> HandleAsync(
@@ -23,6 +25,9 @@ public sealed class GetRevisionHandler(
         if (document is null)
             return Result<RevisionResult>.NotFound();
 
-        return Result<RevisionResult>.Ok(RevisionResultMapper.Map(revision, document));
+        var owner = revision.OwnerId is { } ownerId
+            ? await repositoryEmployees.GetByIdAsync(ownerId, cancellationToken)
+            : null;
+        return Result<RevisionResult>.Ok(RevisionResultMapper.Map(revision, document, owner?.Name));
     }
 }
