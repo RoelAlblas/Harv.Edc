@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Harv.Edc.Api.Features.Shared;
 using Harv.Edc.Application.Projects;
 using Harv.Edc.BuildingBlocks.Requests;
@@ -18,11 +19,16 @@ public static class ProjectEndpoints
         group.MapDelete("/{id:guid}", Delete).RequireAuthorization("projects.delete");
     }
 
-    private static async Task<Results<Created<CreateProjectResult>, ProblemHttpResult>> Create(
+    private static async Task<IResult> Create(
         [FromBody] CreateProjectRequest request,
+        ClaimsPrincipal principal,
         IRequestHandler<CreateProjectInput, Result<CreateProjectResult>> handler,
-        CancellationToken cancellationToken) =>
-        (await handler.HandleAsync(request.ToCreateInput(), cancellationToken)).ToCreated();
+        CancellationToken cancellationToken)
+    {
+        if (!AuthorizationPolicies.TryGetUserId(principal, out var userId))
+            return TypedResults.Forbid();
+        return (await handler.HandleAsync(request.ToCreateInput(userId), cancellationToken)).ToCreated();
+    }
 
     private static async Task<Results<Ok<ListProjectsResult>, ProblemHttpResult>> List(
         [FromQuery] string? projectNumber,

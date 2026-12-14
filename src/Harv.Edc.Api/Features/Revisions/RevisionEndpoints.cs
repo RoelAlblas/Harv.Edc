@@ -20,11 +20,16 @@ public static class RevisionEndpoints
         group.MapDelete("/{id:guid}", Delete).RequireAuthorization("documents.delete");
     }
 
-    private static async Task<Results<Created<RevisionResult>, ProblemHttpResult>> Create(
+    private static async Task<IResult> Create(
         [FromBody] CreateRevisionRequest request,
+        ClaimsPrincipal principal,
         IRequestHandler<CreateRevisionInput, Result<RevisionResult>> handler,
-        CancellationToken cancellationToken) =>
-        (await handler.HandleAsync(request.ToInput(), cancellationToken)).ToCreatedAt(result => $"/api/revisions/{result.Id}");
+        CancellationToken cancellationToken)
+    {
+        if (!AuthorizationPolicies.TryGetUserId(principal, out var userId))
+            return TypedResults.Forbid();
+        return (await handler.HandleAsync(request.ToInput(userId), cancellationToken)).ToCreatedAt(result => $"/api/revisions/{result.Id}");
+    }
 
     private static async Task<Results<Ok<ListRevisionsResult>, ProblemHttpResult>> List(
         [FromQuery] Guid? documentId,

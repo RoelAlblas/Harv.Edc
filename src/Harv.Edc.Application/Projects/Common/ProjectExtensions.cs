@@ -5,8 +5,8 @@ namespace Harv.Edc.Application.Projects;
 
 public static class ProjectExtensions
 {
-    public static Project ToProject(this CreateProjectInput input, Employee? owner = null) =>
-        new(input.ProjectNumber, input.Name, input.Description, owner);
+    public static Project ToProject(this CreateProjectInput input, Employee? owner = null, Guid? actorEmployeeId = null) =>
+        new(input.ProjectNumber, input.Name, input.Description, owner, actorEmployeeId);
 
     public static GetProjectInput ToGetInput(this Guid id) => new(id);
 

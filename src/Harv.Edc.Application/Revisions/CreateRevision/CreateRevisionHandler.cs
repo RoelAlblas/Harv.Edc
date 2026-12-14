@@ -1,5 +1,6 @@
 using FluentValidation;
 using Harv.Edc.Application.Abstractions;
+using Harv.Edc.Application.Employees;
 using Harv.Edc.BuildingBlocks.Requests;
 using Harv.Edc.BuildingBlocks.Results;
 using Harv.Edc.Contracts.Revisions;
@@ -36,7 +37,8 @@ public sealed class CreateRevisionHandler(
                     return Result<RevisionResult>.NotFound();
             }
 
-            var revision = document.AddRevision(input.RevisionNumber, input.FileReference, owner);
+            var actor = await EmployeeLookup.FindByUserAsync(repositoryEmployees, input.ActorUserId, cancellationToken);
+            var revision = document.AddRevision(input.RevisionNumber, input.FileReference, owner, actor?.Id);
             await repositoryRevisions.AddAsync(revision, cancellationToken);
             await repositoryDocuments.UpdateAsync(document, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);

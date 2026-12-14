@@ -16,6 +16,11 @@ public sealed class AuditRecordConfiguration : IEntityTypeConfiguration<AuditRec
         builder.Property(record => record.Payload).IsRequired();
         builder.Property(record => record.OccurredAt).IsRequired();
 
+        builder.HasOne(record => record.Actor)
+            .WithMany()
+            .HasForeignKey(record => record.ActorEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(record => record.SubjectId)
             .HasDatabaseName("IX_AuditRecords_SubjectId");
         builder.HasIndex(record => record.OccurredAt)

@@ -1,5 +1,6 @@
 using FluentValidation;
 using Harv.Edc.Application.Abstractions;
+using Harv.Edc.Application.Employees;
 using Harv.Edc.BuildingBlocks.Requests;
 using Harv.Edc.BuildingBlocks.Results;
 using Harv.Edc.Domain.Employees;
@@ -30,7 +31,8 @@ public sealed class CreateProjectHandler(
                     return Result<CreateProjectResult>.NotFound();
             }
 
-            var project = input.ToProject(owner);
+            var actor = await EmployeeLookup.FindByUserAsync(repositoryEmployees, input.ActorUserId, cancellationToken);
+            var project = input.ToProject(owner, actor?.Id);
             await repositoryProjects.AddAsync(project, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
             return Result<CreateProjectResult>.Ok(new CreateProjectResult(project.Id, project.ProjectNumber, project.Name, project.Description, project.OwnerId));

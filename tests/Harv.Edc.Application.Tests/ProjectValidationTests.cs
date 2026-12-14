@@ -27,7 +27,7 @@ public sealed class ProjectValidationTests
     [Fact]
     public async Task Create_ReportsAllFieldErrorsWithExistingMessages()
     {
-        var validation = await new CreateProjectInputValidator().ValidateAsync(new CreateProjectInput(null!, " ", "\t"));
+        var validation = await new CreateProjectInputValidator().ValidateAsync(new CreateProjectInput(null!, " ", "\t", null, Guid.NewGuid()));
         var errors = validation.ToDictionary();
 
         Assert.Equal(3, errors.Count);
@@ -62,7 +62,7 @@ public sealed class ProjectValidationTests
         var repository = new UnusedRepository();
         var handler = new CreateProjectHandler(repository, new UnusedEmployees(), new UnusedUnitOfWork(), validator);
 
-        var result = await handler.HandleAsync(new CreateProjectInput("number", "name", "description"), source.Token);
+        var result = await handler.HandleAsync(new CreateProjectInput("number", "name", "description", null, Guid.NewGuid()), source.Token);
 
         Assert.Equal(source.Token, validator.Token);
         var errors = Assert.IsType<Error.Validation>(Assert.IsType<Result<CreateProjectResult>.Failure>(result).Error).Errors;

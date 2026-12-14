@@ -19,7 +19,7 @@ public sealed class ProjectUseCaseTests
         var unitOfWork = new FakeUnitOfWork();
         var useCase = new CreateProjectHandler(repository, new FakeEmployeeRepository(), unitOfWork, new CreateProjectInputValidator());
 
-        var result = await useCase.HandleAsync(new CreateProjectInput(" P-100 ", " Project ", " Description "));
+        var result = await useCase.HandleAsync(new CreateProjectInput(" P-100 ", " Project ", " Description ", null, Guid.NewGuid()));
         var project = Assert.IsType<Result<CreateProjectResult>.Success>(result).Value;
 
         Assert.Equal("P-100", project.ProjectNumber);
@@ -102,7 +102,7 @@ public sealed class ProjectUseCaseTests
         var unitOfWork = new FakeUnitOfWork();
         var useCase = new CreateProjectHandler(repository, new FakeEmployeeRepository(), unitOfWork, new CreateProjectInputValidator());
 
-        var result = await useCase.HandleAsync(new CreateProjectInput(" ", " ", " "));
+        var result = await useCase.HandleAsync(new CreateProjectInput(" ", " ", " ", null, Guid.NewGuid()));
         var failure = Assert.IsType<Result<CreateProjectResult>.Failure>(result);
         var errors = Assert.IsType<Error.Validation>(failure.Error).Errors;
         Assert.Equal(3, errors.Count);
@@ -119,7 +119,7 @@ public sealed class ProjectUseCaseTests
         var handler = new CreateProjectHandler(new FakeProjectRepository(), new FakeEmployeeRepository(),
             new ThrowingUnitOfWork(new ResourceConflictException("Duplicate project.")), new CreateProjectInputValidator());
 
-        var result = await handler.HandleAsync(new CreateProjectInput("P-100", "Project", "Description"));
+        var result = await handler.HandleAsync(new CreateProjectInput("P-100", "Project", "Description", null, Guid.NewGuid()));
 
         var error = Assert.IsType<Error.Conflict>(Assert.IsType<Result<CreateProjectResult>.Failure>(result).Error);
         Assert.Equal("Duplicate project.", error.Message);
@@ -131,7 +131,7 @@ public sealed class ProjectUseCaseTests
         var handler = new CreateProjectHandler(new FakeProjectRepository(), new FakeEmployeeRepository(),
             new ThrowingUnitOfWork(new DomainException("Domain rule failed.")), new CreateProjectInputValidator());
 
-        var result = await handler.HandleAsync(new CreateProjectInput("P-100", "Project", "Description"));
+        var result = await handler.HandleAsync(new CreateProjectInput("P-100", "Project", "Description", null, Guid.NewGuid()));
 
         var error = Assert.IsType<Error.DomainRuleViolation>(Assert.IsType<Result<CreateProjectResult>.Failure>(result).Error);
         Assert.Equal("Domain rule failed.", error.Message);
@@ -142,7 +142,7 @@ public sealed class ProjectUseCaseTests
     {
         var exception = new InvalidOperationException("Unexpected failure.");
         var handler = new CreateProjectHandler(new FakeProjectRepository(), new FakeEmployeeRepository(), new ThrowingUnitOfWork(exception), new CreateProjectInputValidator());
-        var input = new CreateProjectInput("P-100", "Project", "Description");
+        var input = new CreateProjectInput("P-100", "Project", "Description", null, Guid.NewGuid());
         Assert.Same(exception, await Assert.ThrowsAsync<InvalidOperationException>(() => handler.HandleAsync(input)));
 
         using var source = new CancellationTokenSource();
@@ -221,7 +221,7 @@ public sealed class ProjectUseCaseTests
             Task.FromResult<IReadOnlyList<Employee>>(_employees.ToArray());
 
         public Task<IReadOnlyList<Employee>> FindAsync(ISpecification<Employee> specification, CancellationToken cancellationToken = default) =>
-            throw new NotImplementedException();
+            Task.FromResult<IReadOnlyList<Employee>>(_employees.Where(specification.IsSatisfiedBy).ToArray());
 
         public Task AddAsync(Employee entity, CancellationToken cancellationToken = default) => Task.CompletedTask;
 

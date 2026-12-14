@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Harv.Edc.Api.Features.Shared;
 using Harv.Edc.Application.Documents;
 using Harv.Edc.BuildingBlocks.Requests;
@@ -18,11 +19,16 @@ public static class DocumentEndpoints
         group.MapDelete("/{id:guid}", Delete).RequireAuthorization("documents.delete");
     }
 
-    private static async Task<Results<Created<Harv.Edc.Contracts.Documents.CreateDocumentResult>, ProblemHttpResult>> Create(
+    private static async Task<IResult> Create(
         [FromBody] CreateDocumentRequest request,
+        ClaimsPrincipal principal,
         IRequestHandler<CreateDocumentInput, Result<Harv.Edc.Contracts.Documents.CreateDocumentResult>> handler,
-        CancellationToken cancellationToken) =>
-        (await handler.HandleAsync(request.ToCreateInput(), cancellationToken)).ToCreated();
+        CancellationToken cancellationToken)
+    {
+        if (!AuthorizationPolicies.TryGetUserId(principal, out var userId))
+            return TypedResults.Forbid();
+        return (await handler.HandleAsync(request.ToCreateInput(userId), cancellationToken)).ToCreated();
+    }
 
     private static async Task<Results<Ok<Harv.Edc.Contracts.Documents.ListDocumentsResult>, ProblemHttpResult>> List(
         [FromQuery] Guid? projectId,

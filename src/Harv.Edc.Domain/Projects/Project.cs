@@ -13,14 +13,14 @@ public sealed class Project : AggregateRoot
 
     private Project() { }
 
-    public Project(string projectNumber, string name, string description, Employee? owner = null)
+    public Project(string projectNumber, string name, string description, Employee? owner = null, Guid? actorEmployeeId = null)
     {
         ProjectNumber = Required(projectNumber, "Project number");
         Name = Required(name, "Project name");
         Description = Required(description, "Project description");
         Owner = owner;
         OwnerId = owner?.Id;
-        RaiseDomainEvent(new ProjectCreated(Id));
+        RaiseDomainEvent(new ProjectCreated(Id, actorEmployeeId));
     }
 
     public void Update(string projectNumber, string name, string description)

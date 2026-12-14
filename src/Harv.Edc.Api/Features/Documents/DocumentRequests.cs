@@ -10,6 +10,6 @@ public sealed record CreateDocumentRequest(
     Guid ProjectId,
     Guid? OwnerId = null)
 {
-    public CreateDocumentInput ToCreateInput() =>
-        new(DocumentNumber, Title, Classification, ProjectId, OwnerId);
+    public CreateDocumentInput ToCreateInput(Guid actorUserId) =>
+        new(DocumentNumber, Title, Classification, ProjectId, OwnerId, actorUserId);
 }

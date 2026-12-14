@@ -3,6 +3,8 @@
 @inject Harv.Edc.Clients.Blazor.Projects.ProjectsClient ProjectsClient
 @inject Harv.Edc.Clients.Blazor.Employees.EmployeesClient EmployeesClient
 @inject Harv.Edc.Clients.Blazor.Documents.DocumentsClient DocumentsClient
+@inject Harv.Edc.Clients.Blazor.Revisions.RevisionsClient RevisionsClient
+@inject Harv.Edc.Clients.Blazor.Audit.AuditClient AuditClient
 @inject Harv.Edc.Clients.Blazor.Authentication.LoginSession Session
 @inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
 @inject ILogger<Dashboard> Logger
@@ -57,6 +59,24 @@
                 </div>
             </MudPaper>
         </MudItem>
+        <MudItem xs="12" sm="6" md="4">
+            <MudPaper Class="pa-5 dashboard-card" Elevation="1">
+                <div class="dashboard-card-icon"><MudIcon Icon="@Icons.Material.Filled.FactCheck" Size="Size.Large" /></div>
+                <div>
+                    <p class="dashboard-card-label">@Language["Audit"]</p>
+                    @if (_loading)
+                    {
+                        <MudProgressCircular Size="Size.Small" Indeterminate="true" aria-label="@Language["Audit"]" />
+                    }
+                    else
+                    {
+                        <p class="dashboard-card-value">@(_auditCount?.ToString("N0") ?? "–")</p>
+                    }
+                    <p class="dashboard-card-hint">@Language["AuditMetricHint"]</p>
+                    <MudLink Href="/audit">@Language["ViewAudit"]</MudLink>
+                </div>
+            </MudPaper>
+        </MudItem>
         }
         @if (Session.HasPermission("projects.view"))
         {
@@ -99,6 +119,24 @@
                 </div>
             </MudPaper>
         </MudItem>
+        <MudItem xs="12" sm="6" md="4">
+            <MudPaper Class="pa-5 dashboard-card" Elevation="1">
+                <div class="dashboard-card-icon"><MudIcon Icon="@Icons.Material.Filled.History" Size="Size.Large" /></div>
+                <div>
+                    <p class="dashboard-card-label">@Language["Revisions"]</p>
+                    @if (_loading)
+                    {
+                        <MudProgressCircular Size="Size.Small" Indeterminate="true" aria-label="@Language["Revisions"]" />
+                    }
+                    else
+                    {
+                        <p class="dashboard-card-value">@(_revisionCount?.ToString("N0") ?? "–")</p>
+                    }
+                    <p class="dashboard-card-hint">@Language["RevisionsMetricHint"]</p>
+                    <MudLink Href="/revisions">@Language["ViewRevisions"]</MudLink>
+                </div>
+            </MudPaper>
+        </MudItem>
         }
     </MudGrid>
 </div>
@@ -108,6 +146,8 @@
     private int? _employeeCount;
     private int? _projectCount;
     private int? _documentCount;
+    private int? _revisionCount;
+    private int? _auditCount;
     private bool _loading = true;
     private string? _error;
     private CancellationTokenSource? _loadCancellation;
@@ -139,6 +179,8 @@
                 if (!cancellation.IsCancellationRequested && Session.Token == token && Session.IsAdministrator) _userCount = userCount;
                 var employeePage = await EmployeesClient.LoadPageAsync(new Harv.Edc.Clients.Blazor.Employees.EmployeeQuery(1, 1), cancellation.Token);
                 if (!cancellation.IsCancellationRequested && Session.Token == token && Session.IsAdministrator) _employeeCount = employeePage.TotalCount;
+                var auditRecords = await AuditClient.ListAsync(null, cancellation.Token);
+                if (!cancellation.IsCancellationRequested && Session.Token == token && Session.IsAdministrator) _auditCount = auditRecords.Count;
             }
             if (Session.HasPermission("projects.view"))
             {
@@ -149,6 +191,8 @@
             {
                 var documentCount = await DocumentsClient.LoadPageAsync(new Harv.Edc.Clients.Blazor.Documents.DocumentQuery(1, 1), cancellation.Token);
                 if (!cancellation.IsCancellationRequested && Session.Token == token && Session.HasPermission("documents.view")) _documentCount = documentCount.TotalCount;
+                var revisions = await RevisionsClient.ListAsync(null, cancellation.Token);
+                if (!cancellation.IsCancellationRequested && Session.Token == token && Session.HasPermission("documents.view")) _revisionCount = revisions.Count;
             }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
@@ -175,6 +219,8 @@
         _employeeCount = null;
         _projectCount = null;
         _documentCount = null;
+        _revisionCount = null;
+        _auditCount = null;
         _error = null;
         _loading = true;
         StateHasChanged();

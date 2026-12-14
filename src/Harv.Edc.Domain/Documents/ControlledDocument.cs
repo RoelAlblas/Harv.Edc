@@ -17,7 +17,7 @@ public sealed class ControlledDocument : AggregateRoot
 
     private ControlledDocument() { }
 
-    public ControlledDocument(string documentNumber, string title, string classification, Project project, Employee? owner = null)
+    public ControlledDocument(string documentNumber, string title, string classification, Project project, Employee? owner = null, Guid? actorEmployeeId = null)
     {
         DocumentNumber = Required(documentNumber, "Document number");
         Title = Required(title, "Document title");
@@ -26,17 +26,17 @@ public sealed class ControlledDocument : AggregateRoot
         ProjectId = project.Id;
         Owner = owner;
         OwnerId = owner?.Id;
-        RaiseDomainEvent(new DocumentCreated(Id));
+        RaiseDomainEvent(new DocumentCreated(Id, actorEmployeeId));
     }
 
-    public Revision AddRevision(string revisionNumber, string fileReference, Employee? owner = null)
+    public Revision AddRevision(string revisionNumber, string fileReference, Employee? owner = null, Guid? actorEmployeeId = null)
     {
         if (Revisions.Any(r => r.RevisionNumber == revisionNumber))
             throw new DomainException($"Revision {revisionNumber} already exists for document {DocumentNumber}.");
 
         var revision = new Revision(Id, revisionNumber, fileReference, owner);
         Revisions.Add(revision);
-        RaiseDomainEvent(new RevisionCreated(revision.Id, Id));
+        RaiseDomainEvent(new RevisionCreated(revision.Id, Id, actorEmployeeId));
         return revision;
     }
 

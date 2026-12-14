@@ -34,6 +34,8 @@ public sealed class AdministrationVisibilityTests : BunitContext, IAsyncLifetime
         Services.AddSingleton<Harv.Edc.Clients.Blazor.Users.UsersClient>();
         Services.AddSingleton<Harv.Edc.Clients.Blazor.Employees.EmployeesClient>();
         Services.AddSingleton<Harv.Edc.Clients.Blazor.Documents.DocumentsClient>();
+        Services.AddSingleton<Harv.Edc.Clients.Blazor.Revisions.RevisionsClient>();
+        Services.AddSingleton<Harv.Edc.Clients.Blazor.Audit.AuditClient>();
         Services.AddSingleton<SiteBranding>();
         Services.AddMudServices();
     }
@@ -118,11 +120,11 @@ public sealed class AdministrationVisibilityTests : BunitContext, IAsyncLifetime
 
         await component.InvokeAsync(() => _session.SignIn(AdministrationTestTokens.Create("admin"), 60));
         component.WaitForAssertion(() => Assert.Single(component.FindAll("a[href='/admin/users']")));
-        component.WaitForAssertion(() => Assert.Equal(2, _handler.Requests));
+        component.WaitForAssertion(() => Assert.Equal(3, _handler.Requests));
         Assert.Contains("7", component.Find(".dashboard-card-value").TextContent);
         await component.InvokeAsync(() => _session.SignIn(AdministrationTestTokens.Create("viewer"), 60));
         component.WaitForAssertion(() => Assert.Empty(component.FindAll("a[href='/admin/users']")));
-        Assert.Equal(2, _handler.Requests);
+        Assert.Equal(3, _handler.Requests);
     }
 
     [Fact]
@@ -133,13 +135,13 @@ public sealed class AdministrationVisibilityTests : BunitContext, IAsyncLifetime
         var component = Render<Dashboard>();
         component.WaitForAssertion(() => Assert.Equal("2", component.Find(".dashboard-card-value").TextContent.Trim()));
         Assert.Single(component.FindAll("a[href='/documents']"));
-        Assert.Equal(1, _handler.Requests);
+        Assert.Equal(2, _handler.Requests);
 
         await component.InvokeAsync(() => _language.SetAsync("nl"));
         component.WaitForAssertion(() => Assert.Contains("Bekijk documenten", component.Markup));
         await component.InvokeAsync(() => _session.SignIn(AdministrationTestTokens.Create("viewer"), 60));
         component.WaitForAssertion(() => Assert.Empty(component.FindAll("a[href='/documents']")));
-        Assert.Equal(1, _handler.Requests);
+        Assert.Equal(2, _handler.Requests);
     }
 
     [Theory]
@@ -252,6 +254,14 @@ public sealed class AdministrationVisibilityTests : BunitContext, IAsyncLifetime
                     new { id = Guid.NewGuid(), documentNumber = "D-1", title = "First", classification = "Internal", projectId = Guid.NewGuid(), projectNumber = "P-1", projectName = "Project", revisionCount = 0 },
                     new { id = Guid.NewGuid(), documentNumber = "D-2", title = "Second", classification = "Internal", projectId = Guid.NewGuid(), projectNumber = "P-1", projectName = "Project", revisionCount = 0 }
                 } }) };
+            }
+            if (request.RequestUri!.AbsolutePath == "/api/revisions")
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { revisions = Array.Empty<object>() }) };
+            }
+            if (request.RequestUri!.AbsolutePath == "/api/audit")
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { records = Array.Empty<object>() }) };
             }
             throw new InvalidOperationException("Unexpected API request.");
         }

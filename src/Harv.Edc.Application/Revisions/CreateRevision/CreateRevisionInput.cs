@@ -4,5 +4,5 @@ using Harv.Edc.Contracts.Revisions;
 
 namespace Harv.Edc.Application.Revisions;
 
-public sealed record CreateRevisionInput(Guid DocumentId, string RevisionNumber, string FileReference, Guid? OwnerId)
+public sealed record CreateRevisionInput(Guid DocumentId, string RevisionNumber, string FileReference, Guid? OwnerId, Guid ActorUserId)
     : IRequest<Result<RevisionResult>>;

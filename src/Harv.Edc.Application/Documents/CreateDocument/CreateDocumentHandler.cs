@@ -1,5 +1,6 @@
 using FluentValidation;
 using Harv.Edc.Application.Abstractions;
+using Harv.Edc.Application.Employees;
 using Harv.Edc.BuildingBlocks.Requests;
 using Harv.Edc.BuildingBlocks.Results;
 using Harv.Edc.Contracts.Documents;
@@ -37,7 +38,8 @@ public sealed class CreateDocumentHandler(
                     return Result<CreateDocumentResult>.NotFound();
             }
 
-            var document = new ControlledDocument(input.DocumentNumber, input.Title, input.Classification, project, owner);
+            var actor = await EmployeeLookup.FindByUserAsync(repositoryEmployees, input.ActorUserId, cancellationToken);
+            var document = new ControlledDocument(input.DocumentNumber, input.Title, input.Classification, project, owner, actor?.Id);
             await repositoryDocuments.AddAsync(document, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
             return Result<CreateDocumentResult>.Ok(new CreateDocumentResult(document.Id, document.DocumentNumber, document.Title, document.Classification, document.ProjectId, document.OwnerId));
