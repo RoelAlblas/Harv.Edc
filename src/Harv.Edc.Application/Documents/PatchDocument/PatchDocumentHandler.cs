@@ -63,6 +63,9 @@ public sealed class PatchDocumentHandler(
                 document.Revisions.Count,
                 document.OwnerId,
                 effectiveOwner?.Name,
-                effectiveOwner?.UserId));
+                effectiveOwner?.UserId,
+                document.Revisions
+                    .Select(revision => new RevisionItem(revision.Id, revision.RevisionNumber, revision.Status.ToString(), revision.CreatedDate, revision.ReleasedDate))
+                    .ToArray()));
         });
 }

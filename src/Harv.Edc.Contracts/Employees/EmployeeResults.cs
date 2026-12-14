@@ -8,3 +8,7 @@ public sealed record ListEmployeesResult(IReadOnlyList<ListEmployeesResult.Item>
     public sealed record Item(Guid Id, string EmployeeNumber, string Name, Guid? UserId, string? UserDisplayName);
 }
 public sealed record UpdateEmployeeResult(Guid Id, string EmployeeNumber, string Name, Guid? UserId);
+public sealed record EmployeeLookupResult(IReadOnlyList<EmployeeLookupResult.Item> Employees)
+{
+    public sealed record Item(Guid Id, string EmployeeNumber, string Name);
+}

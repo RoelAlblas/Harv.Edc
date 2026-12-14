@@ -1,0 +1,72 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Harv.Edc.Clients.Blazor.Administration;
+using Harv.Edc.Contracts.Reviews;
+
+namespace Harv.Edc.Clients.Blazor.Reviews;
+
+public sealed record StartReviewRequest(IReadOnlyList<Guid> ReviewerEmployeeIds);
+public sealed record AddCommentRequest(string Text);
+public sealed record CloseCommentRequest(string Status);
+public sealed record SubmitDecisionRequest(string Decision);
+
+public sealed class ReviewsClient(HttpClient http)
+{
+    private static readonly ReviewsJsonContext Json = ReviewsJsonContext.Default;
+
+    public async Task<IReadOnlyList<ReviewResult>> ListAsync(Guid documentId, Guid revisionId, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.GetAsync(Url(documentId, revisionId), cancellationToken);
+        EnsureSuccess(response);
+        var result = await response.Content.ReadFromJsonAsync(Json.ListReviewsResult, cancellationToken) ?? throw new JsonException("The API returned an empty response.");
+        return result.Reviews;
+    }
+
+    public async Task<ReviewResult> StartAsync(Guid documentId, Guid revisionId, IReadOnlyList<Guid> reviewerIds, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.PostAsJsonAsync(Url(documentId, revisionId), new StartReviewRequest(reviewerIds), Json.StartReviewRequest, cancellationToken);
+        EnsureSuccess(response);
+        return await response.Content.ReadFromJsonAsync(Json.ReviewResult, cancellationToken) ?? throw new JsonException("The API returned an empty response.");
+    }
+
+    public async Task<ReviewCommentResult> AddCommentAsync(Guid documentId, Guid revisionId, Guid reviewId, string text, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.PostAsJsonAsync($"{Url(documentId, revisionId)}/{reviewId}/comments", new AddCommentRequest(text), Json.AddCommentRequest, cancellationToken);
+        EnsureSuccess(response);
+        return await response.Content.ReadFromJsonAsync(Json.ReviewCommentResult, cancellationToken) ?? throw new JsonException("The API returned an empty response.");
+    }
+
+    public async Task<ReviewCommentResult> CloseCommentAsync(Guid documentId, Guid revisionId, Guid reviewId, Guid commentId, string status, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.PatchAsJsonAsync($"{Url(documentId, revisionId)}/{reviewId}/comments/{commentId}", new CloseCommentRequest(status), Json.CloseCommentRequest, cancellationToken);
+        EnsureSuccess(response);
+        return await response.Content.ReadFromJsonAsync(Json.ReviewCommentResult, cancellationToken) ?? throw new JsonException("The API returned an empty response.");
+    }
+
+    public async Task<ReviewResult> SubmitDecisionAsync(Guid documentId, Guid revisionId, Guid reviewId, string decision, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.PostAsJsonAsync($"{Url(documentId, revisionId)}/{reviewId}/decision", new SubmitDecisionRequest(decision), Json.SubmitDecisionRequest, cancellationToken);
+        EnsureSuccess(response);
+        return await response.Content.ReadFromJsonAsync(Json.ReviewResult, cancellationToken) ?? throw new JsonException("The API returned an empty response.");
+    }
+
+    private static string Url(Guid documentId, Guid revisionId) =>
+        $"api/documents/{documentId}/revisions/{revisionId}/reviews";
+
+    private static void EnsureSuccess(HttpResponseMessage response)
+    {
+        if (!response.IsSuccessStatusCode)
+            throw new AdministrationException(response.StatusCode);
+    }
+}
+
+[JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+[JsonSerializable(typeof(ListReviewsResult))]
+[JsonSerializable(typeof(ReviewResult))]
+[JsonSerializable(typeof(ReviewCommentResult))]
+[JsonSerializable(typeof(StartReviewRequest))]
+[JsonSerializable(typeof(AddCommentRequest))]
+[JsonSerializable(typeof(CloseCommentRequest))]
+[JsonSerializable(typeof(SubmitDecisionRequest))]
+internal partial class ReviewsJsonContext : JsonSerializerContext;

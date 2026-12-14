@@ -7,7 +7,7 @@ using Harv.Edc.Contracts;
 
 namespace Harv.Edc.Clients.Blazor.Users;
 
-public sealed record UserRow(Guid Id, string Username, string Email, string DisplayName, bool IsActive, DateTimeOffset CreatedAtUtc);
+public sealed record UserRow(Guid Id, string Username, string Email, string DisplayName, bool IsActive, DateTimeOffset CreatedAtUtc, Guid? EmployeeId = null);
 
 public sealed class UsersClient(HttpClient http)
 {
@@ -18,7 +18,13 @@ public sealed class UsersClient(HttpClient http)
     public async Task<UserRow> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var result = await GetAsync($"api/users/{id}", Json.GetUserResult, cancellationToken);
-        return new UserRow(result.Id, result.Username, result.Email, result.DisplayName, result.IsActive, result.CreatedAtUtc);
+        return new UserRow(result.Id, result.Username, result.Email, result.DisplayName, result.IsActive, result.CreatedAtUtc, result.EmployeeId);
+    }
+
+    public async Task<UserRow> GetMeAsync(CancellationToken cancellationToken = default)
+    {
+        var result = await GetAsync("api/users/me", Json.GetUserResult, cancellationToken);
+        return new UserRow(result.Id, result.Username, result.Email, result.DisplayName, result.IsActive, result.CreatedAtUtc, result.EmployeeId);
     }
 
     public async Task<IReadOnlyList<UserRow>> LoadUsersAsync(CancellationToken cancellationToken = default)

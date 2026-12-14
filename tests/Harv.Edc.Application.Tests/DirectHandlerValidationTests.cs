@@ -68,7 +68,7 @@ public sealed class DirectHandlerValidationTests
         var id = Guid.NewGuid();
 
         await CheckMissing(new GetProjectHandler(projects, employees), new GetProjectInput(id));
-        await CheckMissing(new GetUserHandler(users), new GetUserInput(id));
+        await CheckMissing(new GetUserHandler(users, employees), new GetUserInput(id));
         await CheckMissing(new GetRoleHandler(roles), new GetRoleInput(id));
         await CheckMissing(new GetPermissionHandler(permissions), new GetPermissionInput(id));
         await CheckMissing(new GetUserRoleHandler(userRoles), new GetUserRoleInput(id));

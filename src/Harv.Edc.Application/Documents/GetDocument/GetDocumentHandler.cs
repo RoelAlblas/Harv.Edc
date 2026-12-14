@@ -34,6 +34,9 @@ public sealed class GetDocumentHandler(
             document.Revisions.Count,
             document.OwnerId,
             owner?.Name,
-            owner?.UserId));
+            owner?.UserId,
+            document.Revisions
+                .Select(revision => new RevisionItem(revision.Id, revision.RevisionNumber, revision.Status.ToString(), revision.CreatedDate, revision.ReleasedDate))
+                .ToArray()));
     }
 }

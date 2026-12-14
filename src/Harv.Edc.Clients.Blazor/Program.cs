@@ -33,6 +33,7 @@ builder.Services.AddScoped<ProjectsClient>();
 builder.Services.AddScoped<DocumentsClient>();
 builder.Services.AddScoped<Harv.Edc.Clients.Blazor.Users.UsersClient>();
 builder.Services.AddScoped<Harv.Edc.Clients.Blazor.Employees.EmployeesClient>();
+builder.Services.AddScoped<Harv.Edc.Clients.Blazor.Reviews.ReviewsClient>();
 builder.Services.AddMudServices();
 builder.Services.AddScoped<MudBlazor.MudLocalizer, AdministrationMudLocalizer>();
 builder.Services.AddScoped<MudBlazor.ILocalizationInterceptor>(services =>

@@ -30,6 +30,7 @@ public static class ApiEndpoints
         ReviewEndpoints.Map(documents);
 
         UserEndpoints.MapSelfService(routes);
+        EmployeeEndpoints.MapLookup(routes);
         var users = routes.MapGroup("/api/users")
             .WithTags("Users")
             .RequireAuthorization(AuthorizationPolicies.AdminOnly);

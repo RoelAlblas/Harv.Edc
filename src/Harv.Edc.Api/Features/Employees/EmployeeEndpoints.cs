@@ -18,6 +18,16 @@ public static class EmployeeEndpoints
         group.MapDelete("/{id:guid}", Delete);
     }
 
+    public static void MapLookup(IEndpointRouteBuilder routes) =>
+        routes.MapGet("/api/employees/lookup", Lookup)
+            .WithTags("Employees")
+            .RequireAuthorization(AuthorizationPolicies.SelfService);
+
+    private static async Task<Results<Ok<EmployeeLookupResult>, ProblemHttpResult>> Lookup(
+        IRequestHandler<LookupEmployeesInput, Result<EmployeeLookupResult>> handler,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(new LookupEmployeesInput(), cancellationToken)).ToOk();
+
     private static async Task<Results<Created<CreateEmployeeResult>, ProblemHttpResult>> Create(
         [FromBody] CreateEmployeeRequest request,
         IRequestHandler<CreateEmployeeInput, Result<CreateEmployeeResult>> handler,

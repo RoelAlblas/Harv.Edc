@@ -49,6 +49,14 @@ public sealed class EmployeesClient(HttpClient http)
         return new(pagedEmployees, totalCount);
     }
 
+    public async Task<IReadOnlyList<EmployeeRow>> LookupAsync(CancellationToken cancellationToken = default)
+    {
+        var result = await GetAsync("api/employees/lookup", Json.EmployeeLookupResult, cancellationToken);
+        return result.Employees
+            .Select(x => new EmployeeRow(x.Id, x.EmployeeNumber, x.Name, null, null))
+            .ToList();
+    }
+
     public async Task<EmployeeRow?> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken = default)
     {
         var result = await GetAsync($"api/employees?userId={userId}", Json.ListEmployeesResult, cancellationToken);
@@ -104,6 +112,7 @@ public sealed class EmployeesClient(HttpClient http)
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(ListEmployeesResult))]
+[JsonSerializable(typeof(EmployeeLookupResult))]
 [JsonSerializable(typeof(GetEmployeeResult))]
 [JsonSerializable(typeof(CreateEmployeeResult))]
 [JsonSerializable(typeof(UpdateEmployeeResult))]

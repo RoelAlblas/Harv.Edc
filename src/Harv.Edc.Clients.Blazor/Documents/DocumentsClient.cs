@@ -7,7 +7,8 @@ using Harv.Edc.Contracts.Documents;
 
 namespace Harv.Edc.Clients.Blazor.Documents;
 
-public sealed record DocumentRow(Guid Id, string DocumentNumber, string Title, string Classification, Guid ProjectId, string ProjectNumber, string ProjectName, int RevisionCount, Guid? OwnerId = null, string? OwnerDisplayName = null, Guid? OwnerUserId = null);
+public sealed record RevisionRow(Guid Id, string RevisionNumber, string Status, DateTimeOffset CreatedDate, DateTimeOffset? ReleasedDate);
+public sealed record DocumentRow(Guid Id, string DocumentNumber, string Title, string Classification, Guid ProjectId, string ProjectNumber, string ProjectName, int RevisionCount, Guid? OwnerId = null, string? OwnerDisplayName = null, Guid? OwnerUserId = null, IReadOnlyList<RevisionRow> Revisions = null!);
 public sealed record DocumentPage(IReadOnlyList<DocumentRow> Documents, int TotalCount);
 public sealed record DocumentQuery(int Page, int PageSize, Guid? ProjectId = null, string? Search = null, string? SortBy = null, bool Descending = false, Guid? OwnerId = null);
 public sealed record DocumentRequest(string? DocumentNumber, string? Title, string? Classification, Guid ProjectId, Guid? OwnerId = null);
@@ -64,8 +65,12 @@ public sealed class DocumentsClient(HttpClient http)
     public async Task<DocumentRow> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var result = await GetAsync($"api/documents/{id}", Json.DocumentResult, cancellationToken);
-        return new DocumentRow(result.Id, result.DocumentNumber, result.Title, result.Classification, result.ProjectId, result.ProjectNumber, result.ProjectName, result.RevisionCount, result.OwnerId, result.OwnerDisplayName, result.OwnerUserId);
+        return ToRow(result);
     }
+
+    private static DocumentRow ToRow(DocumentResult result) =>
+        new(result.Id, result.DocumentNumber, result.Title, result.Classification, result.ProjectId, result.ProjectNumber, result.ProjectName, result.RevisionCount, result.OwnerId, result.OwnerDisplayName, result.OwnerUserId,
+            result.Revisions?.Select(x => new RevisionRow(x.Id, x.RevisionNumber, x.Status, x.CreatedDate, x.ReleasedDate)).ToList() ?? []);
 
     public async Task<DocumentRow> CreateAsync(DocumentRequest request, CancellationToken cancellationToken = default)
     {
@@ -80,7 +85,7 @@ public sealed class DocumentsClient(HttpClient http)
         using var response = await http.PatchAsJsonAsync($"api/documents/{id}", request, Json.DocumentPatchRequest, cancellationToken);
         EnsureSuccess(response);
         var result = await response.Content.ReadFromJsonAsync(Json.DocumentResult, cancellationToken) ?? throw new JsonException("The API returned an empty response.");
-        return new DocumentRow(result.Id, result.DocumentNumber, result.Title, result.Classification, result.ProjectId, result.ProjectNumber, result.ProjectName, result.RevisionCount, result.OwnerId, result.OwnerDisplayName, result.OwnerUserId);
+        return ToRow(result);
     }
 
     public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
