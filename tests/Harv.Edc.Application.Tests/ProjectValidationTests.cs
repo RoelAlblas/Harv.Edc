@@ -6,6 +6,7 @@ using Harv.Edc.BuildingBlocks.Results;
 using Harv.Edc.Contracts;
 using Harv.Edc.Domain.Projects;
 using Harv.Edc.Domain.Specifications;
+using Harv.Edc.Domain.Employees;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Harv.Edc.Application.Tests;
@@ -59,7 +60,7 @@ public sealed class ProjectValidationTests
         using var source = new CancellationTokenSource();
         var validator = new CapturingValidator();
         var repository = new UnusedRepository();
-        var handler = new CreateProjectHandler(repository, new UnusedUnitOfWork(), validator);
+        var handler = new CreateProjectHandler(repository, new UnusedEmployees(), new UnusedUnitOfWork(), validator);
 
         var result = await handler.HandleAsync(new CreateProjectInput("number", "name", "description"), source.Token);
 
@@ -87,6 +88,16 @@ public sealed class ProjectValidationTests
     {
         public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException("Invalid input must not be saved.");
+    }
+
+    private sealed class UnusedEmployees : IRepository<Employee>
+    {
+        public Task<Employee?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) => throw new InvalidOperationException();
+        public Task<IReadOnlyList<Employee>> GetAllAsync(CancellationToken cancellationToken = default) => throw new InvalidOperationException();
+        public Task<IReadOnlyList<Employee>> FindAsync(ISpecification<Employee> specification, CancellationToken cancellationToken = default) => throw new InvalidOperationException();
+        public Task AddAsync(Employee entity, CancellationToken cancellationToken = default) => throw new InvalidOperationException();
+        public Task UpdateAsync(Employee entity, CancellationToken cancellationToken = default) => throw new InvalidOperationException();
+        public Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default) => throw new InvalidOperationException();
     }
 
     private sealed class UnusedRepository : IRepository<Project>

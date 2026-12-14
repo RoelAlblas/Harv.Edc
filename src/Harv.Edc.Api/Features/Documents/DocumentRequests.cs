@@ -7,8 +7,9 @@ public sealed record CreateDocumentRequest(
     [property: NonBlank] string DocumentNumber,
     [property: NonBlank] string Title,
     [property: NonBlank] string Classification,
-    Guid ProjectId)
+    Guid ProjectId,
+    Guid? OwnerId = null)
 {
     public CreateDocumentInput ToCreateInput() =>
-        new(DocumentNumber, Title, Classification, ProjectId);
+        new(DocumentNumber, Title, Classification, ProjectId, OwnerId);
 }

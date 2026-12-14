@@ -1,5 +1,8 @@
+using Harv.Edc.Domain.Employees;
 using Harv.Edc.Domain.Projects;
 using Harv.Edc.Domain.Authorization;
+using Harv.Edc.Domain.Compliance;
+using Harv.Edc.Domain.Reviews;
 using Harv.Edc.Domain.Users;
 using Harv.Edc.Domain.Documents;
 using Microsoft.EntityFrameworkCore;
@@ -9,6 +12,7 @@ namespace Harv.Edc.Infrastructure.Persistence;
 public sealed class EdcDbContext(DbContextOptions<EdcDbContext> options) : DbContext(options)
 {
     public DbSet<Project> Projects => Set<Project>();
+    public DbSet<Employee> Employees => Set<Employee>();
     public DbSet<User> Users => Set<User>();
     public DbSet<LoginLinkToken> LoginLinkTokens => Set<LoginLinkToken>();
     public DbSet<Role> Roles => Set<Role>();
@@ -17,6 +21,8 @@ public sealed class EdcDbContext(DbContextOptions<EdcDbContext> options) : DbCon
     public DbSet<UserRole> UserRoles => Set<UserRole>();
     public DbSet<ControlledDocument> ControlledDocuments => Set<ControlledDocument>();
     public DbSet<Revision> Revisions => Set<Revision>();
+    public DbSet<Review> Reviews => Set<Review>();
+    public DbSet<AuditRecord> AuditRecords => Set<AuditRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

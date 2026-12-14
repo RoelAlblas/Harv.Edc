@@ -9,6 +9,7 @@ using Harv.Edc.BuildingBlocks.Results;
 using Harv.Edc.Contracts;
 using Harv.Edc.Domain.Authorization;
 using Harv.Edc.Domain.Common;
+using Harv.Edc.Domain.Employees;
 using Harv.Edc.Domain.Projects;
 using Harv.Edc.Domain.Specifications;
 using Harv.Edc.Domain.Users;
@@ -25,6 +26,7 @@ public sealed class DirectHandlerValidationTests
         var rolePermissions = new UnusedRepository<RolePermission>();
         var userRoles = new UnusedRepository<UserRole>();
         var users = new UnusedRepository<User>();
+        var employees = new UnusedRepository<Employee>();
         var projects = new UnusedRepository<Project>();
         var unit = new UnusedUnitOfWork();
         var id = Guid.NewGuid();
@@ -39,7 +41,7 @@ public sealed class DirectHandlerValidationTests
         await Check<UpdateUserRoleInput, UpdateUserRoleResult>(v => new UpdateUserRoleHandler(userRoles, users, roles, unit, v), new(id, id, id));
         await Check<CreateUserInput, CreateUserResult>(v => new CreateUserHandler(users, unit, v), new("user", "user@example.test", "User"));
         await Check<UpdateUserInput, UpdateUserResult>(v => new UpdateUserHandler(users, unit, v), new(id, "user", "user@example.test", "User", true));
-        await Check<PatchProjectInput, PatchProjectResult>(v => new PatchProjectHandler(projects, unit, v), new(id, null, "Updated", null));
+        await Check<PatchProjectInput, PatchProjectResult>(v => new PatchProjectHandler(projects, employees, unit, v), new(id, null, "Updated", null));
     }
 
     [Fact]
@@ -60,11 +62,12 @@ public sealed class DirectHandlerValidationTests
         var rolePermissions = new MissingRepository<RolePermission>();
         var userRoles = new MissingRepository<UserRole>();
         var users = new MissingRepository<User>();
+        var employees = new MissingRepository<Employee>();
         var projects = new MissingRepository<Project>();
         var unit = new UnusedUnitOfWork();
         var id = Guid.NewGuid();
 
-        await CheckMissing(new GetProjectHandler(projects), new GetProjectInput(id));
+        await CheckMissing(new GetProjectHandler(projects, employees), new GetProjectInput(id));
         await CheckMissing(new GetUserHandler(users), new GetUserInput(id));
         await CheckMissing(new GetRoleHandler(roles), new GetRoleInput(id));
         await CheckMissing(new GetPermissionHandler(permissions), new GetPermissionInput(id));
@@ -81,7 +84,7 @@ public sealed class DirectHandlerValidationTests
         await CheckMissing(new UpdatePermissionHandler(permissions, unit, new UpdatePermissionInputValidator()), new UpdatePermissionInput(id, "key", "description"));
         await CheckMissing(new UpdateUserRoleHandler(userRoles, users, roles, unit, new UpdateUserRoleInputValidator()), new UpdateUserRoleInput(id, id, id));
         await CheckMissing(new UpdateRolePermissionHandler(rolePermissions, unit, new UpdateRolePermissionInputValidator()), new UpdateRolePermissionInput(id, id, id));
-        await CheckMissing(new PatchProjectHandler(projects, unit, new PatchProjectInputValidator()), new PatchProjectInput(id, null, "Updated", null));
+        await CheckMissing(new PatchProjectHandler(projects, employees, unit, new PatchProjectInputValidator()), new PatchProjectInput(id, null, "Updated", null));
     }
 
     private static async Task CheckMissing<TInput, TResult>(IRequestHandler<TInput, Result<TResult>> handler, TInput input)

@@ -2,7 +2,9 @@ using Harv.Edc.Api.Features.Auth.IssueToken;
 using Harv.Edc.Api.Features.Auth.RequestLoginLink;
 using Harv.Edc.Api.Features.Authorization;
 using Harv.Edc.Api.Features.Documents;
+using Harv.Edc.Api.Features.Employees;
 using Harv.Edc.Api.Features.Projects;
+using Harv.Edc.Api.Features.Reviews;
 using Harv.Edc.Api.Features.Settings;
 using Harv.Edc.Api.Features.Users;
 
@@ -25,12 +27,18 @@ public static class ApiEndpoints
             .WithTags("Documents")
             .RequireAuthorization();
         DocumentEndpoints.Map(documents);
+        ReviewEndpoints.Map(documents);
 
         UserEndpoints.MapSelfService(routes);
         var users = routes.MapGroup("/api/users")
             .WithTags("Users")
             .RequireAuthorization(AuthorizationPolicies.AdminOnly);
         UserEndpoints.Map(users);
+
+        var employees = routes.MapGroup("/api/employees")
+            .WithTags("Employees")
+            .RequireAuthorization(AuthorizationPolicies.AdminOnly);
+        EmployeeEndpoints.Map(employees);
 
         var roles = routes.MapGroup("/api/roles")
             .WithTags("Roles")

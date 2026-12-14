@@ -1,11 +1,15 @@
 using Harv.Edc.Application.Abstractions;
 using Harv.Edc.BuildingBlocks.Results;
 using Harv.Edc.BuildingBlocks.Requests;
+using Harv.Edc.Domain.Employees;
 using Harv.Edc.Domain.Projects;
+using Harv.Edc.Domain.Specifications;
 
 namespace Harv.Edc.Application.Projects;
 
-public sealed class ListProjectsHandler(IRepository<Project> repositoryProjects)
+public sealed class ListProjectsHandler(
+    IRepository<Project> repositoryProjects,
+    IRepository<Employee> repositoryEmployees)
     : IRequestHandler<ListProjectsInput, Result<ListProjectsResult>>
 {
     public Task<Result<ListProjectsResult>> HandleAsync(
@@ -13,10 +17,21 @@ public sealed class ListProjectsHandler(IRepository<Project> repositoryProjects)
         CancellationToken cancellationToken = default) =>
         ResultExceptionBoundary.ExecuteAsync<ListProjectsResult>(async () =>
         {
-            var projects = input.ProjectNumber is null
+            Specification<Project>? specification = null;
+            if (input.ProjectNumber is not null)
+                specification = new ProjectNumberSpecification(input.ProjectNumber);
+            if (input.OwnerId is { } ownerId)
+                specification = specification?.And(new ProjectsByOwnerSpecification(ownerId)) ?? new ProjectsByOwnerSpecification(ownerId);
+
+            var projects = specification is null
                 ? await repositoryProjects.GetAllAsync(cancellationToken)
-                : await repositoryProjects.FindAsync(new ProjectNumberSpecification(input.ProjectNumber), cancellationToken);
+                : await repositoryProjects.FindAsync(specification, cancellationToken);
+
+            var ownerNames = projects.Any(project => project.OwnerId is not null)
+                ? (await repositoryEmployees.GetAllAsync(cancellationToken)).ToDictionary(employee => employee.Id, employee => employee.Name)
+                : [];
             return Result<ListProjectsResult>.Ok(new ListProjectsResult(projects.Select(project =>
-                new ListProjectsResult.Item(project.Id, project.ProjectNumber, project.Name, project.Description)).ToArray()));
+                new ListProjectsResult.Item(project.Id, project.ProjectNumber, project.Name, project.Description, project.OwnerId,
+                    project.OwnerId is { } id && ownerNames.TryGetValue(id, out var name) ? name : null)).ToArray()));
         });
 }

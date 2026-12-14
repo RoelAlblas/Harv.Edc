@@ -28,6 +28,8 @@ public sealed class DocumentsPageTests : BunitContext, IAsyncLifetime
         Services.AddSingleton<SiteBranding>();
         Services.AddSingleton<DocumentsClient>();
         Services.AddSingleton<ProjectsClient>();
+        Services.AddSingleton<Harv.Edc.Clients.Blazor.Users.UsersClient>();
+        Services.AddSingleton<Harv.Edc.Clients.Blazor.Employees.EmployeesClient>();
         Services.AddMudServices();
     }
 

@@ -6,6 +6,7 @@ using Harv.Edc.BuildingBlocks.Results;
 using Harv.Edc.Domain.Common;
 using Harv.Edc.Domain.Projects;
 using Harv.Edc.Domain.Specifications;
+using Harv.Edc.Domain.Employees;
 
 namespace Harv.Edc.Application.Tests;
 
@@ -16,7 +17,7 @@ public sealed class ProjectUseCaseTests
     {
         var repository = new FakeProjectRepository();
         var unitOfWork = new FakeUnitOfWork();
-        var useCase = new CreateProjectHandler(repository, unitOfWork, new CreateProjectInputValidator());
+        var useCase = new CreateProjectHandler(repository, new FakeEmployeeRepository(), unitOfWork, new CreateProjectInputValidator());
 
         var result = await useCase.HandleAsync(new CreateProjectInput(" P-100 ", " Project ", " Description "));
         var project = Assert.IsType<Result<CreateProjectResult>.Success>(result).Value;
@@ -37,7 +38,7 @@ public sealed class ProjectUseCaseTests
         var project = new Project("P-100", "Project", "Description");
         var repository = new FakeProjectRepository(project);
         var unitOfWork = new FakeUnitOfWork();
-        var useCase = new PatchProjectHandler(repository, unitOfWork, new PatchProjectInputValidator());
+        var useCase = new PatchProjectHandler(repository, new FakeEmployeeRepository(), unitOfWork, new PatchProjectInputValidator());
 
         var result = await useCase.HandleAsync(new PatchProjectInput(project.Id, null, "Updated", null));
 
@@ -54,7 +55,7 @@ public sealed class ProjectUseCaseTests
         var project = new Project("P-100", "Project", "Description");
         var unitOfWork = new FakeUnitOfWork();
         var useCase = new PatchProjectHandler(
-            new FakeProjectRepository(project), unitOfWork, new PatchProjectInputValidator());
+            new FakeProjectRepository(project), new FakeEmployeeRepository(), unitOfWork, new PatchProjectInputValidator());
 
         var result = await useCase.HandleAsync(new PatchProjectInput(project.Id, null, null, null));
 
@@ -69,7 +70,7 @@ public sealed class ProjectUseCaseTests
         var project = new Project("P-100", "Project", "Description");
         var repository = new FakeProjectRepository(project);
         var unitOfWork = new FakeUnitOfWork();
-        var useCase = new PatchProjectHandler(repository, unitOfWork, new PatchProjectInputValidator());
+        var useCase = new PatchProjectHandler(repository, new FakeEmployeeRepository(), unitOfWork, new PatchProjectInputValidator());
 
         var result = await useCase.HandleAsync(
             new PatchProjectInput(project.Id, "P-200", "Updated", "New description"));
@@ -86,7 +87,7 @@ public sealed class ProjectUseCaseTests
     public async Task UpdateProject_ReturnsNotFoundAndDoesNotSaveWhenProjectDoesNotExist()
     {
         var unitOfWork = new FakeUnitOfWork();
-        var useCase = new PatchProjectHandler(new FakeProjectRepository(), unitOfWork, new PatchProjectInputValidator());
+        var useCase = new PatchProjectHandler(new FakeProjectRepository(), new FakeEmployeeRepository(), unitOfWork, new PatchProjectInputValidator());
 
         var result = await useCase.HandleAsync(
             new PatchProjectInput(Guid.NewGuid(), "P-100", "Project", "Description"));
@@ -99,7 +100,7 @@ public sealed class ProjectUseCaseTests
     {
         var repository = new FakeProjectRepository();
         var unitOfWork = new FakeUnitOfWork();
-        var useCase = new CreateProjectHandler(repository, unitOfWork, new CreateProjectInputValidator());
+        var useCase = new CreateProjectHandler(repository, new FakeEmployeeRepository(), unitOfWork, new CreateProjectInputValidator());
 
         var result = await useCase.HandleAsync(new CreateProjectInput(" ", " ", " "));
         var failure = Assert.IsType<Result<CreateProjectResult>.Failure>(result);
@@ -115,7 +116,7 @@ public sealed class ProjectUseCaseTests
     [Fact]
     public async Task CreateProject_ConvertsExpectedPersistenceConflict()
     {
-        var handler = new CreateProjectHandler(new FakeProjectRepository(),
+        var handler = new CreateProjectHandler(new FakeProjectRepository(), new FakeEmployeeRepository(),
             new ThrowingUnitOfWork(new ResourceConflictException("Duplicate project.")), new CreateProjectInputValidator());
 
         var result = await handler.HandleAsync(new CreateProjectInput("P-100", "Project", "Description"));
@@ -127,7 +128,7 @@ public sealed class ProjectUseCaseTests
     [Fact]
     public async Task CreateProject_ConvertsDomainFailures()
     {
-        var handler = new CreateProjectHandler(new FakeProjectRepository(),
+        var handler = new CreateProjectHandler(new FakeProjectRepository(), new FakeEmployeeRepository(),
             new ThrowingUnitOfWork(new DomainException("Domain rule failed.")), new CreateProjectInputValidator());
 
         var result = await handler.HandleAsync(new CreateProjectInput("P-100", "Project", "Description"));
@@ -140,7 +141,7 @@ public sealed class ProjectUseCaseTests
     public async Task CreateProject_PropagatesUnexpectedFailureAndCancellation()
     {
         var exception = new InvalidOperationException("Unexpected failure.");
-        var handler = new CreateProjectHandler(new FakeProjectRepository(), new ThrowingUnitOfWork(exception), new CreateProjectInputValidator());
+        var handler = new CreateProjectHandler(new FakeProjectRepository(), new FakeEmployeeRepository(), new ThrowingUnitOfWork(exception), new CreateProjectInputValidator());
         var input = new CreateProjectInput("P-100", "Project", "Description");
         Assert.Same(exception, await Assert.ThrowsAsync<InvalidOperationException>(() => handler.HandleAsync(input)));
 
@@ -149,7 +150,7 @@ public sealed class ProjectUseCaseTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => handler.HandleAsync(input, source.Token));
 
         var cancellation = new OperationCanceledException("Save canceled.");
-        var canceledHandler = new CreateProjectHandler(new FakeProjectRepository(), new ThrowingUnitOfWork(cancellation), new CreateProjectInputValidator());
+        var canceledHandler = new CreateProjectHandler(new FakeProjectRepository(), new FakeEmployeeRepository(), new ThrowingUnitOfWork(cancellation), new CreateProjectInputValidator());
         Assert.Same(cancellation, await Assert.ThrowsAsync<OperationCanceledException>(() => canceledHandler.HandleAsync(input)));
     }
 
@@ -207,6 +208,26 @@ public sealed class ProjectUseCaseTests
 
         public Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default) =>
             Task.FromResult(_projects.RemoveAll(project => project.Id == id) > 0);
+    }
+
+    private sealed class FakeEmployeeRepository(params Employee[] initialEmployees) : IRepository<Employee>
+    {
+        private readonly List<Employee> _employees = [.. initialEmployees];
+
+        public Task<Employee?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+            Task.FromResult(_employees.SingleOrDefault(employee => employee.Id == id));
+
+        public Task<IReadOnlyList<Employee>> GetAllAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<Employee>>(_employees.ToArray());
+
+        public Task<IReadOnlyList<Employee>> FindAsync(ISpecification<Employee> specification, CancellationToken cancellationToken = default) =>
+            throw new NotImplementedException();
+
+        public Task AddAsync(Employee entity, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public Task UpdateAsync(Employee entity, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult(false);
     }
 
     private sealed class ThrowingUnitOfWork(Exception exception) : IUnitOfWork

@@ -26,9 +26,10 @@ public static class ProjectEndpoints
 
     private static async Task<Results<Ok<ListProjectsResult>, ProblemHttpResult>> List(
         [FromQuery] string? projectNumber,
+        [FromQuery] Guid? ownerId,
         IRequestHandler<ListProjectsInput, Result<ListProjectsResult>> handler,
         CancellationToken cancellationToken) =>
-        (await handler.HandleAsync(new ListProjectsInput(projectNumber), cancellationToken)).ToOk();
+        (await handler.HandleAsync(new ListProjectsInput(projectNumber, ownerId), cancellationToken)).ToOk();
 
     private static async Task<Results<Ok<GetProjectResult>, ProblemHttpResult>> Get(
         Guid id,

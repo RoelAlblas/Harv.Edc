@@ -25,5 +25,10 @@ public sealed class PatchDocumentInputValidator : AbstractValidator<PatchDocumen
             .Must(projectId => projectId != Guid.Empty)
             .When(input => input.ProjectId.HasValue)
             .WithMessage("Project ID must not be empty.");
+
+        RuleFor(input => input.OwnerId)
+            .Must(ownerId => ownerId != Guid.Empty)
+            .When(input => input.OwnerId.HasValue)
+            .WithMessage("Owner ID must not be empty.");
     }
 }

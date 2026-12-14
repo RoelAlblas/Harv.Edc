@@ -2,7 +2,7 @@ using Harv.Edc.Domain.Common;
 
 namespace Harv.Edc.Domain.Documents;
 
-public sealed class Revision : Entity
+public sealed class Revision : AggregateRoot
 {
     public Guid ControlledDocumentId { get; private set; }
     public string RevisionNumber { get; private set; } = string.Empty;
@@ -36,55 +36,70 @@ public sealed class Revision : Entity
         Metadata = metadata;
     }
 
-    public void StartReview()
+    public void StartReview(Guid? actorEmployeeId = null)
     {
         EnsureDraft();
         if (string.IsNullOrWhiteSpace(FileReference))
             throw new DomainException("Cannot start review: file reference is required.");
 
-        Status = RevisionStatus.InReview;
+        TransitionTo(RevisionStatus.InReview, actorEmployeeId);
     }
 
-    public void Approve()
+    public void Approve(Guid? actorEmployeeId = null)
     {
         if (Status != RevisionStatus.InReview)
             throw new DomainException("Cannot approve revision: must be in review.");
 
-        Status = RevisionStatus.Approved;
+        TransitionTo(RevisionStatus.Approved, actorEmployeeId);
     }
 
-    public void Release()
+    public void Reject(Guid? actorEmployeeId = null)
+    {
+        if (Status != RevisionStatus.InReview)
+            throw new DomainException("Cannot reject revision: must be in review.");
+
+        TransitionTo(RevisionStatus.Draft, actorEmployeeId);
+    }
+
+    public void Release(Guid? actorEmployeeId = null)
     {
         if (Status != RevisionStatus.Approved)
             throw new DomainException("Cannot release revision: must be approved.");
 
-        Status = RevisionStatus.Released;
+        TransitionTo(RevisionStatus.Released, actorEmployeeId);
         ReleasedDate = DateTimeOffset.UtcNow;
     }
 
-    public void Obsolete()
+    public void Obsolete(Guid? actorEmployeeId = null)
     {
         if (Status != RevisionStatus.Released)
             throw new DomainException("Cannot obsolete revision: must be released.");
 
-        Status = RevisionStatus.Obsolete;
+        TransitionTo(RevisionStatus.Obsolete, actorEmployeeId);
     }
 
-    public void Archive()
+    public void Archive(Guid? actorEmployeeId = null)
     {
         if (Status != RevisionStatus.Obsolete)
             throw new DomainException("Cannot archive revision: must be obsolete.");
 
-        Status = RevisionStatus.Archived;
+        TransitionTo(RevisionStatus.Archived, actorEmployeeId);
         ArchivedDate = DateTimeOffset.UtcNow;
     }
 
-    public void Cancel()
+    public void Cancel(Guid? actorEmployeeId = null)
     {
         if (Status != RevisionStatus.Draft)
             throw new DomainException("Cannot cancel revision: must be in draft.");
 
-        Status = RevisionStatus.Cancelled;
+        TransitionTo(RevisionStatus.Cancelled, actorEmployeeId);
+    }
+
+    private void TransitionTo(RevisionStatus status, Guid? actorEmployeeId)
+    {
+        var from = Status;
+        Status = status;
+        RaiseDomainEvent(new RevisionStatusChanged(Id, ControlledDocumentId, from, status, actorEmployeeId));
     }
 
     private void EnsureDraft()
@@ -100,15 +115,4 @@ public sealed class Revision : Entity
 
         return value.Trim();
     }
-}
-
-public enum RevisionStatus
-{
-    Draft,
-    Cancelled,
-    InReview,
-    Approved,
-    Released,
-    Obsolete,
-    Archived
 }

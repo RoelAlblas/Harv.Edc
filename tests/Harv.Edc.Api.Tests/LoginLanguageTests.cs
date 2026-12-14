@@ -34,6 +34,8 @@ public sealed class LoginLanguageTests : BunitContext, IAsyncLifetime
         Services.AddSingleton<SiteBranding>();
         Services.AddSingleton<AdministrationClient>();
         Services.AddSingleton<ProjectsClient>();
+        Services.AddSingleton<Harv.Edc.Clients.Blazor.Users.UsersClient>();
+        Services.AddSingleton<Harv.Edc.Clients.Blazor.Employees.EmployeesClient>();
         Services.AddSingleton<Harv.Edc.Clients.Blazor.Documents.DocumentsClient>();
         Services.AddMudServices();
     }

@@ -97,6 +97,7 @@ else
                     <TemplateColumn Title="@Language["Actions"]" Sortable="false">
                         <CellTemplate>
                             <div class="administration-row-actions">
+                                @if (Section == "users") { <MudIconButton Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" Color="Color.Primary" Href="@($"/users/{context.Item.Id}")" aria-label="@RowActionLabel("ViewDetails", context.Item)" /> }
                                 <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" Disabled="@_busy" aria-label="@RowActionLabel("Edit", context.Item)" OnClick="@(() => BeginEdit(context.Item))" />
                                 @if (Section != "users") { <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Size="Size.Small" Color="Color.Error" Disabled="@_busy" aria-label="@RowActionLabel("Delete", context.Item)" OnClick="@(() => DeleteAsync(context.Item))" /> }
                             </div>

@@ -31,6 +31,8 @@ public sealed class AdministrationVisibilityTests : BunitContext, IAsyncLifetime
         Services.AddSingleton(_language);
         Services.AddSingleton<AdministrationClient>();
         Services.AddSingleton<ProjectsClient>();
+        Services.AddSingleton<Harv.Edc.Clients.Blazor.Users.UsersClient>();
+        Services.AddSingleton<Harv.Edc.Clients.Blazor.Employees.EmployeesClient>();
         Services.AddSingleton<Harv.Edc.Clients.Blazor.Documents.DocumentsClient>();
         Services.AddSingleton<SiteBranding>();
         Services.AddMudServices();
@@ -116,11 +118,11 @@ public sealed class AdministrationVisibilityTests : BunitContext, IAsyncLifetime
 
         await component.InvokeAsync(() => _session.SignIn(AdministrationTestTokens.Create("admin"), 60));
         component.WaitForAssertion(() => Assert.Single(component.FindAll("a[href='/admin/users']")));
-        component.WaitForAssertion(() => Assert.Equal(1, _handler.Requests));
+        component.WaitForAssertion(() => Assert.Equal(2, _handler.Requests));
         Assert.Contains("7", component.Find(".dashboard-card-value").TextContent);
         await component.InvokeAsync(() => _session.SignIn(AdministrationTestTokens.Create("viewer"), 60));
         component.WaitForAssertion(() => Assert.Empty(component.FindAll("a[href='/admin/users']")));
-        Assert.Equal(1, _handler.Requests);
+        Assert.Equal(2, _handler.Requests);
     }
 
     [Fact]
@@ -231,6 +233,13 @@ public sealed class AdministrationVisibilityTests : BunitContext, IAsyncLifetime
             if (request.RequestUri!.AbsolutePath == "/api/users")
             {
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { users = Array.Empty<object>(), totalCount = 7 }) };
+            }
+            if (request.RequestUri!.AbsolutePath == "/api/employees")
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { employees = new[]
+                {
+                    new { id = Guid.NewGuid(), employeeNumber = "E-1", name = "First", userId = (Guid?)null, userDisplayName = (string?)null }
+                } }) };
             }
             if (request.RequestUri!.AbsolutePath == "/api/projects")
             {

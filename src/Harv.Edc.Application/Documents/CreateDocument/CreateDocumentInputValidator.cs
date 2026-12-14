@@ -20,5 +20,10 @@ public sealed class CreateDocumentInputValidator : AbstractValidator<CreateDocum
 
         RuleFor(input => input.ProjectId)
             .NotEmpty();
+
+        RuleFor(input => input.OwnerId)
+            .Must(ownerId => ownerId != Guid.Empty)
+            .When(input => input.OwnerId.HasValue)
+            .WithMessage("Owner ID must not be empty.");
     }
 }

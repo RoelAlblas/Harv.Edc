@@ -1,6 +1,6 @@
 @inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
 
-<div class="relations-sidebar">
+<div class="relations-sidebar@(AnyExpanded ? " relations-sidebar-open" : "")">
     <div class="relations-sidebar-icons">
         @foreach (var relation in Relations)
         {
@@ -12,7 +12,7 @@
     </div>
 </div>
 
-@if (Relations.Any(r => r.IsExpanded))
+@if (AnyExpanded)
 {
     <div class="relations-overlay" @onclick="CloseAllRelations">
         <div class="relations-grid-container" @onclick:stopPropagation="true">
@@ -73,6 +73,8 @@
 
 @code {
     [Parameter] public List<RelationDefinition> Relations { get; set; } = [];
+
+    private bool AnyExpanded => Relations.Any(r => r.IsExpanded);
 
     private void ToggleRelation(RelationDefinition relation)
     {

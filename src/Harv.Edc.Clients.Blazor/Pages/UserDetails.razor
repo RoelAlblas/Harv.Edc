@@ -1,0 +1,129 @@
+@page "/users/{Id:guid}"
+@implements IDisposable
+@inject Harv.Edc.Clients.Blazor.Users.UsersClient Client
+@inject Harv.Edc.Clients.Blazor.Employees.EmployeesClient EmployeesClient
+@inject Harv.Edc.Clients.Blazor.Projects.ProjectsClient ProjectsClient
+@inject Harv.Edc.Clients.Blazor.Authentication.LoginSession Session
+@inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
+@inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
+@using Harv.Edc.Clients.Blazor.Users
+@using Harv.Edc.Clients.Blazor.Employees
+@using Harv.Edc.Clients.Blazor.Projects
+@using Harv.Edc.Clients.Blazor.Components
+
+<PageTitle>@Language["UserDetails"] - @Branding.CompanyName</PageTitle>
+
+@if (!Session.IsAuthenticated)
+{
+    <main class="login-page"><section class="login-content"><h1>@Language["SignIn"]</h1><p>@Language["SessionExpired"]</p><a href="/">@Language["RequestLink"]</a></section></main>
+}
+else if (!Session.IsAdministrator)
+{
+    <h1>@Language["AccessDenied"]</h1>
+    <p role="alert">@Language["Forbidden"]</p>
+}
+else
+{
+    <div class="administration-page">
+        <MudButton Href="/admin/users" Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ArrowBack">@Language["BackToUsers"]</MudButton>
+        @if (_loading)
+        {
+            <span role="status">@Language["Loading"]</span>
+        }
+        else if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" role="alert" Class="mb-4">@Language[_error] <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Refresh" OnClick="LoadAsync">@Language["Retry"]</MudButton></MudAlert>
+        }
+        else if (_user is not null)
+        {
+            <div class="project-details-layout">
+                <div class="project-details-main">
+                    <MudPaper Class="pa-5" Elevation="1">
+                        <h1 class="administration-title"><MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Large" aria-hidden="true" /><span>@_user.DisplayName</span></h1>
+                        <dl class="project-details">
+                            <dt>@Language["DisplayName"]</dt><dd>@_user.DisplayName</dd>
+                            <dt>@Language["Username"]</dt><dd>@_user.Username</dd>
+                            <dt>@Language["Email"]</dt><dd>@_user.Email</dd>
+                            <dt>@Language["Status"]</dt><dd>@Language[_user.IsActive ? "Active" : "Inactive"]</dd>
+                            <dt>@Language["CreatedAt"]</dt><dd>@_user.CreatedAtUtc.ToLocalTime().ToString("g")</dd>
+                        </dl>
+                    </MudPaper>
+                </div>
+                <div class="project-details-relations">
+                    <MudPaper Class="pa-2" Elevation="1">
+                        <RelationsMenu Relations="_relations" />
+                    </MudPaper>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private UserRow? _user;
+    private List<ProjectRow> _projects = [];
+    private List<RelationsMenu.RelationDefinition> _relations = [];
+    private string? _error;
+    private bool _loading = true;
+    private bool _disposed;
+
+    protected override void OnInitialized() => Language.Changed += OnLanguageChanged;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Session.IsAuthenticated && Session.IsAdministrator) await LoadAsync();
+    }
+
+    private void OnLanguageChanged() => _ = InvokeAsync(() => { if (!_disposed) StateHasChanged(); });
+
+    public void Dispose()
+    {
+        _disposed = true;
+        Language.Changed -= OnLanguageChanged;
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _user = await Client.GetAsync(Id);
+            _projects = [];
+            _relations = [];
+            if (Session.HasPermission("projects.view"))
+            {
+                var employee = await EmployeesClient.GetByUserIdAsync(Id);
+                if (employee is not null)
+                {
+                    var page = await ProjectsClient.LoadPageAsync(new ProjectQuery(1, 1000, OwnerId: employee.Id));
+                    _projects = page.Projects.ToList();
+                }
+                _relations.Add(new RelationsMenu.RelationDefinition
+                {
+                    Label = Language["Projects"],
+                    Icon = Icons.Material.Filled.Folder,
+                    Count = _projects.Count,
+                    Items = _projects.Cast<object>().ToList(),
+                    Columns =
+                    [
+                        new() { Title = "", Value = _ => "", Link = item => $"/projects/{((ProjectRow)item).Id}" },
+                        new() { Title = Language["ProjectNumber"], Value = item => ((ProjectRow)item).ProjectNumber },
+                        new() { Title = Language["Name"], Value = item => ((ProjectRow)item).Name }
+                    ]
+                });
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _user = null;
+            _error = "UserLoadFailed";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}

@@ -22,5 +22,12 @@ public sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
 
         builder.Property(project => project.Name).IsRequired();
         builder.Property(project => project.Description).IsRequired();
+
+        builder.HasOne(project => project.Owner)
+            .WithMany()
+            .HasForeignKey(project => project.OwnerId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Navigation(project => project.Owner).AutoInclude();
     }
 }

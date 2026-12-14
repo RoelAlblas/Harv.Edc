@@ -1,11 +1,14 @@
 using Harv.Edc.Application.Abstractions;
 using Harv.Edc.BuildingBlocks.Requests;
 using Harv.Edc.BuildingBlocks.Results;
+using Harv.Edc.Domain.Employees;
 using Harv.Edc.Domain.Projects;
 
 namespace Harv.Edc.Application.Projects;
 
-public sealed class GetProjectHandler(IRepository<Project> repositoryProjects)
+public sealed class GetProjectHandler(
+    IRepository<Project> repositoryProjects,
+    IRepository<Employee> repositoryEmployees)
     : IRequestHandler<GetProjectInput, Result<GetProjectResult>>
 {
     public Task<Result<GetProjectResult>> HandleAsync(
@@ -16,6 +19,9 @@ public sealed class GetProjectHandler(IRepository<Project> repositoryProjects)
             if (project is null)
                 return new Error.NotFound();
 
-            return Result<GetProjectResult>.Ok(new GetProjectResult(project.Id, project.ProjectNumber, project.Name, project.Description));
+            var owner = project.OwnerId is { } ownerId
+                ? await repositoryEmployees.GetByIdAsync(ownerId, cancellationToken)
+                : null;
+            return Result<GetProjectResult>.Ok(new GetProjectResult(project.Id, project.ProjectNumber, project.Name, project.Description, project.OwnerId, owner?.Name, owner?.UserId));
         });
 }

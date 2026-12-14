@@ -40,6 +40,24 @@ else
                     <dt>@Language["Title"]</dt><dd>@_document.Title</dd>
                     <dt>@Language["Classification"]</dt><dd>@_document.Classification</dd>
                     <dt>@Language["Project"]</dt><dd>@_document.ProjectNumber - @_document.ProjectName</dd>
+                    <dt>@Language["Owner"]</dt>
+                    <dd>
+                        @if (_document.OwnerId is null)
+                        {
+                            @Language["NoOwner"]
+                        }
+                        else if (Session.IsAdministrator)
+                        {
+                            <a href="/employees/@_document.OwnerId" class="relation-details-link">
+                                @_document.OwnerDisplayName
+                                <MudIcon Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" aria-hidden="true" />
+                            </a>
+                        }
+                        else
+                        {
+                            @_document.OwnerDisplayName
+                        }
+                    </dd>
                     <dt>@Language["RevisionCount"]</dt><dd>@_document.RevisionCount</dd>
                 </dl>
             </MudPaper>

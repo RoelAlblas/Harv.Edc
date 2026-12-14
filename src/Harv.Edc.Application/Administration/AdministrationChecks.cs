@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using Harv.Edc.Application.Abstractions;
 using Harv.Edc.Application.Exceptions;
 using Harv.Edc.Domain.Authorization;
+using Harv.Edc.Domain.Employees;
 using Harv.Edc.Domain.Specifications;
 using Harv.Edc.Domain.Users;
 
@@ -17,6 +18,13 @@ internal static class AdministrationChecks
         var emails = await users.FindAsync(new Match<User>(user => user.Id != excludeId && user.Email == email), cancellationToken);
         if (emails.Count > 0)
             throw new ResourceConflictException("Email is already in use.");
+    }
+
+    public static async Task EmployeeIsUniqueAsync(IRepository<Employee> employees, string employeeNumber, Guid? excludeId, CancellationToken cancellationToken)
+    {
+        var numbers = await employees.FindAsync(new Match<Employee>(employee => employee.Id != excludeId && employee.EmployeeNumber == employeeNumber), cancellationToken);
+        if (numbers.Count > 0)
+            throw new ResourceConflictException("Employee number is already in use.");
     }
 
     public static async Task PermissionIsUniqueAsync(IRepository<Permission> permissions, string key, Guid? excludeId, CancellationToken cancellationToken)

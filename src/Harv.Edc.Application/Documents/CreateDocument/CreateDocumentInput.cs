@@ -4,5 +4,5 @@ using Harv.Edc.Contracts.Documents;
 
 namespace Harv.Edc.Application.Documents;
 
-public sealed record CreateDocumentInput(string DocumentNumber, string Title, string Classification, Guid ProjectId)
+public sealed record CreateDocumentInput(string DocumentNumber, string Title, string Classification, Guid ProjectId, Guid? OwnerId = null)
     : IRequest<Result<CreateDocumentResult>>;

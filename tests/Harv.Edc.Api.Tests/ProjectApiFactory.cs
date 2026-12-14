@@ -45,6 +45,8 @@ public sealed class ProjectApiFactory : WebApplicationFactory<Program>
             services.RemoveAll<EdcDbContext>();
             services.AddDbContext<EdcDbContext>(options => options.UseInMemoryDatabase(_databaseName));
             services.AddSingleton<ProjectsClient>();
+            services.AddSingleton<Harv.Edc.Clients.Blazor.Users.UsersClient>();
+            services.AddSingleton<Harv.Edc.Clients.Blazor.Employees.EmployeesClient>();
         });
     }
 

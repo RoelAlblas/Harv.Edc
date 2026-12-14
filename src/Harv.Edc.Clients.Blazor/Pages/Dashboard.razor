@@ -1,6 +1,7 @@
 @implements IDisposable
 @inject Harv.Edc.Clients.Blazor.Administration.AdministrationClient Client
 @inject Harv.Edc.Clients.Blazor.Projects.ProjectsClient ProjectsClient
+@inject Harv.Edc.Clients.Blazor.Employees.EmployeesClient EmployeesClient
 @inject Harv.Edc.Clients.Blazor.Documents.DocumentsClient DocumentsClient
 @inject Harv.Edc.Clients.Blazor.Authentication.LoginSession Session
 @inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
@@ -35,6 +36,24 @@
                     }
                     <p class="dashboard-card-hint">@Language["UsersMetricHint"]</p>
                     <MudLink Href="/admin/users">@Language["ViewUsers"]</MudLink>
+                </div>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="4">
+            <MudPaper Class="pa-5 dashboard-card" Elevation="1">
+                <div class="dashboard-card-icon"><MudIcon Icon="@Icons.Material.Filled.Badge" Size="Size.Large" /></div>
+                <div>
+                    <p class="dashboard-card-label">@Language["Employees"]</p>
+                    @if (_loading)
+                    {
+                        <MudProgressCircular Size="Size.Small" Indeterminate="true" aria-label="@Language["Employees"]" />
+                    }
+                    else
+                    {
+                        <p class="dashboard-card-value">@(_employeeCount?.ToString("N0") ?? "–")</p>
+                    }
+                    <p class="dashboard-card-hint">@Language["EmployeesMetricHint"]</p>
+                    <MudLink Href="/employees">@Language["ViewEmployees"]</MudLink>
                 </div>
             </MudPaper>
         </MudItem>
@@ -86,6 +105,7 @@
 
 @code {
     private int? _userCount;
+    private int? _employeeCount;
     private int? _projectCount;
     private int? _documentCount;
     private bool _loading = true;
@@ -117,6 +137,8 @@
             {
                 var userCount = await Client.CountUsersAsync(cancellation.Token);
                 if (!cancellation.IsCancellationRequested && Session.Token == token && Session.IsAdministrator) _userCount = userCount;
+                var employeePage = await EmployeesClient.LoadPageAsync(new Harv.Edc.Clients.Blazor.Employees.EmployeeQuery(1, 1), cancellation.Token);
+                if (!cancellation.IsCancellationRequested && Session.Token == token && Session.IsAdministrator) _employeeCount = employeePage.TotalCount;
             }
             if (Session.HasPermission("projects.view"))
             {
@@ -150,6 +172,7 @@
         if (_disposed) return;
         _loadCancellation?.Cancel();
         _userCount = null;
+        _employeeCount = null;
         _projectCount = null;
         _documentCount = null;
         _error = null;

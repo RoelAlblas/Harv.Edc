@@ -1,6 +1,7 @@
 using Harv.Edc.Application.Abstractions;
 using Harv.Edc.Application.Exceptions;
 using Harv.Edc.Domain.Common;
+using Harv.Edc.Domain.Compliance;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,6 +14,9 @@ public sealed class UnitOfWork(EdcDbContext dbContext, IDomainEventDispatcher di
         var events = dbContext.ChangeTracker.Entries<AggregateRoot>()
             .SelectMany(entry => entry.Entity.DomainEvents.Select(domainEvent => (entry.Entity, Event: domainEvent)))
             .ToArray();
+
+        foreach (var (_, domainEvent) in events)
+            dbContext.AuditRecords.Add(AuditRecord.FromEvent(domainEvent));
 
         int saved;
         try
@@ -40,6 +44,8 @@ public sealed class UnitOfWork(EdcDbContext dbContext, IDomainEventDispatcher di
                 if (error.Message.Contains("UX_Users_Email", StringComparison.Ordinal)) return "Email is already in use.";
                 if (error.Message.Contains("UX_Permissions_Key", StringComparison.Ordinal)) return "Permission key is already in use.";
                 if (error.Message.Contains("UX_UserRoles_UserId_RoleId", StringComparison.Ordinal)) return "User already has this role.";
+                if (error.Message.Contains("UX_Reviews_ActiveRevision", StringComparison.Ordinal)) return "The revision already has an active review.";
+                if (error.Message.Contains("UX_Reviewers_ReviewId_EmployeeId", StringComparison.Ordinal)) return "The employee is already a reviewer on this review.";
             }
             if (error.Number == 547 && (error.Message.Contains("FK_UserRoles_Users_UserId", StringComparison.Ordinal) ||
                 error.Message.Contains("FK_UserRoles_Roles_RoleId", StringComparison.Ordinal) ||

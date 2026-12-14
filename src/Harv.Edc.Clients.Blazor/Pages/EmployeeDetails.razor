@@ -1,0 +1,156 @@
+@page "/employees/{Id:guid}"
+@implements IDisposable
+@inject Harv.Edc.Clients.Blazor.Employees.EmployeesClient Client
+@inject Harv.Edc.Clients.Blazor.Projects.ProjectsClient ProjectsClient
+@inject Harv.Edc.Clients.Blazor.Documents.DocumentsClient DocumentsClient
+@inject Harv.Edc.Clients.Blazor.Authentication.LoginSession Session
+@inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
+@inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
+@using Harv.Edc.Clients.Blazor.Employees
+@using Harv.Edc.Clients.Blazor.Projects
+@using Harv.Edc.Clients.Blazor.Documents
+@using Harv.Edc.Clients.Blazor.Components
+
+<PageTitle>@Language["EmployeeDetails"] - @Branding.CompanyName</PageTitle>
+
+@if (!Session.IsAuthenticated)
+{
+    <main class="login-page"><section class="login-content"><h1>@Language["SignIn"]</h1><p>@Language["SessionExpired"]</p><a href="/">@Language["RequestLink"]</a></section></main>
+}
+else if (!Session.IsAdministrator)
+{
+    <h1>@Language["AccessDenied"]</h1>
+    <p role="alert">@Language["Forbidden"]</p>
+}
+else
+{
+    <div class="administration-page">
+        <MudButton Href="/employees" Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ArrowBack">@Language["BackToEmployees"]</MudButton>
+        @if (_loading)
+        {
+            <span role="status">@Language["Loading"]</span>
+        }
+        else if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" role="alert" Class="mb-4">@Language[_error] <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Refresh" OnClick="LoadAsync">@Language["Retry"]</MudButton></MudAlert>
+        }
+        else if (_employee is not null)
+        {
+            <div class="project-details-layout">
+                <div class="project-details-main">
+                    <MudPaper Class="pa-5" Elevation="1">
+                        <h1 class="administration-title"><MudIcon Icon="@Icons.Material.Filled.Badge" Size="Size.Large" aria-hidden="true" /><span>@_employee.Name</span></h1>
+                        <dl class="project-details">
+                            <dt>@Language["EmployeeNumber"]</dt><dd>@_employee.EmployeeNumber</dd>
+                            <dt>@Language["Name"]</dt><dd>@_employee.Name</dd>
+                            <dt>@Language["User"]</dt>
+                            <dd>
+                                @if (_employee.UserId is { } userId)
+                                {
+                                    <a href="/users/@userId" class="relation-details-link">
+                                        @_employee.UserDisplayName
+                                        <MudIcon Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" aria-hidden="true" />
+                                    </a>
+                                }
+                                else
+                                {
+                                    @Language["NoLinkedUser"]
+                                }
+                            </dd>
+                        </dl>
+                    </MudPaper>
+                </div>
+                <div class="project-details-relations">
+                    <MudPaper Class="pa-2" Elevation="1">
+                        <RelationsMenu Relations="_relations" />
+                    </MudPaper>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private EmployeeRow? _employee;
+    private List<ProjectRow> _projects = [];
+    private List<DocumentRow> _documents = [];
+    private List<RelationsMenu.RelationDefinition> _relations = [];
+    private string? _error;
+    private bool _loading = true;
+    private bool _disposed;
+
+    protected override void OnInitialized() => Language.Changed += OnLanguageChanged;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Session.IsAuthenticated && Session.IsAdministrator) await LoadAsync();
+    }
+
+    private void OnLanguageChanged() => _ = InvokeAsync(() => { if (!_disposed) StateHasChanged(); });
+
+    public void Dispose()
+    {
+        _disposed = true;
+        Language.Changed -= OnLanguageChanged;
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _employee = await Client.GetAsync(Id);
+            _projects = [];
+            _documents = [];
+            _relations = [];
+            if (Session.HasPermission("projects.view"))
+            {
+                var page = await ProjectsClient.LoadPageAsync(new ProjectQuery(1, 1000, OwnerId: Id));
+                _projects = page.Projects.ToList();
+                _relations.Add(new RelationsMenu.RelationDefinition
+                {
+                    Label = Language["Projects"],
+                    Icon = Icons.Material.Filled.Folder,
+                    Count = _projects.Count,
+                    Items = _projects.Cast<object>().ToList(),
+                    Columns =
+                    [
+                        new() { Title = "", Value = _ => "", Link = item => $"/projects/{((ProjectRow)item).Id}" },
+                        new() { Title = Language["ProjectNumber"], Value = item => ((ProjectRow)item).ProjectNumber },
+                        new() { Title = Language["Name"], Value = item => ((ProjectRow)item).Name }
+                    ]
+                });
+            }
+            if (Session.HasPermission("documents.view"))
+            {
+                var page = await DocumentsClient.LoadPageAsync(new DocumentQuery(1, 1000, OwnerId: Id));
+                _documents = page.Documents.ToList();
+                _relations.Add(new RelationsMenu.RelationDefinition
+                {
+                    Label = Language["Documents"],
+                    Icon = Icons.Material.Filled.Description,
+                    Count = _documents.Count,
+                    Items = _documents.Cast<object>().ToList(),
+                    Columns =
+                    [
+                        new() { Title = "", Value = _ => "", Link = item => $"/documents/{((DocumentRow)item).Id}" },
+                        new() { Title = Language["DocumentNumber"], Value = item => ((DocumentRow)item).DocumentNumber },
+                        new() { Title = Language["Title"], Value = item => ((DocumentRow)item).Title }
+                    ]
+                });
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _employee = null;
+            _error = "EmployeeLoadFailed";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}

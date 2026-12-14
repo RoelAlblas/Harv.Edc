@@ -28,6 +28,10 @@
                 }
                 @if (Session.IsAdministrator)
                 {
+                    <NavLink href="/employees"><MudIcon Icon="@Icons.Material.Filled.Badge" Size="Size.Small" aria-hidden="true" /><span>@Language["Employees"]</span></NavLink>
+                }
+                @if (Session.IsAdministrator)
+                {
                 <details class="nav-group" open="@IsAccessManagementRoute">
                     <summary>@Language["AccessManagement"]</summary>
                     <NavLink href="/admin/users"><MudIcon Icon='@AdministrationIcons.ForSection("users")' Size="Size.Small" aria-hidden="true" /><span>@Language["Users"]</span></NavLink>

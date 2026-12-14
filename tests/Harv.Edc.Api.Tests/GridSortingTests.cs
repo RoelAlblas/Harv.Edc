@@ -30,6 +30,8 @@ public sealed class GridSortingTests : BunitContext, IAsyncLifetime
         Services.AddSingleton(new SiteLanguage(JSInterop.JSRuntime));
         Services.AddSingleton<SiteBranding>();
         Services.AddSingleton<ProjectsClient>();
+        Services.AddSingleton<Harv.Edc.Clients.Blazor.Users.UsersClient>();
+        Services.AddSingleton<Harv.Edc.Clients.Blazor.Employees.EmployeesClient>();
         Services.AddSingleton<DocumentsClient>();
         Services.AddMudServices();
     }

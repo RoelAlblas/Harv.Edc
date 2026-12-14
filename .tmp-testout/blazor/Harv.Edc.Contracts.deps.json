@@ -1,0 +1,23 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v11.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v11.0": {
+      "Harv.Edc.Contracts/1.0.0": {
+        "runtime": {
+          "Harv.Edc.Contracts.dll": {}
+        }
+      }
+    }
+  },
+  "libraries": {
+    "Harv.Edc.Contracts/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
+}

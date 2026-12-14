@@ -95,7 +95,7 @@ builder.Services.AddAuthorization(options =>
         .RequireAuthenticatedUser()
         .RequireAssertion(context => context.User.Claims.Any(claim => claim.Type == "permission" &&
             string.Equals(claim.Value, "projects.delete", StringComparison.OrdinalIgnoreCase))));
-    foreach (var permission in new[] { "documents.view", "documents.create", "documents.update", "documents.delete" })
+    foreach (var permission in new[] { "documents.view", "documents.create", "documents.update", "documents.delete", "reviews.view", "reviews.manage" })
         options.AddPolicy(permission, policy => policy
             .RequireAuthenticatedUser()
             .RequireAssertion(context => context.User.Claims.Any(claim => claim.Type == "permission" &&

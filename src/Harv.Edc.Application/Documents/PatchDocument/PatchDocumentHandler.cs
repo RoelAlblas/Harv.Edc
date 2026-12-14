@@ -4,6 +4,7 @@ using Harv.Edc.BuildingBlocks.Requests;
 using Harv.Edc.BuildingBlocks.Results;
 using Harv.Edc.Contracts.Documents;
 using Harv.Edc.Domain.Documents;
+using Harv.Edc.Domain.Employees;
 using Harv.Edc.Domain.Projects;
 
 namespace Harv.Edc.Application.Documents;
@@ -11,6 +12,7 @@ namespace Harv.Edc.Application.Documents;
 public sealed class PatchDocumentHandler(
     IRepository<ControlledDocument> repositoryDocuments,
     IRepository<Project> repositoryProjects,
+    IRepository<Employee> repositoryEmployees,
     IUnitOfWork unitOfWork,
     IValidator<PatchDocumentInput> validator)
     : IRequestHandler<PatchDocumentInput, Result<DocumentResult>>
@@ -35,10 +37,21 @@ public sealed class PatchDocumentHandler(
                     return Result<DocumentResult>.NotFound();
             }
 
-            document.Patch(input.DocumentNumber, input.Title, input.Classification, project);
+            Employee? owner = null;
+            if (input.OwnerId is { } ownerId)
+            {
+                owner = await repositoryEmployees.GetByIdAsync(ownerId, cancellationToken);
+                if (owner is null)
+                    return Result<DocumentResult>.NotFound();
+            }
+
+            document.Patch(input.DocumentNumber, input.Title, input.Classification, project, owner);
             await repositoryDocuments.UpdateAsync(document, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
 
+            var effectiveOwner = owner ?? (document.OwnerId is { } existingOwnerId
+                ? await repositoryEmployees.GetByIdAsync(existingOwnerId, cancellationToken)
+                : null);
             return Result<DocumentResult>.Ok(new DocumentResult(
                 document.Id,
                 document.DocumentNumber,
@@ -47,6 +60,9 @@ public sealed class PatchDocumentHandler(
                 document.ProjectId,
                 document.Project.ProjectNumber,
                 document.Project.Name,
-                document.Revisions.Count));
+                document.Revisions.Count,
+                document.OwnerId,
+                effectiveOwner?.Name,
+                effectiveOwner?.UserId));
         });
 }

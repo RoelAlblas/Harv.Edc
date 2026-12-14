@@ -16,7 +16,7 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213155108_AddControlledDocumentsAndRevisions";
+    public override string LastMigrationId => "20261214143746_AddReviewsAndAuditRecords";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -138,6 +138,38 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("UserRoles");
             });
 
+        modelBuilder.Entity("Harv.Edc.Domain.Compliance.AuditRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("EventType")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<DateTimeOffset>("OccurredAt")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("Payload")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<Guid?>("SubjectId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("OccurredAt")
+                    .HasDatabaseName("IX_AuditRecords_OccurredAt");
+
+                b.HasIndex("SubjectId")
+                    .HasDatabaseName("IX_AuditRecords_SubjectId");
+
+                b.ToTable("AuditRecords");
+            });
+
         modelBuilder.Entity("Harv.Edc.Domain.Documents.ControlledDocument", b =>
             {
                 b.Property<Guid>("Id")
@@ -154,6 +186,9 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("nvarchar(450)")
                     .UseCollation("Latin1_General_100_CS_AS");
 
+                b.Property<Guid?>("OwnerId")
+                    .HasColumnType("uniqueidentifier");
+
                 b.Property<Guid>("ProjectId")
                     .HasColumnType("uniqueidentifier");
 
@@ -166,6 +201,8 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("DocumentNumber")
                     .IsUnique()
                     .HasDatabaseName("UX_ControlledDocuments_DocumentNumber");
+
+                b.HasIndex("OwnerId");
 
                 b.HasIndex("ProjectId");
 
@@ -217,6 +254,36 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Revisions");
             });
 
+        modelBuilder.Entity("Harv.Edc.Domain.Employees.Employee", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("EmployeeNumber")
+                    .IsRequired()
+                    .HasMaxLength(450)
+                    .HasColumnType("nvarchar(450)")
+                    .UseCollation("Latin1_General_100_CS_AS");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<Guid?>("UserId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("EmployeeNumber")
+                    .IsUnique()
+                    .HasDatabaseName("UX_Employees_EmployeeNumber");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("Employees");
+            });
+
         modelBuilder.Entity("Harv.Edc.Domain.Projects.Project", b =>
             {
                 b.Property<Guid>("Id")
@@ -231,6 +298,9 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("nvarchar(max)");
 
+                b.Property<Guid?>("OwnerId")
+                    .HasColumnType("uniqueidentifier");
+
                 b.Property<string>("ProjectNumber")
                     .IsRequired()
                     .HasMaxLength(450)
@@ -239,11 +309,121 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
+                b.HasIndex("OwnerId");
+
                 b.HasIndex("ProjectNumber")
                     .IsUnique()
                     .HasDatabaseName("UX_Projects_ProjectNumber");
 
                 b.ToTable("Projects");
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Reviews.Review", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset?>("CompletedDate")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<Guid>("RevisionId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("StartedById")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("StartedDate")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("RevisionId")
+                    .IsUnique()
+                    .HasDatabaseName("UX_Reviews_ActiveRevision")
+                    .HasFilter("[Status] = 'InProgress'");
+
+                b.HasIndex("StartedById");
+
+                b.ToTable("Reviews");
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Reviews.ReviewComment", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("AuthorId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid?>("ClosedById")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset?>("ClosedDate")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<DateTimeOffset>("CreatedDate")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<Guid>("ReviewId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.Property<string>("Text")
+                    .IsRequired()
+                    .HasMaxLength(4000)
+                    .HasColumnType("nvarchar(4000)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AuthorId");
+
+                b.HasIndex("ClosedById");
+
+                b.HasIndex("ReviewId");
+
+                b.ToTable("ReviewComments");
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Reviews.Reviewer", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset?>("DecidedDate")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("Decision")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.Property<Guid>("EmployeeId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("ReviewId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("EmployeeId");
+
+                b.HasIndex("ReviewId", "EmployeeId")
+                    .IsUnique()
+                    .HasDatabaseName("UX_Reviewers_ReviewId_EmployeeId");
+
+                b.ToTable("Reviewers");
             });
 
         modelBuilder.Entity("Harv.Edc.Domain.Users.LoginLinkToken", b =>
@@ -368,11 +548,18 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Harv.Edc.Domain.Documents.ControlledDocument", b =>
             {
+                b.HasOne("Harv.Edc.Domain.Employees.Employee", "Owner")
+                    .WithMany()
+                    .HasForeignKey("OwnerId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 b.HasOne("Harv.Edc.Domain.Projects.Project", "Project")
                     .WithMany()
                     .HasForeignKey("ProjectId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
+
+                b.Navigation("Owner");
 
                 b.Navigation("Project");
             });
@@ -382,6 +569,76 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Harv.Edc.Domain.Documents.ControlledDocument", null)
                     .WithMany("Revisions")
                     .HasForeignKey("ControlledDocumentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Employees.Employee", b =>
+            {
+                b.HasOne("Harv.Edc.Domain.Users.User", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Projects.Project", b =>
+            {
+                b.HasOne("Harv.Edc.Domain.Employees.Employee", "Owner")
+                    .WithMany()
+                    .HasForeignKey("OwnerId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.Navigation("Owner");
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Reviews.Review", b =>
+            {
+                b.HasOne("Harv.Edc.Domain.Documents.Revision", null)
+                    .WithMany()
+                    .HasForeignKey("RevisionId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Harv.Edc.Domain.Employees.Employee", null)
+                    .WithMany()
+                    .HasForeignKey("StartedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Reviews.ReviewComment", b =>
+            {
+                b.HasOne("Harv.Edc.Domain.Employees.Employee", null)
+                    .WithMany()
+                    .HasForeignKey("AuthorId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Harv.Edc.Domain.Employees.Employee", null)
+                    .WithMany()
+                    .HasForeignKey("ClosedById")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("Harv.Edc.Domain.Reviews.Review", null)
+                    .WithMany("Comments")
+                    .HasForeignKey("ReviewId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Reviews.Reviewer", b =>
+            {
+                b.HasOne("Harv.Edc.Domain.Employees.Employee", null)
+                    .WithMany()
+                    .HasForeignKey("EmployeeId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Harv.Edc.Domain.Reviews.Review", null)
+                    .WithMany("Reviewers")
+                    .HasForeignKey("ReviewId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });
@@ -398,6 +655,13 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Harv.Edc.Domain.Documents.ControlledDocument", b =>
             {
                 b.Navigation("Revisions");
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Reviews.Review", b =>
+            {
+                b.Navigation("Comments");
+
+                b.Navigation("Reviewers");
             });
 #pragma warning restore 612, 618
     }

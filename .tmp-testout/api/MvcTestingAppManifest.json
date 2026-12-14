@@ -1,0 +1,9 @@
+{
+  "Harv.Edc.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null": "C:\\REPOS\\roelalblas.dev\\Harv.Edc\\src\\Harv.Edc.Api",
+  "Harv.Edc.Application, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null": "C:\\REPOS\\roelalblas.dev\\Harv.Edc\\src\\Harv.Edc.Application",
+  "Harv.Edc.BuildingBlocks, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null": "C:\\REPOS\\roelalblas.dev\\Harv.Edc\\src\\Harv.Edc.BuildingBlocks",
+  "Harv.Edc.Clients.Blazor, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null": "C:\\REPOS\\roelalblas.dev\\Harv.Edc\\src\\Harv.Edc.Clients.Blazor",
+  "Harv.Edc.Contracts, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null": "C:\\REPOS\\roelalblas.dev\\Harv.Edc\\src\\Harv.Edc.Contracts",
+  "Harv.Edc.Domain, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null": "C:\\REPOS\\roelalblas.dev\\Harv.Edc\\src\\Harv.Edc.Domain",
+  "Harv.Edc.Infrastructure, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null": "C:\\REPOS\\roelalblas.dev\\Harv.Edc\\src\\Harv.Edc.Infrastructure"
+}

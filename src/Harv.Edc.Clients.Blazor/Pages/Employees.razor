@@ -1,0 +1,263 @@
+@page "/employees"
+@implements IDisposable
+@inject Harv.Edc.Clients.Blazor.Employees.EmployeesClient Client
+@inject Harv.Edc.Clients.Blazor.Users.UsersClient UsersClient
+@inject Harv.Edc.Clients.Blazor.Authentication.LoginSession Session
+@inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
+@inject ILogger<Employees> Logger
+@inject IDialogService Dialogs
+@using Harv.Edc.Clients.Blazor.Components
+@using Harv.Edc.Clients.Blazor.Employees
+@using Harv.Edc.Clients.Blazor.Users
+@using Harv.Edc.Clients.Blazor.Administration
+@using System.Net
+
+<PageTitle>@Language["Employees"] - @Branding.CompanyName</PageTitle>
+@inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
+
+@if (!Session.IsAuthenticated)
+{
+    <main class="login-page"><section class="login-content"><h1>@Language["SignIn"]</h1><p>@Language["SessionExpired"]</p><a href="/">@Language["RequestLink"]</a></section></main>
+}
+else if (!Session.IsAdministrator)
+{
+    <h1>@Language["AccessDenied"]</h1>
+    <p role="alert">@Language["Forbidden"]</p>
+}
+else
+{
+    <div class="administration-page">
+        <header class="administration-header">
+            <div><h1 @ref="_pageHeading" tabindex="-1" class="administration-title"><MudIcon Icon="@Icons.Material.Filled.Badge" Size="Size.Large" aria-hidden="true" /><span>@Language["Employees"]</span></h1><p>@Language["EmployeesDescription"]</p></div>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Disabled="@_busy" OnClick="BeginCreate">@Language["Add"]</MudButton>
+        </header>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" role="alert" Class="mb-4">@Language[_error] <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Refresh" OnClick="ReloadAsync" Disabled="@_busy">@Language["Retry"]</MudButton></MudAlert>
+        }
+        @if (_editing)
+        {
+            <MudPaper Class="pa-5 mb-5" Elevation="1">
+                <form @onsubmit="SaveAsync" @onsubmit:preventDefault novalidate aria-labelledby="employees-editor-title">
+                    <h2 id="employees-editor-title" @ref="_editorHeading" tabindex="-1">@Language[_id is null ? "Add" : "Edit"] @Language["Employee"]</h2>
+                    <div class="administration-fields">
+                        <MudTextField T="string" Label="@Language["EmployeeNumber"]" @bind-Value="_employeeNumber" Required="true" Disabled="@_busy" />
+                        <MudTextField T="string" Label="@Language["Name"]" @bind-Value="_name" Required="true" Disabled="@_busy" />
+                        <MudSelect T="Guid?" Label="@Language["User"]" @bind-Value="_userId" Disabled="@(_busy || _loadingUsers || _usersError is not null)" Clearable="true" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter">
+                            @foreach (var user in _users) { <MudSelectItem T="Guid?" Value="@((Guid?)user.Id)">@user.DisplayName (@user.Username)</MudSelectItem> }
+                        </MudSelect>
+                    </div>
+                    @if (_usersError is not null)
+                    {
+                        <MudAlert Severity="Severity.Error" role="alert" Class="mt-3">@Language[_usersError] <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" OnClick="LoadUsersAsync" Disabled="@_loadingUsers">@Language["Retry"]</MudButton></MudAlert>
+                    }
+                    @if (_formError is not null) { <MudAlert Severity="Severity.Error" role="alert" Class="mt-3">@Language[_formError]</MudAlert> }
+                    <div class="administration-actions">
+                        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" Disabled="@_busy">@Language["Save"]</MudButton>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Close" Disabled="@_busy" OnClick="CancelEdit">@Language["Cancel"]</MudButton>
+                    </div>
+                </form>
+            </MudPaper>
+        }
+        <MudPaper Elevation="1" Class="administration-grid">
+            <div class="pa-3">
+                <MudTextField T="string" Value="_search" ValueChanged="OnSearchChanged" Immediate="true" DebounceInterval="400" Label="@Language["Search"]" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                @if (!string.IsNullOrEmpty(_search)) { <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Clear" OnClick="ClearSearchAsync">@Language["ClearSearch"]</MudButton> }
+            </div>
+            <MudDataGrid @key="Session.Version" @ref="_grid" T="EmployeeRow" ServerData="LoadRowsAsync" SortMode="SortMode.Single" Filterable="false" ShowColumnOptions="false" Hover="true" Dense="true" TableAttributes="@GridAttributes">
+                <Columns>
+                    <TemplateColumn Title="" Sortable="false">
+                        <CellTemplate>
+                            <div class="administration-row-actions">
+                                <MudIconButton Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" Color="Color.Primary" Href="@($"/employees/{context.Item.Id}")" aria-label="@($"{Language["ViewDetails"]}: {context.Item.Name}")" />
+                            </div>
+                        </CellTemplate>
+                    </TemplateColumn>
+                    <PropertyColumn Property="x => x.EmployeeNumber" Title="@Language["EmployeeNumber"]" Sortable="true" />
+                    <PropertyColumn Property="x => x.Name" Title="@Language["Name"]" Sortable="true" />
+                    <PropertyColumn Property="x => x.UserDisplayName" Title="@Language["User"]" Sortable="true" />
+                    <TemplateColumn Title="@Language["Actions"]" Sortable="false">
+                        <CellTemplate>
+                            <div class="administration-row-actions">
+                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" Disabled="@_busy" aria-label="@($"{Language["Edit"]}: {context.Item.Name}")" OnClick="@(() => BeginEdit(context.Item))" />
+                                <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Size="Size.Small" Color="Color.Error" Disabled="@_busy" aria-label="@($"{Language["Delete"]}: {context.Item.Name}")" OnClick="@(() => DeleteAsync(context.Item))" />
+                            </div>
+                        </CellTemplate>
+                    </TemplateColumn>
+                </Columns>
+                <LoadingContent><span role="status">@Language["Loading"]</span></LoadingContent>
+                <NoRecordsContent>@if (!_loadFailed) { @Language["NoRecords"] }</NoRecordsContent>
+                <PagerContent><MudDataGridPager T="EmployeeRow" RowsPerPageString="@Language["RowsPerPage"]" InfoFormat="@Language["PageInfo"]" /></PagerContent>
+            </MudDataGrid>
+        </MudPaper>
+    </div>
+}
+
+@code {
+    protected override void OnInitialized()
+    {
+        Language.Changed += OnLanguageChanged;
+        Session.Changed += OnSessionChanged;
+        _ = LoadUsersAsync();
+    }
+
+    private void OnLanguageChanged() => _ = InvokeAsync(StateHasChanged);
+    private void OnSessionChanged() => _ = InvokeAsync(() =>
+    {
+        if (_disposed) return;
+        _sessionCancellation.Cancel();
+        _sessionCancellation.Dispose();
+        _sessionCancellation = new CancellationTokenSource();
+        _editing = false;
+        _focusEditor = _focusPage = false;
+        _users.Clear();
+        _usersError = null;
+        _error = null;
+        _ = LoadUsersAsync();
+        StateHasChanged();
+    });
+
+    public void Dispose()
+    {
+        _disposed = true;
+        Language.Changed -= OnLanguageChanged;
+        Session.Changed -= OnSessionChanged;
+        _sessionCancellation.Cancel();
+        _sessionCancellation.Dispose();
+    }
+
+    private CancellationTokenSource _sessionCancellation = new();
+    private MudDataGrid<EmployeeRow>? _grid;
+    private ElementReference _pageHeading, _editorHeading;
+    private List<UserRow> _users = [];
+    private string? _error, _formError, _search, _usersError;
+    private bool _busy, _editing, _loadFailed, _disposed, _loadingUsers;
+    private bool _focusEditor, _focusPage;
+    private int _rowCount;
+    private Guid? _id, _userId;
+    private string _employeeNumber = "", _name = "";
+    private Dictionary<string, object> GridAttributes => new() { ["aria-label"] = Language["Employees"] };
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusEditor && _editing) { _focusEditor = false; await _editorHeading.FocusAsync(); }
+        else if (_focusPage) { _focusPage = false; await _pageHeading.FocusAsync(); }
+    }
+
+    private async Task LoadUsersAsync()
+    {
+        if (!Session.IsAuthenticated || !Session.IsAdministrator) return;
+        var version = Session.Version;
+        var cancellation = _sessionCancellation.Token;
+        _loadingUsers = true;
+        _usersError = null;
+        try
+        {
+            var users = await UsersClient.LoadUsersAsync(cancellation);
+            if (Session.Version == version && Session.IsAuthenticated && Session.IsAdministrator) _users = users.ToList();
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+        catch (Exception ex) when (IsRequestFailure(ex))
+        {
+            Logger.LogWarning(ex, "Could not load users for employee link selection");
+            if (Session.Version == version && Session.IsAuthenticated && Session.IsAdministrator) _usersError = ErrorKey(ex);
+        }
+        finally
+        {
+            if (Session.Version == version) _loadingUsers = false;
+            if (!_disposed) _ = InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task<GridData<EmployeeRow>> LoadRowsAsync(GridState<EmployeeRow> state, CancellationToken cancellationToken)
+    {
+        var version = Session.Version;
+        var empty = new GridData<EmployeeRow> { Items = [], TotalItems = 0 };
+        if (!Session.IsAuthenticated || !Session.IsAdministrator) return empty;
+        using var requestCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _sessionCancellation.Token);
+        _error = null;
+        try
+        {
+            var sort = state.SortDefinitions.FirstOrDefault();
+            var page = await Client.LoadPageAsync(new EmployeeQuery(state.Page + 1, state.PageSize, _search, sort?.SortBy, sort?.Descending ?? false), requestCancellation.Token);
+            if (Session.Version != version || !Session.IsAuthenticated || !Session.IsAdministrator) return empty;
+            _loadFailed = false;
+            _rowCount = page.Employees.Count;
+            return new GridData<EmployeeRow> { Items = page.Employees, TotalItems = page.TotalCount };
+        }
+        catch (OperationCanceledException) when (requestCancellation.IsCancellationRequested) { return empty; }
+        catch (Exception ex) when (IsRequestFailure(ex))
+        {
+            Logger.LogWarning(ex, "Could not load employees");
+            if (Session.Version == version && Session.IsAuthenticated && Session.IsAdministrator) { _loadFailed = true; _error = ErrorKey(ex); }
+            return empty;
+        }
+        finally { if (!_disposed) _ = InvokeAsync(StateHasChanged); }
+    }
+
+    private async Task ReloadAsync()
+    {
+        if (_grid is not null) await _grid.ReloadServerData();
+    }
+
+    private async Task OnSearchChanged(string? value)
+    {
+        _search = value;
+        if (_grid is null) return;
+        if (_grid.CurrentPage != 0) _grid.NavigateTo(Page.First);
+        else await _grid.ReloadServerData();
+    }
+
+    private Task ClearSearchAsync() => OnSearchChanged(null);
+
+    private void BeginCreate() { _id = null; _employeeNumber = _name = ""; _userId = null; _formError = null; _editing = _focusEditor = true; }
+    private void BeginEdit(EmployeeRow row) { _id = row.Id; _employeeNumber = row.EmployeeNumber; _name = row.Name; _userId = row.UserId; _formError = null; _editing = _focusEditor = true; }
+    private void CancelEdit() { _editing = false; _focusEditor = false; _focusPage = true; }
+
+    private async Task SaveAsync()
+    {
+        if (_busy || !Session.IsAdministrator) return;
+        if (string.IsNullOrWhiteSpace(_employeeNumber) || string.IsNullOrWhiteSpace(_name)) { _formError = "RequiredFields"; return; }
+        _busy = true;
+        _formError = null;
+        var version = Session.Version;
+        try
+        {
+            var request = new EmployeeRequest(_employeeNumber, _name, _userId);
+            if (_id is { } id) await Client.UpdateAsync(id, request);
+            else await Client.CreateAsync(request);
+            if (Session.Version == version && Session.IsAdministrator) { CancelEdit(); await ReloadAsync(); }
+        }
+        catch (Exception ex) when (IsRequestFailure(ex))
+        {
+            Logger.LogWarning(ex, "Could not save employee");
+            if (Session.Version == version && Session.IsAdministrator) _formError = ErrorKey(ex);
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task DeleteAsync(EmployeeRow row)
+    {
+        var version = Session.Version;
+        if (_busy || !Session.IsAdministrator) return;
+        var parameters = new DialogParameters<ConfirmDeleteDialog> { { x => x.Text, string.Format(Language["ConfirmDeleteText"], row.Name, row.EmployeeNumber) } };
+        var dialog = await Dialogs.ShowAsync<ConfirmDeleteDialog>(Language["ConfirmDelete"], parameters);
+        var result = await dialog.Result;
+        if (result is null || result.Canceled || Session.Version != version || !Session.IsAdministrator) return;
+        _busy = true;
+        try { await Client.DeleteAsync(row.Id); if (Session.Version == version && Session.IsAdministrator) { _focusPage = true; await ReloadAfterDeleteAsync(); } }
+        catch (Exception ex) when (IsRequestFailure(ex)) { Logger.LogWarning(ex, "Could not delete employee"); if (Session.Version == version && Session.IsAdministrator) _error = ErrorKey(ex); }
+        finally { _busy = false; }
+    }
+
+    private async Task ReloadAfterDeleteAsync()
+    {
+        if (_grid is null) return;
+        // Deleting the only row of the last page would otherwise leave an empty page.
+        if (_rowCount == 1 && _grid.CurrentPage > 0) _grid.NavigateTo(Page.Previous);
+        else await _grid.ReloadServerData();
+    }
+
+    private static bool IsRequestFailure(Exception ex) => ex is AdministrationException or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException;
+    private static string ErrorKey(Exception ex) => ex is AdministrationException { StatusCode: HttpStatusCode.Forbidden } ? "Forbidden" : ex is AdministrationException { StatusCode: HttpStatusCode.Unauthorized } ? "SessionExpired" : "AdministrationError";
+}

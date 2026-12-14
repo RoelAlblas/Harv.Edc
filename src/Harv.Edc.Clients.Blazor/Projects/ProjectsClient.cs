@@ -7,11 +7,11 @@ using Harv.Edc.Contracts;
 
 namespace Harv.Edc.Clients.Blazor.Projects;
 
-public sealed record ProjectRow(Guid Id, string ProjectNumber, string Name, string Description);
+public sealed record ProjectRow(Guid Id, string ProjectNumber, string Name, string Description, Guid? OwnerId = null, string? OwnerDisplayName = null, Guid? OwnerUserId = null);
 public sealed record ProjectPage(IReadOnlyList<ProjectRow> Projects, int TotalCount);
-public sealed record ProjectQuery(int Page, int PageSize, string? Search = null, string? SortBy = null, bool Descending = false);
-public sealed record ProjectRequest(string? ProjectNumber, string? Name, string? Description);
-public sealed record ProjectPatchRequest(string? ProjectNumber, string? Name, string? Description);
+public sealed record ProjectQuery(int Page, int PageSize, string? Search = null, string? SortBy = null, bool Descending = false, Guid? OwnerId = null);
+public sealed record ProjectRequest(string? ProjectNumber, string? Name, string? Description, Guid? OwnerId = null);
+public sealed record ProjectPatchRequest(string? ProjectNumber, string? Name, string? Description, Guid? OwnerId = null);
 
 public sealed class ProjectsClient(HttpClient http)
 {
@@ -19,9 +19,14 @@ public sealed class ProjectsClient(HttpClient http)
 
     public async Task<ProjectPage> LoadPageAsync(ProjectQuery query, CancellationToken cancellationToken = default)
     {
-        var queryString = string.IsNullOrWhiteSpace(query.Search) ? "" : "?projectNumber=" + Uri.EscapeDataString(query.Search.Trim());
+        var parameters = new List<string>();
+        if (!string.IsNullOrWhiteSpace(query.Search))
+            parameters.Add("projectNumber=" + Uri.EscapeDataString(query.Search.Trim()));
+        if (query.OwnerId is { } ownerId)
+            parameters.Add("ownerId=" + ownerId);
+        var queryString = parameters.Count == 0 ? "" : "?" + string.Join("&", parameters);
         var result = await GetAsync("api/projects" + queryString, Json.ListProjectsResult, cancellationToken);
-        var allProjects = result.Projects.Select(x => new ProjectRow(x.Id, x.ProjectNumber, x.Name, x.Description)).ToList();
+        var allProjects = result.Projects.Select(x => new ProjectRow(x.Id, x.ProjectNumber, x.Name, x.Description, x.OwnerId, x.OwnerDisplayName)).ToList();
 
         // Client-side pagination since API doesn't support it yet
         if (!string.IsNullOrWhiteSpace(query.Search))
@@ -35,6 +40,7 @@ public sealed class ProjectsClient(HttpClient http)
             nameof(ProjectRow.ProjectNumber) => row => row.ProjectNumber,
             nameof(ProjectRow.Name) => row => row.Name,
             nameof(ProjectRow.Description) => row => row.Description,
+            nameof(ProjectRow.OwnerDisplayName) => row => row.OwnerDisplayName ?? "",
             null => null,
             _ => throw new ArgumentOutOfRangeException(nameof(query), query.SortBy, "Unsupported project sort field.")
         };
@@ -52,7 +58,7 @@ public sealed class ProjectsClient(HttpClient http)
     public async Task<ProjectRow> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var result = await GetAsync($"api/projects/{id}", Json.GetProjectResult, cancellationToken);
-        return new ProjectRow(result.Id, result.ProjectNumber, result.Name, result.Description);
+        return new ProjectRow(result.Id, result.ProjectNumber, result.Name, result.Description, result.OwnerId, result.OwnerDisplayName, result.OwnerUserId);
     }
 
     public async Task<ProjectRow> CreateAsync(ProjectRequest request, CancellationToken cancellationToken = default)
@@ -60,7 +66,7 @@ public sealed class ProjectsClient(HttpClient http)
         using var response = await http.PostAsJsonAsync("api/projects", request, Json.ProjectRequest, cancellationToken);
         EnsureSuccess(response);
         var result = await response.Content.ReadFromJsonAsync(Json.CreateProjectResult, cancellationToken) ?? throw new JsonException("The API returned an empty response.");
-        return new ProjectRow(result.Id, result.ProjectNumber, result.Name, result.Description);
+        return new ProjectRow(result.Id, result.ProjectNumber, result.Name, result.Description, result.OwnerId);
     }
 
     public async Task<ProjectRow> UpdateAsync(Guid id, ProjectPatchRequest request, CancellationToken cancellationToken = default)
@@ -68,7 +74,7 @@ public sealed class ProjectsClient(HttpClient http)
         using var response = await http.PatchAsJsonAsync($"api/projects/{id}", request, Json.ProjectPatchRequest, cancellationToken);
         EnsureSuccess(response);
         var result = await response.Content.ReadFromJsonAsync(Json.PatchProjectResult, cancellationToken) ?? throw new JsonException("The API returned an empty response.");
-        return new ProjectRow(result.Id, result.ProjectNumber, result.Name, result.Description);
+        return new ProjectRow(result.Id, result.ProjectNumber, result.Name, result.Description, result.OwnerId);
     }
 
     public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)

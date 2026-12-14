@@ -3,5 +3,5 @@ using Harv.Edc.BuildingBlocks.Results;
 
 namespace Harv.Edc.Application.Projects;
 
-public sealed record CreateProjectInput(string ProjectNumber, string Name, string Description)
+public sealed record CreateProjectInput(string ProjectNumber, string Name, string Description, Guid? OwnerId = null)
     : IRequest<Result<CreateProjectResult>>;

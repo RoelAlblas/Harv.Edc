@@ -2,6 +2,7 @@
 @implements IDisposable
 @inject Harv.Edc.Clients.Blazor.Documents.DocumentsClient Client
 @inject Harv.Edc.Clients.Blazor.Projects.ProjectsClient ProjectsClient
+@inject Harv.Edc.Clients.Blazor.Employees.EmployeesClient EmployeesClient
 @inject Harv.Edc.Clients.Blazor.Authentication.LoginSession Session
 @inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
 @inject ILogger<Documents> Logger
@@ -9,6 +10,7 @@
 @inject NavigationManager Navigation
 @using Harv.Edc.Clients.Blazor.Components
 @using Harv.Edc.Clients.Blazor.Documents
+@using Harv.Edc.Clients.Blazor.Employees
 @using Harv.Edc.Clients.Blazor.Administration
 @using System.Net
 
@@ -60,7 +62,20 @@ else
                         {
                             <MudTextField T="string" Label="@Language["Project"]" Value="_projectDisplay" ReadOnly="true" />
                         }
+                        @if (Session.IsAdministrator)
+                        {
+                            <MudSelect T="Guid?" Label="@Language["Owner"]" @bind-Value="_ownerId" Disabled="@(_busy || _loadingEmployees || _employeesError is not null)" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter">
+                                @foreach (var employee in _employees)
+                                {
+                                    <MudSelectItem T="Guid?" Value="@((Guid?)employee.Id)">@employee.Name (@employee.EmployeeNumber)</MudSelectItem>
+                                }
+                            </MudSelect>
+                        }
                     </div>
+                    @if (Session.IsAdministrator && _employeesError is not null)
+                    {
+                        <MudAlert Severity="Severity.Error" role="alert" Class="mt-3">@Language[_employeesError] <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" OnClick="LoadEmployeesAsync" Disabled="@_loadingEmployees">@Language["Retry"]</MudButton></MudAlert>
+                    }
                     @if (_projectsError is not null && (_id is null || Session.HasPermission("projects.view")))
                     {
                         <MudAlert Severity="Severity.Error" role="alert" Class="mt-3">@Language[_projectsError] <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" OnClick="LoadProjectsAsync" Disabled="@_loadingProjects">@Language["Retry"]</MudButton></MudAlert>
@@ -98,6 +113,7 @@ else
                     <PropertyColumn Property="x => x.Classification" Title="@Language["Classification"]" Sortable="true" />
                     <PropertyColumn Property="x => x.ProjectNumber" Title="@Language["Project"]" Sortable="true" />
                     <PropertyColumn Property="x => x.RevisionCount" Title="@Language["Revisions"]" Sortable="true" />
+                    <PropertyColumn Property="x => x.OwnerDisplayName" Title="@Language["Owner"]" Sortable="true" />
                     <TemplateColumn Title="@Language["Actions"]" Sortable="false">
                         <CellTemplate>
                             <div class="administration-row-actions" @onclick:stopPropagation>
@@ -127,6 +143,7 @@ else
         Language.Changed += OnLanguageChanged;
         Session.Changed += OnSessionChanged;
         _ = LoadProjectsAsync();
+        _ = LoadEmployeesAsync();
     }
 
     private void OnLanguageChanged() => _ = InvokeAsync(StateHasChanged);
@@ -138,11 +155,13 @@ else
         _sessionCancellation = new CancellationTokenSource();
         _editing = false;
         _focusEditor = _focusPage = false;
-        _error = _projectsError = null;
-        _loadingProjects = false;
+        _error = _projectsError = _employeesError = null;
+        _loadingProjects = _loadingEmployees = false;
         _projects.Clear();
+        _employees.Clear();
         StateHasChanged();
         await LoadProjectsAsync();
+        await LoadEmployeesAsync();
         if (!_disposed) StateHasChanged();
     });
 
@@ -158,14 +177,15 @@ else
     private CancellationTokenSource _sessionCancellation = new();
     private MudDataGrid<DocumentRow>? _grid;
     private ElementReference _pageHeading, _editorHeading;
-    private string? _error, _formError, _search, _projectsError;
-    private bool _busy, _editing, _loadFailed, _disposed, _loadingProjects;
+    private string? _error, _formError, _search, _projectsError, _employeesError;
+    private bool _busy, _editing, _loadFailed, _disposed, _loadingProjects, _loadingEmployees;
     private bool _focusEditor, _focusPage;
     private int _rowCount;
     private Guid? _id;
-    private Guid? _projectId, _originalProjectId;
+    private Guid? _projectId, _originalProjectId, _ownerId, _originalOwnerId;
     private string _documentNumber = "", _title = "", _classification = "", _projectDisplay = "";
     private List<Harv.Edc.Clients.Blazor.Projects.ProjectRow> _projects = [];
+    private List<EmployeeRow> _employees = [];
     private Dictionary<string, object> GridAttributes => new() { ["aria-label"] = Language["Documents"] };
     private string RowActionLabel(string action, DocumentRow row) => $"{Language[action]}: {row.DocumentNumber} - {row.Title}";
 
@@ -201,6 +221,31 @@ else
         finally
         {
             if (Session.Version == version) _loadingProjects = false;
+            if (!_disposed) _ = InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task LoadEmployeesAsync()
+    {
+        if (!Session.IsAuthenticated || !Session.IsAdministrator) return;
+        var version = Session.Version;
+        var cancellation = _sessionCancellation.Token;
+        _loadingEmployees = true;
+        _employeesError = null;
+        try
+        {
+            var page = await EmployeesClient.LoadPageAsync(new EmployeeQuery(1, int.MaxValue), cancellation);
+            if (Session.Version == version && Session.IsAuthenticated) _employees = page.Employees.ToList();
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+        catch (Exception ex) when (IsRequestFailure(ex))
+        {
+            Logger.LogWarning(ex, "Could not load employees for owner selection");
+            if (Session.Version == version && Session.IsAuthenticated) _employeesError = ErrorKey(ex);
+        }
+        finally
+        {
+            if (Session.Version == version) _loadingEmployees = false;
             if (!_disposed) _ = InvokeAsync(StateHasChanged);
         }
     }
@@ -246,8 +291,8 @@ else
 
     private Task ClearSearchAsync() => OnSearchChanged(null);
 
-    private void BeginCreate() { _id = null; _documentNumber = _title = _classification = ""; _projectId = _originalProjectId = null; _projectDisplay = ""; _formError = null; _editing = _focusEditor = true; }
-    private void BeginEdit(DocumentRow row) { _id = row.Id; _documentNumber = row.DocumentNumber; _title = row.Title; _classification = row.Classification; _projectId = _originalProjectId = row.ProjectId; _projectDisplay = $"{row.ProjectNumber} - {row.ProjectName}"; _formError = null; _editing = _focusEditor = true; }
+    private void BeginCreate() { _id = null; _documentNumber = _title = _classification = ""; _projectId = _originalProjectId = _ownerId = _originalOwnerId = null; _projectDisplay = ""; _formError = null; _editing = _focusEditor = true; }
+    private void BeginEdit(DocumentRow row) { _id = row.Id; _documentNumber = row.DocumentNumber; _title = row.Title; _classification = row.Classification; _projectId = _originalProjectId = row.ProjectId; _projectDisplay = $"{row.ProjectNumber} - {row.ProjectName}"; _ownerId = _originalOwnerId = row.OwnerId; _formError = null; _editing = _focusEditor = true; }
     private void CancelEdit() { _editing = false; _focusEditor = false; _focusPage = true; }
 
     private async Task SaveAsync()
@@ -266,7 +311,7 @@ else
         {
             if (_id is null)
             {
-                await Client.CreateAsync(new DocumentRequest(_documentNumber, _title, _classification, _projectId.Value));
+                await Client.CreateAsync(new DocumentRequest(_documentNumber, _title, _classification, _projectId.Value, _ownerId));
             }
             else
             {
@@ -274,7 +319,8 @@ else
                     string.IsNullOrWhiteSpace(_documentNumber) ? null : _documentNumber,
                     string.IsNullOrWhiteSpace(_title) ? null : _title,
                     string.IsNullOrWhiteSpace(_classification) ? null : _classification,
-                    _projectId == _originalProjectId ? null : _projectId));
+                    _projectId == _originalProjectId ? null : _projectId,
+                    _ownerId == _originalOwnerId ? null : _ownerId));
             }
             if (Session.Version == version && Session.IsAuthenticated) { CancelEdit(); await ReloadAsync(); }
         }

@@ -1,4 +1,5 @@
 using Harv.Edc.Domain.Common;
+using Harv.Edc.Domain.Employees;
 using Harv.Edc.Domain.Projects;
 
 namespace Harv.Edc.Domain.Documents;
@@ -10,17 +11,21 @@ public sealed class ControlledDocument : AggregateRoot
     public string Classification { get; private set; } = string.Empty;
     public Project Project { get; private set; } = null!;
     public Guid ProjectId { get; private set; }
+    public Employee? Owner { get; private set; }
+    public Guid? OwnerId { get; private set; }
     public List<Revision> Revisions { get; private set; } = new();
 
     private ControlledDocument() { }
 
-    public ControlledDocument(string documentNumber, string title, string classification, Project project)
+    public ControlledDocument(string documentNumber, string title, string classification, Project project, Employee? owner = null)
     {
         DocumentNumber = Required(documentNumber, "Document number");
         Title = Required(title, "Document title");
         Classification = Required(classification, "Document classification");
         Project = project ?? throw new ArgumentNullException(nameof(project));
         ProjectId = project.Id;
+        Owner = owner;
+        OwnerId = owner?.Id;
         RaiseDomainEvent(new DocumentCreated(Id));
     }
 
@@ -35,7 +40,7 @@ public sealed class ControlledDocument : AggregateRoot
         return revision;
     }
 
-    public void Patch(string? documentNumber, string? title, string? classification, Project? project = null)
+    public void Patch(string? documentNumber, string? title, string? classification, Project? project = null, Employee? owner = null)
     {
         if (documentNumber is not null)
             DocumentNumber = Required(documentNumber, "Document number");
@@ -47,6 +52,11 @@ public sealed class ControlledDocument : AggregateRoot
         {
             Project = project;
             ProjectId = project.Id;
+        }
+        if (owner is not null)
+        {
+            Owner = owner;
+            OwnerId = owner.Id;
         }
     }
 

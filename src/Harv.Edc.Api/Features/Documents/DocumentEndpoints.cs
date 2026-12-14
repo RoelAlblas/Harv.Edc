@@ -26,9 +26,10 @@ public static class DocumentEndpoints
 
     private static async Task<Results<Ok<Harv.Edc.Contracts.Documents.ListDocumentsResult>, ProblemHttpResult>> List(
         [FromQuery] Guid? projectId,
+        [FromQuery] Guid? ownerId,
         IRequestHandler<ListDocumentsInput, Result<Harv.Edc.Contracts.Documents.ListDocumentsResult>> handler,
         CancellationToken cancellationToken) =>
-        (await handler.HandleAsync(new ListDocumentsInput(projectId), cancellationToken)).ToOk();
+        (await handler.HandleAsync(new ListDocumentsInput(projectId, ownerId), cancellationToken)).ToOk();
 
     private static async Task<Results<Ok<Harv.Edc.Contracts.Documents.DocumentResult>, ProblemHttpResult>> Get(
         Guid id,
