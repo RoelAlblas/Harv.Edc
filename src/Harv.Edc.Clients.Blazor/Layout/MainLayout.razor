@@ -25,6 +25,7 @@
                 @if (Session.HasPermission("documents.view"))
                 {
                     <NavLink href="/documents"><MudIcon Icon="@Icons.Material.Filled.Description" Size="Size.Small" aria-hidden="true" /><span>@Language["Documents"]</span></NavLink>
+                    <NavLink href="/revisions"><MudIcon Icon="@Icons.Material.Filled.History" Size="Size.Small" aria-hidden="true" /><span>@Language["Revisions"]</span></NavLink>
                 }
                 @if (Session.IsAdministrator)
                 {
@@ -41,6 +42,7 @@
                     <NavLink href="/admin/role-permissions"><MudIcon Icon='@AdministrationIcons.ForSection("role-permissions")' Size="Size.Small" aria-hidden="true" /><span>@Language["RolePermissions"]</span></NavLink>
                 </details>
                 <NavLink href="/admin/settings"><MudIcon Icon="@Icons.Material.Filled.Settings" Size="Size.Small" aria-hidden="true" /><span>@Language["Settings"]</span></NavLink>
+                <NavLink href="/audit"><MudIcon Icon="@Icons.Material.Filled.FactCheck" Size="Size.Small" aria-hidden="true" /><span>@Language["Audit"]</span></NavLink>
                 }
             </nav>
             <div class="application-sidebar-footer">

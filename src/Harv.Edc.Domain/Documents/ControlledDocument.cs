@@ -40,6 +40,16 @@ public sealed class ControlledDocument : AggregateRoot
         return revision;
     }
 
+    public void RemoveRevision(Revision revision, Guid? actorEmployeeId = null)
+    {
+        ArgumentNullException.ThrowIfNull(revision);
+        if (revision.Status != RevisionStatus.Draft)
+            throw new DomainException("Only draft revisions can be removed. Cancel the revision instead.");
+        if (!Revisions.Remove(revision))
+            throw new DomainException("Revision does not belong to this document.");
+        RaiseDomainEvent(new RevisionDeleted(revision.Id, Id, revision.RevisionNumber, actorEmployeeId));
+    }
+
     public void Patch(string? documentNumber, string? title, string? classification, Project? project = null, Employee? owner = null)
     {
         if (documentNumber is not null)

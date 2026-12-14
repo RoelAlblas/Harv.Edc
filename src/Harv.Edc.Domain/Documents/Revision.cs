@@ -24,6 +24,12 @@ public sealed class Revision : AggregateRoot
         CreatedDate = DateTimeOffset.UtcNow;
     }
 
+    public void UpdateRevisionNumber(string revisionNumber)
+    {
+        EnsureDraft();
+        RevisionNumber = Required(revisionNumber, "Revision number");
+    }
+
     public void UpdateFileReference(string fileReference)
     {
         EnsureDraft();
@@ -34,6 +40,16 @@ public sealed class Revision : AggregateRoot
     {
         EnsureDraft();
         Metadata = metadata;
+    }
+
+    public void Patch(string? revisionNumber, string? fileReference, string? metadata, Guid? actorEmployeeId = null)
+    {
+        var changed = false;
+        if (revisionNumber is not null && revisionNumber.Trim() != RevisionNumber) { UpdateRevisionNumber(revisionNumber); changed = true; }
+        if (fileReference is not null && fileReference.Trim() != FileReference) { UpdateFileReference(fileReference); changed = true; }
+        if (metadata is not null && metadata != Metadata) { UpdateMetadata(metadata); changed = true; }
+        if (changed)
+            RaiseDomainEvent(new RevisionUpdated(Id, ControlledDocumentId, actorEmployeeId, RevisionNumber, FileReference, Metadata));
     }
 
     public void StartReview(Guid? actorEmployeeId = null)

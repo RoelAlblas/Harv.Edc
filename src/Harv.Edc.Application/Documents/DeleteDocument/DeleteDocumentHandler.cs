@@ -6,8 +6,7 @@ using Harv.Edc.Domain.Documents;
 namespace Harv.Edc.Application.Documents;
 
 public sealed class DeleteDocumentHandler(
-    IRepository<ControlledDocument> repositoryDocuments,
-    IUnitOfWork unitOfWork)
+    IRepository<ControlledDocument> repositoryDocuments)
     : IRequestHandler<DeleteDocumentInput, Result<DeleteDocumentResult>>
 {
     public Task<Result<DeleteDocumentResult>> HandleAsync(

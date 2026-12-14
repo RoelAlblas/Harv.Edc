@@ -8,6 +8,7 @@ using Harv.Edc.Application.Documents;
 using Harv.Edc.Application.Employees;
 using Harv.Edc.Application.Projects;
 using Harv.Edc.Application.Reviews;
+using Harv.Edc.Application.Revisions;
 using Harv.Edc.Application.Settings;
 using Harv.Edc.Application.Users;
 using Harv.Edc.Application.Validation;
@@ -32,6 +33,8 @@ public static class DependencyInjection
         services.AddScoped<IValidator<AddReviewCommentInput>, AddReviewCommentInputValidator>();
         services.AddScoped<IValidator<CloseReviewCommentInput>, CloseReviewCommentInputValidator>();
         services.AddScoped<IValidator<SubmitReviewDecisionInput>, SubmitReviewDecisionInputValidator>();
+        services.AddScoped<IValidator<CreateRevisionInput>, CreateRevisionInputValidator>();
+        services.AddScoped<IValidator<PatchRevisionInput>, PatchRevisionInputValidator>();
         services.AddScoped<IValidator<CreatePermissionInput>, CreatePermissionInputValidator>();
         services.AddScoped<IValidator<UpdatePermissionInput>, UpdatePermissionInputValidator>();
         services.AddScoped<IValidator<CreateRoleInput>, CreateRoleInputValidator>();

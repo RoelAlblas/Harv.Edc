@@ -3,8 +3,10 @@ using Harv.Edc.Api.Features.Auth.RequestLoginLink;
 using Harv.Edc.Api.Features.Authorization;
 using Harv.Edc.Api.Features.Documents;
 using Harv.Edc.Api.Features.Employees;
+using Harv.Edc.Api.Features.Audit;
 using Harv.Edc.Api.Features.Projects;
 using Harv.Edc.Api.Features.Reviews;
+using Harv.Edc.Api.Features.Revisions;
 using Harv.Edc.Api.Features.Settings;
 using Harv.Edc.Api.Features.Users;
 
@@ -28,6 +30,16 @@ public static class ApiEndpoints
             .RequireAuthorization();
         DocumentEndpoints.Map(documents);
         ReviewEndpoints.Map(documents);
+
+        var revisions = routes.MapGroup("/api/revisions")
+            .WithTags("Revisions")
+            .RequireAuthorization();
+        RevisionEndpoints.Map(revisions);
+
+        var audit = routes.MapGroup("/api/audit")
+            .WithTags("Audit")
+            .RequireAuthorization(AuthorizationPolicies.AdminOnly);
+        AuditEndpoints.Map(audit);
 
         UserEndpoints.MapSelfService(routes);
         EmployeeEndpoints.MapLookup(routes);

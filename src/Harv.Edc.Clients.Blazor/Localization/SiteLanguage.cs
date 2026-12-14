@@ -108,6 +108,18 @@ public sealed class SiteLanguage(IJSRuntime js)
             ["ProjectChangeRequiresView"] = ("You need permission to view projects to change the project.", "Je hebt rechten nodig om projecten te bekijken om het project te wijzigen."),
             ["Revisions"] = ("Revisions", "Revisies"),
             ["Revision"] = ("Revision", "Revisie"),
+            ["RevisionsDescription"] = ("Manage the revisions of your controlled documents.", "Beheer de revisies van je beheerde documenten."),
+            ["RevisionNumber"] = ("Revision number", "Revisienummer"),
+            ["Document"] = ("Document", "Document"),
+            ["FileReference"] = ("File reference", "Bestandsreferentie"),
+            ["Metadata"] = ("Metadata", "Metadata"),
+            ["NoDocumentsForRevision"] = ("No documents are available. Create a document before adding a revision.", "Er zijn geen documenten beschikbaar. Maak een document aan voordat je een revisie toevoegt."),
+            ["Audit"] = ("Audit", "Audit"),
+            ["AuditDescription"] = ("Read-only audit trail of all recorded events.", "Alleen-lezen audittrail van alle geregistreerde gebeurtenissen."),
+            ["OccurredAt"] = ("Occurred at", "Opgetreden op"),
+            ["EventType"] = ("Event", "Gebeurtenis"),
+            ["SubjectId"] = ("Subject", "Onderwerp"),
+            ["Payload"] = ("Details", "Details"),
             ["NoRevisions"] = ("No revisions yet.", "Nog geen revisies."),
             ["ReleasedAt"] = ("Released", "Vrijgegeven op"),
             ["ShowReviews"] = ("Reviews", "Reviews"),
@@ -200,7 +212,16 @@ public sealed class SiteLanguage(IJSRuntime js)
 
     public event Action? Changed;
 
-    public async Task InitializeAsync() => Current = await js.InvokeAsync<string>("harvLanguage.get");
+    public async Task InitializeAsync()
+    {
+        try
+        {
+            Current = await js.InvokeAsync<string>("harvLanguage.get");
+        }
+        catch (Exception exception) when (IsInteropFailure(exception))
+        {
+        }
+    }
 
     public Task ApplyDefaultAsync(string defaultLanguage) => ApplyAsync("harvLanguage.applyDefault", defaultLanguage);
 
@@ -210,7 +231,15 @@ public sealed class SiteLanguage(IJSRuntime js)
     {
         if (defaultLanguage is not ("" or "en" or "nl"))
             throw new ArgumentOutOfRangeException(nameof(defaultLanguage));
-        var language = await js.InvokeAsync<string>(function, defaultLanguage);
+        string language;
+        try
+        {
+            language = await js.InvokeAsync<string>(function, defaultLanguage);
+        }
+        catch (Exception exception) when (IsInteropFailure(exception))
+        {
+            return;
+        }
         if (language is not ("en" or "nl"))
             throw new InvalidOperationException("The browser returned an unsupported language.");
         Current = language;
@@ -222,7 +251,16 @@ public sealed class SiteLanguage(IJSRuntime js)
         if (language is not ("en" or "nl"))
             throw new ArgumentOutOfRangeException(nameof(language));
         Current = language;
-        await js.InvokeVoidAsync("harvLanguage.set", language);
+        try
+        {
+            await js.InvokeVoidAsync("harvLanguage.set", language);
+        }
+        catch (Exception exception) when (IsInteropFailure(exception))
+        {
+        }
         Changed?.Invoke();
     }
+
+    private static bool IsInteropFailure(Exception exception) =>
+        exception is JSException or JSDisconnectedException or InvalidOperationException or TaskCanceledException;
 }

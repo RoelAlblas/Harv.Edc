@@ -160,7 +160,10 @@ else
     private List<EmployeeRow> _employees = [];
     private Dictionary<string, object> GridAttributes => new() { ["aria-label"] = Language["Projects"] };
     private string RowActionLabel(string action, ProjectRow row) => $"{Language[action]}: {row.ProjectNumber} - {row.Name}";
-    private void NavigateToProjectClick(TableRowClickEventArgs<ProjectRow> args) => Navigation.NavigateTo($"/projects/{args.Item.Id}");
+    private void NavigateToProjectClick(TableRowClickEventArgs<ProjectRow> args)
+    {
+        if (args.Item is not null) Navigation.NavigateTo($"/projects/{args.Item.Id}");
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

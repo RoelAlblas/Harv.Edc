@@ -62,7 +62,15 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender && _token is not null)
-            await JS.InvokeVoidAsync("history.replaceState", null, "", Navigation.ToAbsoluteUri("login").ToString());
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("history.replaceState", null, "", Navigation.ToAbsoluteUri("login").ToString());
+            }
+            catch (Exception exception) when (exception is JSException or InvalidOperationException or TaskCanceledException)
+            {
+            }
+        }
     }
 
     private async Task CompleteSignInAsync()
