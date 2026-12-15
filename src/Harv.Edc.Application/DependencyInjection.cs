@@ -24,6 +24,13 @@ public static class DependencyInjection
         services.AddScoped<IDomainEventDispatcher, DomainEventDispatcher>();
         services.AddScoped<IValidator<RequestLoginLinkInput>, RequestLoginLinkInputValidator>();
         services.AddScoped<IValidator<TokenRequest>, TokenRequestValidator>();
+        services.AddScoped<IValidator<PasswordSignInInput>, PasswordSignInInputValidator>();
+        services.AddScoped<IValidator<TwoFactorSignInInput>, TwoFactorSignInInputValidator>();
+        services.AddScoped<IValidator<RequestPasswordResetInput>, RequestPasswordResetInputValidator>();
+        services.AddScoped<IValidator<ResetPasswordInput>, ResetPasswordInputValidator>();
+        services.AddScoped<IValidator<ChangePasswordInput>, ChangePasswordInputValidator>();
+        services.AddScoped<IValidator<ConfirmTwoFactorSetupInput>, ConfirmTwoFactorSetupInputValidator>();
+        services.AddScoped<IValidator<DisableTwoFactorInput>, DisableTwoFactorInputValidator>();
         services.AddScoped<IValidator<CreateProjectInput>, CreateProjectInputValidator>();
         services.AddScoped<IValidator<PatchProjectInput>, PatchProjectInputValidator>();
         services.AddScoped<IValidator<CreateEmployeeInput>, CreateEmployeeInputValidator>();

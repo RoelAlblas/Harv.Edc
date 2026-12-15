@@ -1,0 +1,259 @@
+@page "/account"
+@implements IDisposable
+@inject Harv.Edc.Clients.Blazor.Authentication.LoginSession Session
+@inject Harv.Edc.Clients.Blazor.Authentication.AuthClient Auth
+@inject Harv.Edc.Clients.Blazor.Users.UsersClient Users
+@inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
+@inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
+@inject IJSRuntime JS
+@using Harv.Edc.Contracts
+@using Harv.Edc.Clients.Blazor.Authentication
+
+<PageTitle>@Language["MyAccount"] - @Branding.CompanyName</PageTitle>
+
+@if (!Session.IsAuthenticated)
+{
+    <main class="login-page"><section class="login-content"><h1>@Language["SignIn"]</h1><p>@Language["SessionExpired"]</p><a href="/">@Language["RequestLink"]</a></section></main>
+}
+else
+{
+    <div class="administration-page">
+        <header class="administration-header"><div><h1 class="administration-title"><MudIcon Icon="@Icons.Material.Filled.ManageAccounts" Size="Size.Large" aria-hidden="true" /><span>@Language["MyAccount"]</span></h1></div></header>
+
+        @if (_loadError is not null)
+        {
+            <div role="alert" class="login-error">@Language[_loadError] <button type="button" class="app-button app-button-secondary" @onclick="LoadAsync">@Language["Retry"]</button></div>
+        }
+        else if (_user is null || _methods is null)
+        {
+            <p role="status">@Language["Loading"]</p>
+        }
+        else if (_methods is not { Password: true })
+        {
+            <p>@Language["AccountNoAuthOptions"]</p>
+        }
+        else
+        {
+            @if (_methods is { Password: true })
+            {
+                <div class="settings-section">
+                    <h2>@Language["ChangePassword"]</h2>
+                    @if (_user.HasPassword)
+                    {
+                        <label for="current-password">@Language["CurrentPassword"]</label>
+                        <input id="current-password" type="password" @bind="_currentPassword" autocomplete="current-password" disabled="@_busy" />
+                    }
+                    <label for="new-password">@Language["NewPassword"]</label>
+                    <input id="new-password" type="password" @bind="_newPassword" autocomplete="new-password" disabled="@_busy" />
+                    <label for="confirm-password">@Language["ConfirmPassword"]</label>
+                    <input id="confirm-password" type="password" @bind="_confirmPassword" autocomplete="new-password" disabled="@_busy" />
+                    <p>@Language["PasswordPolicyHint"]</p>
+                    @if (_passwordError is not null) { <p role="alert" class="validation-message">@Language[_passwordError]</p> }
+                    @if (_passwordSaved) { <p role="status">@Language["PasswordChanged"]</p> }
+                    <button type="button" class="app-button app-button-primary" @onclick="ChangePasswordAsync" disabled="@_busy">
+                        <MudIcon Icon="@Icons.Material.Filled.LockReset" Size="Size.Small" aria-hidden="true" />@Language["ChangePassword"]
+                    </button>
+                </div>
+            }
+
+            @if (_methods is { TwoFactor: true, Password: true } && _user.HasPassword)
+            {
+                <div class="settings-section">
+                    <h2>@Language["TwoFactorAuth"]</h2>
+                    @if (_user.TwoFactorEnabled && _recoveryCodes is null)
+                    {
+                        <p role="status">@Language["TwoFactorEnabled"]</p>
+                        <label for="disable-code">@Language["TwoFactorCode"]</label>
+                        <input id="disable-code" type="text" inputmode="numeric" @bind="_totpCode" autocomplete="one-time-code" disabled="@_busy" />
+                        @if (_twoFactorError is not null) { <p role="alert" class="validation-message">@Language[_twoFactorError]</p> }
+                        <button type="button" class="app-button app-button-secondary" @onclick="DisableTwoFactorAsync" disabled="@_busy">@Language["DisableTwoFactor"]</button>
+                    }
+                    else if (_setup is null)
+                    {
+                        <p>@Language["TwoFactorDescription"]</p>
+                        @if (_twoFactorError is not null) { <p role="alert" class="validation-message">@Language[_twoFactorError]</p> }
+                        <button type="button" class="app-button app-button-primary" @onclick="BeginSetupAsync" disabled="@_busy">
+                            <MudIcon Icon="@Icons.Material.Filled.QrCode2" Size="Size.Small" aria-hidden="true" />@Language["EnableTwoFactor"]
+                        </button>
+                    }
+                    else if (_recoveryCodes is null)
+                    {
+                        <p>@Language["TwoFactorScanQr"]</p>
+                        <div @ref="_qrElement" class="totp-qr" aria-hidden="true"></div>
+                        <p>@Language["TwoFactorManualEntry"]: <code>@_setup.Secret</code></p>
+                        <label for="setup-code">@Language["TwoFactorCode"]</label>
+                        <input id="setup-code" type="text" inputmode="numeric" @bind="_totpCode" autocomplete="one-time-code" disabled="@_busy" />
+                        @if (_twoFactorError is not null) { <p role="alert" class="validation-message">@Language[_twoFactorError]</p> }
+                        <div class="settings-actions">
+                            <button type="button" class="app-button app-button-primary" @onclick="ConfirmSetupAsync" disabled="@_busy">@Language["Verify"]</button>
+                            <button type="button" class="app-button app-button-secondary" @onclick="CancelSetup" disabled="@_busy">@Language["Cancel"]</button>
+                        </div>
+                    }
+                    else
+                    {
+                        <p role="status">@Language["TwoFactorEnabled"]</p>
+                        <p>@Language["RecoveryCodesDescription"]</p>
+                        <ul class="recovery-codes">
+                            @foreach (var recoveryCode in _recoveryCodes)
+                            {
+                                <li><code>@recoveryCode</code></li>
+                            }
+                        </ul>
+                        <button type="button" class="app-button app-button-primary" @onclick="DoneSetup">@Language["Done"]</button>
+                    }
+                </div>
+            }
+        }
+    </div>
+}
+
+@code {
+    private Harv.Edc.Clients.Blazor.Users.UserRow? _user;
+    private AuthClient.AuthMethods? _methods;
+    private AuthClient.TwoFactorSetup? _setup;
+    private IReadOnlyList<string>? _recoveryCodes;
+    private ElementReference _qrElement;
+    private string? _currentPassword, _newPassword, _confirmPassword, _totpCode;
+    private string? _passwordError, _twoFactorError, _loadError;
+    private bool _busy, _passwordSaved, _renderQr;
+
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnSessionChanged;
+        Language.Changed += OnLanguageChanged;
+    }
+
+    private void OnSessionChanged() => _ = InvokeAsync(StateHasChanged);
+    private void OnLanguageChanged() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose()
+    {
+        Session.Changed -= OnSessionChanged;
+        Language.Changed -= OnLanguageChanged;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Session.IsAuthenticated)
+            await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loadError = null;
+        try
+        {
+            var userTask = Users.GetMeAsync();
+            var methodsTask = Auth.GetMethodsAsync();
+            _user = await userTask;
+            _methods = await methodsTask;
+        }
+        catch (HttpRequestException) { _loadError = "ConnectionFailed"; }
+        catch (TaskCanceledException) { _loadError = "Timeout"; }
+        catch (Exception exception) when (exception is InvalidOperationException or System.Text.Json.JsonException)
+        {
+            _loadError = "AdministrationError";
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_renderQr && _setup is not null)
+        {
+            _renderQr = false;
+            try { await JS.InvokeVoidAsync("harvQr.render", _qrElement, _setup.OtpAuthUri); }
+            catch (JSException) { }
+        }
+    }
+
+    private async Task ChangePasswordAsync()
+    {
+        _passwordError = !PasswordPolicy.IsStrongEnough(_newPassword) ? "PasswordTooWeak" :
+            _newPassword != _confirmPassword ? "PasswordMismatch" : null;
+        _passwordSaved = false;
+        if (_passwordError is not null || _busy) return;
+
+        _busy = true;
+        try
+        {
+            if (await Auth.ChangePasswordAsync(_user!.HasPassword ? _currentPassword : null, _newPassword!))
+            {
+                _passwordSaved = true;
+                _currentPassword = _newPassword = _confirmPassword = null;
+            }
+            else
+            {
+                _passwordError = "InvalidCredentials";
+            }
+        }
+        catch (HttpRequestException) { _passwordError = "ConnectionFailed"; }
+        catch (TaskCanceledException) { _passwordError = "Timeout"; }
+        finally { _busy = false; }
+    }
+
+    private async Task BeginSetupAsync()
+    {
+        _twoFactorError = null;
+        _busy = true;
+        try
+        {
+            _setup = await Auth.BeginTwoFactorSetupAsync();
+            if (_setup is null) { _twoFactorError = "SendFailed"; return; }
+            _totpCode = null;
+            _renderQr = true;
+        }
+        catch (HttpRequestException) { _twoFactorError = "ConnectionFailed"; }
+        catch (TaskCanceledException) { _twoFactorError = "Timeout"; }
+        finally { _busy = false; }
+    }
+
+    private async Task ConfirmSetupAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_totpCode) || _busy) return;
+        _twoFactorError = null;
+        _busy = true;
+        try
+        {
+            _recoveryCodes = await Auth.ConfirmTwoFactorSetupAsync(_totpCode);
+            if (_recoveryCodes is null)
+            {
+                _twoFactorError = "InvalidCredentials";
+                return;
+            }
+            _totpCode = null;
+        }
+        catch (HttpRequestException) { _twoFactorError = "ConnectionFailed"; }
+        catch (TaskCanceledException) { _twoFactorError = "Timeout"; }
+        finally { _busy = false; }
+    }
+
+    private async Task DisableTwoFactorAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_totpCode) || _busy) return;
+        _twoFactorError = null;
+        _busy = true;
+        try
+        {
+            if (await Auth.DisableTwoFactorAsync(_totpCode))
+            {
+                _user = _user! with { TwoFactorEnabled = false };
+                _totpCode = null;
+            }
+            else
+            {
+                _twoFactorError = "InvalidCredentials";
+            }
+        }
+        catch (HttpRequestException) { _twoFactorError = "ConnectionFailed"; }
+        catch (TaskCanceledException) { _twoFactorError = "Timeout"; }
+        finally { _busy = false; }
+    }
+
+    private void CancelSetup() { _setup = null; _totpCode = null; }
+
+    private void DoneSetup()
+    {
+        _setup = null;
+        _recoveryCodes = null;
+        _user = _user! with { TwoFactorEnabled = true };
+    }
+}

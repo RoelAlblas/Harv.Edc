@@ -27,6 +27,10 @@ public sealed class LoginLinkService(
 
     public async Task RequestAsync(string email, CancellationToken cancellationToken = default)
     {
+        var methodEnabled = await settings.GetAsync(SettingKeys.AuthMethodLoginLink, cancellationToken);
+        if (methodEnabled is not null && !string.Equals(methodEnabled, "true", StringComparison.OrdinalIgnoreCase))
+            return;
+
         var normalizedEmail = email.Trim().ToLowerInvariant();
         var companyName = await branding.GetAsync(cancellationToken);
         var theme = await GetEmailThemeAsync(cancellationToken);

@@ -27,6 +27,28 @@ public static class LoginEmailTemplate
             """);
     }
 
+    public static string PasswordReset(Uri resetUri, string companyName, EmailThemeOptions? theme = null)
+    {
+        theme = ValidateTheme(theme);
+        var link = HtmlEncoder.Default.Encode(resetUri.AbsoluteUri);
+        var name = HtmlEncoder.Default.Encode(companyName);
+        if (CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "nl")
+            return Layout(name, "Je wachtwoord-reset", theme, $"""
+                <p style="margin:0 0 24px;line-height:1.6;">Gebruik deze eenmalige link om een nieuw wachtwoord in te stellen voor {name}. De link verloopt na 15 minuten.</p>
+                <p style="margin:0 0 24px;"><a href="{link}" style="display:inline-block;padding:14px 28px;border:1px solid {theme.ButtonBorder};border-radius:6px;background-color:{theme.ButtonBackground};color:{theme.ButtonText};font-weight:bold;text-decoration:none;">Wachtwoord instellen</a></p>
+                <p style="margin:0 0 8px;line-height:1.6;">Als de knop niet werkt, kopieer dan deze link naar je browser:</p>
+                <p style="margin:0 0 24px;overflow-wrap:anywhere;word-break:break-all;"><a href="{link}" style="color:{theme.Link};">{link}</a></p>
+                <p style="margin:0;line-height:1.6;">Als je deze reset niet hebt aangevraagd, kun je deze e-mail negeren.</p>
+                """);
+        return Layout(name, "Your password reset", theme, $"""
+            <p style="margin:0 0 24px;line-height:1.6;">Use this one-time link to set a new password for {name}. It expires in 15 minutes.</p>
+            <p style="margin:0 0 24px;"><a href="{link}" style="display:inline-block;padding:14px 28px;border:1px solid {theme.ButtonBorder};border-radius:6px;background-color:{theme.ButtonBackground};color:{theme.ButtonText};font-weight:bold;text-decoration:none;">Set password</a></p>
+            <p style="margin:0 0 8px;line-height:1.6;">If the button does not work, copy this link into your browser:</p>
+            <p style="margin:0 0 24px;overflow-wrap:anywhere;word-break:break-all;"><a href="{link}" style="color:{theme.Link};">{link}</a></p>
+            <p style="margin:0;line-height:1.6;">If you did not request this reset, you can ignore this email.</p>
+            """);
+    }
+
     public static string NoAccount(string companyName, EmailThemeOptions? theme = null)
     {
         theme = ValidateTheme(theme);

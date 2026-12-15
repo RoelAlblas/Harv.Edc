@@ -33,6 +33,14 @@ The callback removes the one-time token from the visible URL after the applicati
 
 Both sign-in and no-account emails have a plain-text alternative and remain readable when images are blocked.
 
+## Additional sign-in methods
+
+Besides the e-mail link, administrators can enable **username + password** and **username + password + two-factor** sign-in under **Settings → Sign-in methods** (ADR-046). The toggles are cumulative: enabling passwords keeps the e-mail link enabled, and enabling two-factor enables all three. Passwords are stored as PBKDF2-SHA256 hashes, must be at least 12 characters with upper/lowercase letters and a digit, and accounts lock for 15 minutes after 5 failed attempts.
+
+Two-factor uses TOTP (RFC 6238) and works with any authenticator app (Bitwarden, Google/Microsoft Authenticator, etc.). Users enroll under **My account**, where they also change their password; enrollment returns 10 single-use recovery codes.
+
+Users who only signed in by e-mail link have no password. They can set one via **Forgot your password?** on the sign-in page, which mails a one-time reset link to `/reset-password`. The link target is `Email:PasswordResetUrl`, or `{Email:LoginUrl}/reset-password` when unset — ensure `Email:LoginUrl` points at the client origin (`https://localhost:7105` in development) so the derived reset URL is correct.
+
 ## Company branding and sender
 
 Apply the `AddSettings` database migration, then sign in as an administrator and configure **Settings**. The company name is stored in the general `Settings` table, must be a non-empty single line of at most 100 characters, and is used by the website, emails and sender display name. Until saved, the existing API `Branding:CompanyName` configuration remains the fallback (default `Harv EDC`), so upgrades retain their current name. Once saved, the database value takes precedence; configuration no longer changes it. Administrators may also specify public absolute HTTPS URLs (without credentials, at most 2048 characters) for the favicon and sign-in background, and choose English, Dutch, or browser language as the default. Empty image URLs retain the theme assets. These URLs must be reachable by visitors and must not contain secrets; image hosting may receive visitor requests. The anonymous, non-cacheable `GET /api/branding` endpoint exposes these public settings. An unavailable database or API produces an error rather than silently reverting to another name.

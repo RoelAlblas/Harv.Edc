@@ -26,6 +26,9 @@ public static class DependencyInjection
         });
         services.AddSingleton<ITokenIssuer, JwtAuthenticator>();
         services.AddScoped<ILoginLinkService, LoginLinkService>();
+        services.AddScoped<IPasswordAuthService, PasswordAuthService>();
+        services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
+        services.AddSingleton<ITotpService, TotpService>();
         services.AddScoped<ISettingsStore, SettingsStore>();
         services.AddScoped<ICompanyNameProvider, CompanyNameProvider>();
         services.AddOptions<BrandingOptions>()

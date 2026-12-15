@@ -17,6 +17,6 @@ public sealed class GetUserHandler(IRepository<User> users, IRepository<Employee
             if (user is null)
                 return new Error.NotFound();
             var employee = await EmployeeLookup.FindByUserAsync(employees, user.Id, cancellationToken);
-            return Result<GetUserResult>.Ok(new GetUserResult(user.Id, user.Username, user.Email, user.DisplayName, user.IsActive, user.CreatedAtUtc, employee?.Id));
+            return Result<GetUserResult>.Ok(new GetUserResult(user.Id, user.Username, user.Email, user.DisplayName, user.IsActive, user.CreatedAtUtc, employee?.Id, user.PasswordHash is not null, user.TwoFactorEnabled));
         });
 }

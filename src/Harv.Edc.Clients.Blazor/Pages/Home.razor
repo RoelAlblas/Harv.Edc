@@ -1,7 +1,9 @@
 ﻿@page "/"
 @implements IDisposable
+@using Harv.Edc.Clients.Blazor.Authentication
 @inject HttpClient Http
 @inject Harv.Edc.Clients.Blazor.Authentication.LoginSession Session
+@inject Harv.Edc.Clients.Blazor.Authentication.AuthClient Auth
 @inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
 @inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
 
@@ -20,17 +22,69 @@ else
             <h1 id="login-heading">@Language["SignIn"]</h1>
             <p>@Language["SignInDescription"]</p>
 
-            <form class="login-form" @onsubmit="RequestLoginLinkAsync" @onsubmit:preventDefault novalidate>
-                <input id="email" class="login-input" type="email" @bind="_email" autocomplete="email" placeholder="@Language["Email"]" aria-label="@Language["Email"]" aria-invalid="@(_validationError is not null)" aria-describedby="email-error" />
-                @if (_validationError is not null)
+            @if (_methods is null)
+            {
+                <p role="status">@Language["Loading"]</p>
+            }
+            else
+            {
+                @if (_challengeId is not null)
                 {
-                    <span id="email-error" class="validation-message" role="alert">@Language[_validationError]</span>
+                    <form class="login-form" @onsubmit="CompleteTwoFactorAsync" @onsubmit:preventDefault novalidate>
+                        <p>@Language["TwoFactorDescription"]</p>
+                        <input id="totp" class="login-input" type="text" inputmode="numeric" @bind="_totpCode" autocomplete="one-time-code" placeholder="@Language["TwoFactorCode"]" aria-label="@Language["TwoFactorCode"]" />
+                        <button class="app-button app-button-login login-button" type="submit" disabled="@_isSending">
+                            <MudIcon Icon="@Icons.Material.Filled.VerifiedUser" Size="Size.Small" aria-hidden="true" />
+                            @Language["Verify"]
+                        </button>
+                    </form>
                 }
-                <button class="app-button app-button-login login-button" type="submit" disabled="@_isSending">
-                    <MudIcon Icon="@Icons.Material.Filled.Send" Size="Size.Small" aria-hidden="true" />
-                    @Language[_isSending ? "Sending" : "SendLink"]
-                </button>
-            </form>
+                else
+                {
+                    @if (_methods.Password)
+                    {
+                        <form class="login-form" @onsubmit="PasswordSignInAsync" @onsubmit:preventDefault novalidate>
+                            <input id="username" class="login-input" type="text" @bind="_username" autocomplete="username" placeholder="@Language["UsernameOrEmail"]" aria-label="@Language["UsernameOrEmail"]" />
+                            <input id="password" class="login-input" type="password" @bind="_password" autocomplete="current-password" placeholder="@Language["Password"]" aria-label="@Language["Password"]" />
+                            <button class="app-button app-button-login login-button" type="submit" disabled="@_isSending">
+                                <MudIcon Icon="@Icons.Material.Filled.Login" Size="Size.Small" aria-hidden="true" />
+                                @Language[_isSending ? "SigningIn" : "SignIn"]
+                            </button>
+                        </form>
+                        <button type="button" class="app-button app-button-secondary" @onclick="ToggleForgotPassword">
+                            <MudIcon Icon="@Icons.Material.Filled.LockReset" Size="Size.Small" aria-hidden="true" />
+                            @Language["ForgotPassword"]
+                        </button>
+                        @if (_forgotPassword)
+                        {
+                            <form class="login-form" @onsubmit="RequestPasswordResetAsync" @onsubmit:preventDefault novalidate>
+                                <input id="reset-email" class="login-input" type="email" @bind="_email" autocomplete="email" placeholder="@Language["Email"]" aria-label="@Language["Email"]" />
+                                <button class="app-button app-button-secondary" type="submit" disabled="@_isSending">
+                                    @Language["SendResetLink"]
+                                </button>
+                            </form>
+                        }
+                    }
+                    @if (_methods.LoginLink)
+                    {
+                        <form class="login-form" @onsubmit="RequestLoginLinkAsync" @onsubmit:preventDefault novalidate>
+                            <input id="email" class="login-input" type="email" @bind="_email" autocomplete="email" placeholder="@Language["Email"]" aria-label="@Language["Email"]" aria-invalid="@(_validationError is not null)" aria-describedby="email-error" />
+                            @if (_validationError is not null)
+                            {
+                                <span id="email-error" class="validation-message" role="alert">@Language[_validationError]</span>
+                            }
+                            <button class="app-button app-button-login login-button" type="submit" disabled="@_isSending">
+                                <MudIcon Icon="@Icons.Material.Filled.Send" Size="Size.Small" aria-hidden="true" />
+                                @Language[_isSending ? "Sending" : "SendLink"]
+                            </button>
+                        </form>
+                    }
+                    @if (!_methods.LoginLink && !_methods.Password)
+                    {
+                        <p role="alert">@Language["NoAuthMethods"]</p>
+                    }
+                }
+            }
 
             @if (!string.IsNullOrWhiteSpace(_message))
             {
@@ -61,11 +115,100 @@ else
         Language.Changed -= OnLanguageChanged;
     }
 
+    private AuthClient.AuthMethods? _methods;
     private string? _email;
+    private string? _username;
+    private string? _password;
+    private string? _totpCode;
+    private Guid? _challengeId;
     private string? _validationError;
     private bool _isSending;
+    private bool _forgotPassword;
     private string? _message;
     private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Session.IsAuthenticated)
+        {
+            try { _methods = await Auth.GetMethodsAsync(); }
+            catch (HttpRequestException) { _error = "ConnectionFailed"; }
+            catch (TaskCanceledException) { _error = "Timeout"; }
+        }
+    }
+
+    private void ToggleForgotPassword() => _forgotPassword = !_forgotPassword;
+
+    private async Task PasswordSignInAsync()
+    {
+        _validationError = string.IsNullOrWhiteSpace(_username) || string.IsNullOrWhiteSpace(_password) ? "CredentialsRequired" : null;
+        _error = null;
+        _message = null;
+        if (_validationError is not null || _isSending)
+            return;
+
+        _isSending = true;
+        try
+        {
+            var outcome = await Auth.SignInWithPasswordAsync(_username!, _password!);
+            switch (outcome.Status)
+            {
+                case AuthClient.PasswordSignInStatus.RequiresTwoFactor:
+                    _challengeId = outcome.ChallengeId;
+                    break;
+                case AuthClient.PasswordSignInStatus.Success:
+                    break;
+                case AuthClient.PasswordSignInStatus.Failed:
+                    _error = "InvalidCredentials";
+                    break;
+                default:
+                    _error = "SendFailed";
+                    break;
+            }
+        }
+        catch (HttpRequestException) { _error = "ConnectionFailed"; }
+        catch (TaskCanceledException) { _error = "Timeout"; }
+        catch (InvalidOperationException) { _error = "SendFailed"; }
+        finally { _isSending = false; }
+    }
+
+    private async Task CompleteTwoFactorAsync()
+    {
+        _error = null;
+        if (string.IsNullOrWhiteSpace(_totpCode) || _challengeId is null || _isSending)
+            return;
+
+        _isSending = true;
+        try
+        {
+            if (!await Auth.CompleteTwoFactorAsync(_challengeId.Value, _totpCode))
+                _error = "InvalidCredentials";
+        }
+        catch (HttpRequestException) { _error = "ConnectionFailed"; }
+        catch (TaskCanceledException) { _error = "Timeout"; }
+        catch (InvalidOperationException) { _error = "SendFailed"; }
+        finally { _isSending = false; }
+    }
+
+    private async Task RequestPasswordResetAsync()
+    {
+        _validationError = string.IsNullOrWhiteSpace(_email) ? "EmailRequired" :
+            !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(_email) ? "EmailInvalid" : null;
+        if (_validationError is not null || _isSending)
+            return;
+
+        _isSending = true;
+        _message = null;
+        _error = null;
+        try
+        {
+            _message = await Auth.RequestPasswordResetAsync(_email!) ? "CheckEmail" : "SendFailed";
+            _forgotPassword = false;
+        }
+        catch (HttpRequestException) { _error = "ConnectionFailed"; }
+        catch (TaskCanceledException) { _error = "Timeout"; }
+        finally { _isSending = false; }
+    }
 
     private async Task RequestLoginLinkAsync()
     {

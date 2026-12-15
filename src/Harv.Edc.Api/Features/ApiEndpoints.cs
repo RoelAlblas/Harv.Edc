@@ -1,4 +1,5 @@
 using Harv.Edc.Api.Features.Auth.IssueToken;
+using Harv.Edc.Api.Features.Auth.PasswordAuth;
 using Harv.Edc.Api.Features.Auth.RequestLoginLink;
 using Harv.Edc.Api.Features.Authorization;
 using Harv.Edc.Api.Features.Distributions;
@@ -20,6 +21,8 @@ public static class ApiEndpoints
         var auth = routes.MapGroup("/api/auth").WithTags("Auth").AllowAnonymous();
         RequestLoginLinkEndpoint.Map(auth).RequireRateLimiting("login-link");
         IssueTokenEndpoint.Map(auth).RequireRateLimiting("token-exchange");
+        PasswordAuthEndpoints.Map(auth);
+        PasswordAuthEndpoints.MapMethods(routes);
 
         var projects = routes.MapGroup("/api/projects")
             .WithTags("Projects")

@@ -38,7 +38,7 @@ Nice-to-have (organisatie kan dit ook procedureel afdekken):
 
 Buiten scope (alleen relevant bij certificering, ISO 13485 / 21 CFR Part 11):
 
-- [ ] E-handtekening met re-authenticatie bij goedkeuring.
+- [ ] E-handtekening met re-authenticatie bij goedkeuring. Audit-gebaseerde handtekeningen (ADR-047) zijn geïmplementeerd; re-authenticatie bij tekenen kan nu op de wachtwoord/TOTP-infrastructuur (ADR-046) gebouwd worden.
 
 ## User and access management
 
@@ -50,7 +50,7 @@ Buiten scope (alleen relevant bij certificering, ISO 13485 / 21 CFR Part 11):
 - [x] **P1** Establish a secure first-administrator provisioning and recovery procedure, and guard against accidental loss of administrative access.
 - [ ] **P1** Test CRUD, validation, authorization, duplicate and missing records, and relationship constraints against SQL Server.
 - [x] **P2** Define user deactivation, role-change and session-revocation behavior; JWT role claims remain valid until expiry.
-- [ ] **P2** Meerdere inlogmogelijkheden naast de e-maillink: inloggen met wachtwoord en met 2FA, aan/uit te zetten via settings (drie methodes totaal). Behandel wachtwoord-hashing, lockout en 2FA-secret-opslag; houd de e-maillink als standaard (ADR-025).
+- [x] **P2** Meerdere inlogmogelijkheden naast de e-maillink: inloggen met wachtwoord en met 2FA, aan/uit te zetten via settings (drie methodes totaal). Behandel wachtwoord-hashing, lockout en 2FA-secret-opslag; houd de e-maillink als standaard (ADR-025). Geïmplementeerd in ADR-046: PBKDF2-hashing, 15-minuten lockout na 5 pogingen, TOTP (RFC 6238) met recovery codes, en cumulatieve settings-toggles.
 
 ## Before public deployment
 

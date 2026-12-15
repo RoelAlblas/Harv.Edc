@@ -17,6 +17,9 @@ public sealed class EdcDbContext(DbContextOptions<EdcDbContext> options) : DbCon
     public DbSet<Employee> Employees => Set<Employee>();
     public DbSet<User> Users => Set<User>();
     public DbSet<LoginLinkToken> LoginLinkTokens => Set<LoginLinkToken>();
+    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
+    public DbSet<TwoFactorChallenge> TwoFactorChallenges => Set<TwoFactorChallenge>();
+    public DbSet<UserRecoveryCode> UserRecoveryCodes => Set<UserRecoveryCode>();
     public DbSet<Role> Roles => Set<Role>();
     public DbSet<Permission> Permissions => Set<Permission>();
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();

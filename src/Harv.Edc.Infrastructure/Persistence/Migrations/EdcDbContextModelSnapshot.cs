@@ -16,13 +16,13 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215113542_AddDocumentLifecycleAndOutbox";
+    public override string LastMigrationId => "20261215172825_AddPasswordAuth";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
-            .HasAnnotation("ProductVersion", "11.0.1")
+            .HasAnnotation("ProductVersion", "11.0.0")
             .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -607,6 +607,65 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("LoginLinkTokens");
             });
 
+        modelBuilder.Entity("Harv.Edc.Domain.Users.PasswordResetToken", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset?>("ConsumedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<DateTimeOffset>("ExpiresAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("TokenHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("TokenHash")
+                    .IsUnique()
+                    .HasDatabaseName("UX_PasswordResetTokens_TokenHash");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("PasswordResetTokens");
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Users.TwoFactorChallenge", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset?>("ConsumedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<DateTimeOffset>("ExpiresAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("TwoFactorChallenges");
+            });
+
         modelBuilder.Entity("Harv.Edc.Domain.Users.User", b =>
             {
                 b.Property<Guid>("Id")
@@ -626,8 +685,28 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(320)
                     .HasColumnType("nvarchar(320)");
 
+                b.Property<int>("FailedAccessCount")
+                    .HasColumnType("int");
+
                 b.Property<bool>("IsActive")
                     .HasColumnType("bit");
+
+                b.Property<DateTimeOffset?>("LockoutEndUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<DateTimeOffset?>("PasswordChangedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("PasswordHash")
+                    .HasMaxLength(256)
+                    .HasColumnType("nvarchar(256)");
+
+                b.Property<bool>("TwoFactorEnabled")
+                    .HasColumnType("bit");
+
+                b.Property<string>("TwoFactorSecret")
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)");
 
                 b.Property<string>("Username")
                     .IsRequired()
@@ -645,6 +724,33 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("UX_Users_Username");
 
                 b.ToTable("Users");
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Users.UserRecoveryCode", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("CodeHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)");
+
+                b.Property<DateTimeOffset?>("ConsumedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("UserRecoveryCodes");
             });
 
         modelBuilder.Entity("Harv.Edc.Infrastructure.Persistence.Setting", b =>
@@ -848,6 +954,33 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
             });
 
         modelBuilder.Entity("Harv.Edc.Domain.Users.LoginLinkToken", b =>
+            {
+                b.HasOne("Harv.Edc.Domain.Users.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Users.PasswordResetToken", b =>
+            {
+                b.HasOne("Harv.Edc.Domain.Users.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Users.TwoFactorChallenge", b =>
+            {
+                b.HasOne("Harv.Edc.Domain.Users.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Users.UserRecoveryCode", b =>
             {
                 b.HasOne("Harv.Edc.Domain.Users.User", null)
                     .WithMany()

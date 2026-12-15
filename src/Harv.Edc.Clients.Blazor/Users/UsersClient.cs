@@ -7,7 +7,7 @@ using Harv.Edc.Contracts;
 
 namespace Harv.Edc.Clients.Blazor.Users;
 
-public sealed record UserRow(Guid Id, string Username, string Email, string DisplayName, bool IsActive, DateTimeOffset CreatedAtUtc, Guid? EmployeeId = null);
+public sealed record UserRow(Guid Id, string Username, string Email, string DisplayName, bool IsActive, DateTimeOffset CreatedAtUtc, Guid? EmployeeId = null, bool HasPassword = false, bool TwoFactorEnabled = false);
 
 public sealed class UsersClient(HttpClient http)
 {
@@ -18,13 +18,13 @@ public sealed class UsersClient(HttpClient http)
     public async Task<UserRow> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var result = await GetAsync($"api/users/{id}", Json.GetUserResult, cancellationToken);
-        return new UserRow(result.Id, result.Username, result.Email, result.DisplayName, result.IsActive, result.CreatedAtUtc, result.EmployeeId);
+        return new UserRow(result.Id, result.Username, result.Email, result.DisplayName, result.IsActive, result.CreatedAtUtc, result.EmployeeId, result.HasPassword, result.TwoFactorEnabled);
     }
 
     public async Task<UserRow> GetMeAsync(CancellationToken cancellationToken = default)
     {
         var result = await GetAsync("api/users/me", Json.GetUserResult, cancellationToken);
-        return new UserRow(result.Id, result.Username, result.Email, result.DisplayName, result.IsActive, result.CreatedAtUtc, result.EmployeeId);
+        return new UserRow(result.Id, result.Username, result.Email, result.DisplayName, result.IsActive, result.CreatedAtUtc, result.EmployeeId, result.HasPassword, result.TwoFactorEnabled);
     }
 
     public async Task<IReadOnlyList<UserRow>> LoadUsersAsync(CancellationToken cancellationToken = default)

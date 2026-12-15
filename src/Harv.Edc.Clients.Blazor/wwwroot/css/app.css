@@ -87,6 +87,7 @@ html, body {
     gap: .5rem;
     border: 1px solid transparent;
     cursor: pointer;
+    text-decoration: none;
 }
 
 .app-button-primary { background: var(--theme-accent, var(--app-accent, #075c92)); color: var(--theme-on-accent, #fff); }
@@ -262,8 +263,13 @@ h1:focus, h1:focus-visible {
 .application-sidebar nav a:hover, .application-sidebar .nav-group summary:hover { background: rgba(255,255,255,.1); }
 .application-sidebar nav a.active { background: color-mix(in srgb, var(--theme-accent, #075c92) 100%, transparent); color: var(--theme-on-accent, #fff); box-shadow: inset 3px 0 0 var(--theme-accent, #5cccf2); }
 .application-sidebar a:focus-visible, .application-sidebar summary:focus-visible, .application-signout:focus-visible { outline: 3px solid var(--theme-accent, #7ce8ff); outline-offset: 2px; }
-.application-sidebar-footer { margin-top: auto; }
+.application-sidebar-footer { margin-top: auto; display: grid; gap: .5rem; }
 .application-signout { width: 100%; }
+
+.totp-qr svg { width: 11rem; height: auto; display: block; }
+.recovery-codes { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: .35rem .75rem; list-style: none; margin: .5rem 0 1rem; padding: 0; }
+.settings-section input[type="password"], .settings-section input[type="text"], .settings-section input[type="email"] { max-width: 22rem; }
+.settings-section > .app-button { max-width: 22rem; }
 .application-main { flex: 1; min-width: 0; padding: clamp(1rem, 3vw, 3rem); background: var(--app-main-background, #fff); border: 1px solid var(--app-main-border, rgba(16, 42, 67, .12)); box-shadow: 0 2px 18px rgba(16, 42, 67, .18); }
 .administration-page { max-width: 90rem; margin: 0 auto; }
 .administration-header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 2rem; }

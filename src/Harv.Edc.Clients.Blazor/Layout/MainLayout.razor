@@ -48,6 +48,7 @@
             <div class="application-sidebar-footer">
                 <LanguageSelector OnChanged="StateHasChanged" />
                 <button type="button" class="app-button app-button-inverse application-signout" @onclick="SignOut"><MudIcon Icon="@Icons.Material.Filled.Logout" Size="Size.Small" aria-hidden="true" />@Language["SignOut"]</button>
+                <a class="app-button app-button-inverse application-signout" href="/account"><MudIcon Icon="@Icons.Material.Filled.ManageAccounts" Size="Size.Small" aria-hidden="true" />@Language["MyAccount"]</a>
             </div>
         </aside>
         <main class="application-main">@Body</main>

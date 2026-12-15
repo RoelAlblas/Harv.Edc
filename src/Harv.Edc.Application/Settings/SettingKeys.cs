@@ -11,4 +11,7 @@ public static class SettingKeys
     public const string ThemeAccent = "ThemeAccent";
     public const string ThemeSurface = "ThemeSurface";
     public const string ThemeSurfaceText = "ThemeSurfaceText";
+    public const string AuthMethodLoginLink = "AuthMethodLoginLink";
+    public const string AuthMethodPassword = "AuthMethodPassword";
+    public const string AuthMethodTwoFactor = "AuthMethodTwoFactor";
 }
