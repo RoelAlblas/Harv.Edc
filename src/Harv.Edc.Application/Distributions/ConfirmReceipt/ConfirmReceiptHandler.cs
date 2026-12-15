@@ -3,13 +3,16 @@ using Harv.Edc.Application.Employees;
 using Harv.Edc.BuildingBlocks.Requests;
 using Harv.Edc.BuildingBlocks.Results;
 using Harv.Edc.Contracts.Distributions;
+using Harv.Edc.Domain.Compliance;
 using Harv.Edc.Domain.Distributions;
+using Harv.Edc.Domain.Documents;
 using Harv.Edc.Domain.Employees;
 
 namespace Harv.Edc.Application.Distributions;
 
 public sealed class ConfirmReceiptHandler(
     IRepository<Distribution> repositoryDistributions,
+    IRepository<Revision> repositoryRevisions,
     IRepository<Employee> repositoryEmployees,
     IUnitOfWork unitOfWork)
     : IRequestHandler<ConfirmReceiptInput, Result<DistributionResult>>
@@ -29,6 +32,11 @@ public sealed class ConfirmReceiptHandler(
 
             distribution.ConfirmReceipt(actor.Id);
             await repositoryDistributions.UpdateAsync(distribution, cancellationToken);
+            if (await repositoryRevisions.GetByIdAsync(distribution.RevisionId, cancellationToken) is { } revision)
+            {
+                revision.Sign(actor.Id, SignatureMeaning.ReceiptConfirmation);
+                await repositoryRevisions.UpdateAsync(revision, cancellationToken);
+            }
             await unitOfWork.SaveChangesAsync(cancellationToken);
 
             var employees = (await repositoryEmployees.GetAllAsync(cancellationToken)).ToDictionary(employee => employee.Id);

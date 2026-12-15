@@ -1,4 +1,7 @@
+using System.Security.Cryptography;
+using System.Text;
 using Harv.Edc.Domain.Common;
+using Harv.Edc.Domain.Compliance;
 using Harv.Edc.Domain.Employees;
 
 namespace Harv.Edc.Domain.Documents;
@@ -118,6 +121,19 @@ public sealed class Revision : AggregateRoot
         TransitionTo(RevisionStatus.Released, actorEmployeeId, RequiredReason(reason, "release"));
         ReleasedDate = DateTimeOffset.UtcNow;
         EffectiveDate = effectiveDate;
+        Sign(actorEmployeeId, SignatureMeaning.Release);
+    }
+
+    public string ComputeContentHash()
+    {
+        var material = string.Join('|', Id, ControlledDocumentId, RevisionNumber, FileReference, Metadata ?? "");
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(material)));
+    }
+
+    public void Sign(Guid? signedById, SignatureMeaning meaning)
+    {
+        if (signedById is null || signedById == Guid.Empty) return;
+        RaiseDomainEvent(new RevisionSigned(Id, ControlledDocumentId, signedById.Value, meaning, ComputeContentHash()));
     }
 
     internal void MarkReplaces(Guid previousReleasedRevisionId)

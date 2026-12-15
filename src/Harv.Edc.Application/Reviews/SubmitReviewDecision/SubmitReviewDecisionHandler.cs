@@ -4,6 +4,7 @@ using Harv.Edc.Application.Employees;
 using Harv.Edc.BuildingBlocks.Requests;
 using Harv.Edc.BuildingBlocks.Results;
 using Harv.Edc.Contracts.Reviews;
+using Harv.Edc.Domain.Compliance;
 using Harv.Edc.Domain.Documents;
 using Harv.Edc.Domain.Employees;
 using Harv.Edc.Domain.Reviews;
@@ -34,6 +35,9 @@ public sealed class SubmitReviewDecisionHandler(
                 return new Error.DomainRuleViolation("The current user is not linked to an employee.");
 
             graph.Review.SubmitDecision(actor.Id, input.Decision);
+            graph.Revision.Sign(actor.Id, input.Decision == ReviewDecision.Accepted
+                ? SignatureMeaning.ReviewAcceptance
+                : SignatureMeaning.ReviewRejection);
             if (graph.Review.Status == ReviewStatus.Completed)
                 graph.Revision.Approve(actor.Id);
             else if (graph.Review.Status == ReviewStatus.Rejected)

@@ -130,9 +130,10 @@ else
                             @if (_pendingTransition == "release")
                             {
                                 <MudDatePicker Label="@Language["EffectiveDate"]" @bind-Date="_effectiveDate" Disabled="@_busy" Clearable="true" />
+                                <MudCheckBox T="bool" @bind-Value="_signRelease" Label="@Language["SignRelease"]" Disabled="@_busy" Dense="true" />
                             }
                             <div class="mt-2 d-flex gap-2">
-                                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Disabled="@(_busy || string.IsNullOrWhiteSpace(_transitionReason))" OnClick="ConfirmTransitionAsync">@Language["ConfirmTransition"]</MudButton>
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Disabled="@(_busy || string.IsNullOrWhiteSpace(_transitionReason) || (_pendingTransition == "release" && !_signRelease))" OnClick="ConfirmTransitionAsync">@Language["ConfirmTransition"]</MudButton>
                                 <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" Disabled="@_busy" OnClick="() => _pendingTransition = null">@Language["Cancel"]</MudButton>
                             </div>
                         </MudPaper>
@@ -233,9 +234,10 @@ else
 
                                 @if (CanDecide(review))
                                 {
+                                    <MudCheckBox T="bool" @bind-Value="_signDecision" Label="@Language["SignDecision"]" Disabled="@_busy" Dense="true" />
                                     <div class="d-flex gap-2 mb-3">
-                                        <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small" Disabled="@_busy" OnClick="@(() => SubmitDecisionAsync(review, "Accepted"))">@Language["Accept"]</MudButton>
-                                        <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" Disabled="@_busy" OnClick="@(() => SubmitDecisionAsync(review, "Rejected"))">@Language["Reject"]</MudButton>
+                                        <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small" Disabled="@(_busy || !_signDecision)" OnClick="@(() => SubmitDecisionAsync(review, "Accepted"))">@Language["Accept"]</MudButton>
+                                        <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" Disabled="@(_busy || !_signDecision)" OnClick="@(() => SubmitDecisionAsync(review, "Rejected"))">@Language["Reject"]</MudButton>
                                     </div>
                                 }
 
@@ -385,7 +387,10 @@ else
                                                     }
                                                     else if (_myEmployeeId == recipient.EmployeeId)
                                                     {
-                                                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" Disabled="@_busy" OnClick="() => ConfirmReceiptAsync(distribution)">@Language["ConfirmReceipt"]</MudButton>
+                                                        <div class="d-flex align-center gap-2">
+                                                            <MudCheckBox T="bool" Value="@_signedReceipts.Contains(distribution.Id)" ValueChanged="@((bool value) => ToggleReceiptSignature(distribution.Id, value))" Label="@Language["SignReceipt"]" Disabled="@_busy" Dense="true" />
+                                                            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" Disabled="@(_busy || !_signedReceipts.Contains(distribution.Id))" OnClick="() => ConfirmReceiptAsync(distribution)">@Language["ConfirmReceipt"]</MudButton>
+                                                        </div>
                                                     }
                                                     else
                                                     {
@@ -460,6 +465,9 @@ else
     private string? _commentText, _commentAnchor;
     private ReviewCommentResult? _commentParent;
     private DateTime? _reviewDueDate;
+    private bool _signRelease;
+    private bool _signDecision;
+    private readonly HashSet<Guid> _signedReceipts = [];
 
     protected override void OnInitialized() => Language.Changed += OnLanguageChanged;
 
@@ -599,8 +607,11 @@ else
 
     private void ReplyTo(ReviewCommentResult comment) => _commentParent = comment;
 
-    private async Task SubmitDecisionAsync(ReviewResult review, string decision) =>
+    private async Task SubmitDecisionAsync(ReviewResult review, string decision)
+    {
+        _signDecision = false;
         await RunActionAsync(() => ReviewsClient.SubmitDecisionAsync(_revision!.DocumentId, review.RevisionId, review.Id, decision));
+    }
 
     private async Task AddCommentAsync(ReviewResult review)
     {
@@ -624,6 +635,7 @@ else
         _pendingTransition = transition;
         _transitionReason = null;
         _effectiveDate = null;
+        _signRelease = false;
         _lifecycleError = null;
     }
 
@@ -641,6 +653,7 @@ else
             _pendingTransition = null;
             _transitionReason = null;
             _effectiveDate = null;
+            _signRelease = false;
             await LoadAsync();
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -703,6 +716,12 @@ else
         }
     }
 
+    private void ToggleReceiptSignature(Guid distributionId, bool signed)
+    {
+        if (signed) _signedReceipts.Add(distributionId);
+        else _signedReceipts.Remove(distributionId);
+    }
+
     private async Task ConfirmReceiptAsync(DistributionResult distribution)
     {
         _busy = true;
@@ -710,6 +729,7 @@ else
         try
         {
             await DistributionsClient.ConfirmAsync(distribution.Id);
+            _signedReceipts.Remove(distribution.Id);
             await LoadAsync();
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
