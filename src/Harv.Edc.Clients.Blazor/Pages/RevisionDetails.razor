@@ -80,6 +80,31 @@ else
                     <dt>@Language["CreatedAt"]</dt><dd>@_revision.CreatedDate.LocalDateTime.ToString("g")</dd>
                     <dt>@Language["ReleasedAt"]</dt><dd>@(_revision.ReleasedDate?.LocalDateTime.ToString("g") ?? "—")</dd>
                 </dl>
+                @if (Session.HasPermission("documents.update"))
+                {
+                    <div class="d-flex gap-2 mt-4">
+                        @if (_revision.Status == "Approved")
+                        {
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Disabled="@_busy" OnClick="@(() => TransitionAsync("release"))">@Language["Release"]</MudButton>
+                        }
+                        @if (_revision.Status == "Released")
+                        {
+                            <MudButton Variant="Variant.Outlined" Color="Color.Warning" Size="Size.Small" Disabled="@_busy" OnClick="@(() => TransitionAsync("obsolete"))">@Language["Obsolete"]</MudButton>
+                        }
+                        @if (_revision.Status == "Obsolete")
+                        {
+                            <MudButton Variant="Variant.Outlined" Color="Color.Secondary" Size="Size.Small" Disabled="@_busy" OnClick="@(() => TransitionAsync("archive"))">@Language["Archive"]</MudButton>
+                        }
+                        @if (_revision.Status == "Draft")
+                        {
+                            <MudButton Variant="Variant.Outlined" Color="Color.Error" Size="Size.Small" Disabled="@_busy" OnClick="@(() => TransitionAsync("cancel"))">@Language["CancelRevision"]</MudButton>
+                        }
+                    </div>
+                }
+                @if (_lifecycleError is not null)
+                {
+                    <MudAlert Severity="Severity.Error" role="alert" Class="mt-3">@Language[_lifecycleError]</MudAlert>
+                }
             </MudPaper>
 
             @if (_canViewReviews)
@@ -261,6 +286,7 @@ else
     private string? _reviewsActionError;
     private string? _employeesError;
     private string? _formError;
+    private string? _lifecycleError;
     private string? _commentText;
 
     protected override void OnInitialized() => Language.Changed += OnLanguageChanged;
@@ -403,6 +429,25 @@ else
 
     private async Task CloseCommentAsync(ReviewResult review, ReviewCommentResult comment) =>
         await RunActionAsync(() => ReviewsClient.CloseCommentAsync(_revision!.DocumentId, review.RevisionId, review.Id, comment.Id, _closeStatuses[comment.Id].Value));
+
+    private async Task TransitionAsync(string transition)
+    {
+        _busy = true;
+        _lifecycleError = null;
+        try
+        {
+            await Client.TransitionAsync(Id, transition);
+            await LoadAsync();
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _lifecycleError = "RevisionActionFailed";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
 
     private async Task RunActionAsync(Func<Task> action)
     {

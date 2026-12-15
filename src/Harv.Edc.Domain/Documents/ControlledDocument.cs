@@ -40,6 +40,15 @@ public sealed class ControlledDocument : AggregateRoot
         return revision;
     }
 
+    public void ReleaseRevision(Guid revisionId, Guid? actorEmployeeId = null)
+    {
+        var revision = Revisions.FirstOrDefault(candidate => candidate.Id == revisionId)
+            ?? throw new DomainException("Revision does not belong to this document.");
+        revision.Release(actorEmployeeId);
+        foreach (var other in Revisions.Where(candidate => candidate.Id != revisionId && candidate.Status == RevisionStatus.Released))
+            other.Obsolete(actorEmployeeId);
+    }
+
     public void RemoveRevision(Revision revision, Guid? actorEmployeeId = null)
     {
         ArgumentNullException.ThrowIfNull(revision);

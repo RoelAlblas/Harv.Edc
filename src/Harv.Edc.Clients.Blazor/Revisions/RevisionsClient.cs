@@ -61,6 +61,13 @@ public sealed class RevisionsClient(HttpClient http)
     private static RevisionListRow ToRow(RevisionResult x) =>
         new(x.Id, x.DocumentId, x.DocumentNumber, x.DocumentTitle, x.DocumentOwnerId, x.RevisionNumber, x.Status, x.FileReference, x.Metadata, x.CreatedDate, x.ReleasedDate, x.ArchivedDate, x.OwnerId, x.OwnerDisplayName);
 
+    public async Task<RevisionListRow> TransitionAsync(Guid id, string transition, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.PostAsync($"api/revisions/{id}/{transition}", null, cancellationToken);
+        EnsureSuccess(response);
+        return ToRow(await ReadResultAsync(response, cancellationToken));
+    }
+
     public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
     {
         using var response = await http.DeleteAsync($"api/revisions/{id}", cancellationToken);

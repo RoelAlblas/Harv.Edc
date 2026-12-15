@@ -18,6 +18,10 @@ public static class RevisionEndpoints
         group.MapGet("/{id:guid}", Get).RequireAuthorization("documents.view");
         group.MapPatch("/{id:guid}", Patch).RequireAuthorization("documents.update");
         group.MapDelete("/{id:guid}", Delete).RequireAuthorization("documents.delete");
+        group.MapPost("/{id:guid}/release", Release).RequireAuthorization("documents.update");
+        group.MapPost("/{id:guid}/obsolete", Obsolete).RequireAuthorization("documents.update");
+        group.MapPost("/{id:guid}/archive", Archive).RequireAuthorization("documents.update");
+        group.MapPost("/{id:guid}/cancel", Cancel).RequireAuthorization("documents.update");
     }
 
     private static async Task<IResult> Create(
@@ -54,6 +58,50 @@ public static class RevisionEndpoints
         if (!AuthorizationPolicies.TryGetUserId(principal, out var userId))
             return TypedResults.Forbid();
         return (await handler.HandleAsync(request.ToInput(id, userId), cancellationToken)).ToOk();
+    }
+
+    private static async Task<IResult> Release(
+        Guid id,
+        ClaimsPrincipal principal,
+        IRequestHandler<ReleaseRevisionInput, Result<RevisionResult>> handler,
+        CancellationToken cancellationToken)
+    {
+        if (!AuthorizationPolicies.TryGetUserId(principal, out var userId))
+            return TypedResults.Forbid();
+        return (await handler.HandleAsync(new ReleaseRevisionInput(id, userId), cancellationToken)).ToOk();
+    }
+
+    private static async Task<IResult> Obsolete(
+        Guid id,
+        ClaimsPrincipal principal,
+        IRequestHandler<ObsoleteRevisionInput, Result<RevisionResult>> handler,
+        CancellationToken cancellationToken)
+    {
+        if (!AuthorizationPolicies.TryGetUserId(principal, out var userId))
+            return TypedResults.Forbid();
+        return (await handler.HandleAsync(new ObsoleteRevisionInput(id, userId), cancellationToken)).ToOk();
+    }
+
+    private static async Task<IResult> Archive(
+        Guid id,
+        ClaimsPrincipal principal,
+        IRequestHandler<ArchiveRevisionInput, Result<RevisionResult>> handler,
+        CancellationToken cancellationToken)
+    {
+        if (!AuthorizationPolicies.TryGetUserId(principal, out var userId))
+            return TypedResults.Forbid();
+        return (await handler.HandleAsync(new ArchiveRevisionInput(id, userId), cancellationToken)).ToOk();
+    }
+
+    private static async Task<IResult> Cancel(
+        Guid id,
+        ClaimsPrincipal principal,
+        IRequestHandler<CancelRevisionInput, Result<RevisionResult>> handler,
+        CancellationToken cancellationToken)
+    {
+        if (!AuthorizationPolicies.TryGetUserId(principal, out var userId))
+            return TypedResults.Forbid();
+        return (await handler.HandleAsync(new CancelRevisionInput(id, userId), cancellationToken)).ToOk();
     }
 
     private static async Task<IResult> Delete(
