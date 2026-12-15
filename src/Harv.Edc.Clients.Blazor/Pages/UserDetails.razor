@@ -1,15 +1,10 @@
 @page "/users/{Id:guid}"
 @implements IDisposable
 @inject Harv.Edc.Clients.Blazor.Users.UsersClient Client
-@inject Harv.Edc.Clients.Blazor.Employees.EmployeesClient EmployeesClient
-@inject Harv.Edc.Clients.Blazor.Projects.ProjectsClient ProjectsClient
 @inject Harv.Edc.Clients.Blazor.Authentication.LoginSession Session
 @inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
 @inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
 @using Harv.Edc.Clients.Blazor.Users
-@using Harv.Edc.Clients.Blazor.Employees
-@using Harv.Edc.Clients.Blazor.Projects
-@using Harv.Edc.Clients.Blazor.Components
 
 <PageTitle>@Language["UserDetails"] - @Branding.CompanyName</PageTitle>
 
@@ -49,11 +44,6 @@ else
                         </dl>
                     </MudPaper>
                 </div>
-                <div class="project-details-relations">
-                    <MudPaper Class="pa-2" Elevation="1">
-                        <RelationsMenu Relations="_relations" />
-                    </MudPaper>
-                </div>
             </div>
         }
     </div>
@@ -63,8 +53,6 @@ else
     [Parameter] public Guid Id { get; set; }
 
     private UserRow? _user;
-    private List<ProjectRow> _projects = [];
-    private List<RelationsMenu.RelationDefinition> _relations = [];
     private string? _error;
     private bool _loading = true;
     private bool _disposed;
@@ -91,30 +79,6 @@ else
         try
         {
             _user = await Client.GetAsync(Id);
-            _projects = [];
-            _relations = [];
-            if (Session.HasPermission("projects.view"))
-            {
-                var employee = await EmployeesClient.GetByUserIdAsync(Id);
-                if (employee is not null)
-                {
-                    var page = await ProjectsClient.LoadPageAsync(new ProjectQuery(1, 1000, OwnerId: employee.Id));
-                    _projects = page.Projects.ToList();
-                }
-                _relations.Add(new RelationsMenu.RelationDefinition
-                {
-                    Label = Language["Projects"],
-                    Icon = Icons.Material.Filled.Folder,
-                    Count = _projects.Count,
-                    Items = _projects.Cast<object>().ToList(),
-                    Columns =
-                    [
-                        new() { Title = "", Value = _ => "", Link = item => $"/projects/{((ProjectRow)item).Id}" },
-                        new() { Title = Language["ProjectNumber"], Value = item => ((ProjectRow)item).ProjectNumber },
-                        new() { Title = Language["Name"], Value = item => ((ProjectRow)item).Name }
-                    ]
-                });
-            }
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

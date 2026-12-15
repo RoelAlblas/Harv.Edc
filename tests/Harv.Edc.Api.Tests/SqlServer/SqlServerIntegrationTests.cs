@@ -6,6 +6,7 @@ using Harv.Edc.Domain.Users;
 using Harv.Edc.Infrastructure.Auth;
 using Harv.Edc.Infrastructure.Email;
 using Harv.Edc.Infrastructure.Persistence;
+using Harv.Edc.Infrastructure.Outbox;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -46,7 +47,7 @@ public sealed class SqlServerIntegrationTests
         second.Users.Add(new User("existing", "dup@example.test", "Existing"));
         await second.SaveChangesAsync();
         second.Users.Add(new User("third", "dup@example.test", "Third"));
-        var unitOfWork = new UnitOfWork(second, new DomainEventDispatcher([]));
+        var unitOfWork = new UnitOfWork(second, new DomainEventDispatcher([]), new OutboxSerializer());
         await Assert.ThrowsAsync<Harv.Edc.Application.Exceptions.ResourceConflictException>(
             () => unitOfWork.SaveChangesAsync());
     }
@@ -144,7 +145,7 @@ public sealed class SqlServerIntegrationTests
             new StubCompanyNameProvider(),
             new StubSettingsStore(),
             Options.Create(new EmailThemeOptions()),
-            new UnitOfWork(context, new DomainEventDispatcher([])));
+            new UnitOfWork(context, new DomainEventDispatcher([]), new OutboxSerializer()));
     }
 
     private sealed class StubTokenIssuer : ITokenIssuer

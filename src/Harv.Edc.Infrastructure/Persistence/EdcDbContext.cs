@@ -1,3 +1,4 @@
+using Harv.Edc.Domain.Common;
 using Harv.Edc.Domain.Distributions;
 using Harv.Edc.Domain.Employees;
 using Harv.Edc.Domain.Projects;
@@ -25,6 +26,7 @@ public sealed class EdcDbContext(DbContextOptions<EdcDbContext> options) : DbCon
     public DbSet<Review> Reviews => Set<Review>();
     public DbSet<Distribution> Distributions => Set<Distribution>();
     public DbSet<AuditRecord> AuditRecords => Set<AuditRecord>();
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

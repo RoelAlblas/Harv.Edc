@@ -2,6 +2,7 @@ using Harv.Edc.Application;
 using Harv.Edc.Application.Abstractions;
 using Harv.Edc.Domain.Projects;
 using Harv.Edc.Infrastructure.Persistence;
+using Harv.Edc.Infrastructure.Outbox;
 using Microsoft.EntityFrameworkCore;
 
 namespace Harv.Edc.Api.Tests;
@@ -15,7 +16,7 @@ public sealed class DomainEventTests
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
         await using var db = new EdcDbContext(options);
         var handler = new CaptureHandler(options);
-        var unit = new UnitOfWork(db, new DomainEventDispatcher([handler]));
+        var unit = new UnitOfWork(db, new DomainEventDispatcher([handler]), new OutboxSerializer());
         var project = new Project("P-1", "Name", "Description");
         db.Projects.Add(project);
 
@@ -32,7 +33,7 @@ public sealed class DomainEventTests
         var options = new DbContextOptionsBuilder<EdcDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
         await using var db = new EdcDbContext(options);
-        var unit = new UnitOfWork(db, new DomainEventDispatcher([new FailingHandler()]));
+        var unit = new UnitOfWork(db, new DomainEventDispatcher([new FailingHandler()]), new OutboxSerializer());
         var project = new Project("P-2", "Name", "Description");
         db.Projects.Add(project);
 
@@ -49,7 +50,7 @@ public sealed class DomainEventTests
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
         await using var db = new EdcDbContext(options);
         var handler = new CaptureHandler(options);
-        var unit = new UnitOfWork(db, new DomainEventDispatcher([handler]));
+        var unit = new UnitOfWork(db, new DomainEventDispatcher([handler]), new OutboxSerializer());
         var project = new Project("P-3", "Name", "Description");
         db.Projects.Add(project);
         using var cancellation = new CancellationTokenSource();

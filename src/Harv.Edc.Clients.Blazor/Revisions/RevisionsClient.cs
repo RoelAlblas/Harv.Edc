@@ -16,15 +16,20 @@ public sealed record RevisionListRow(
     string Status,
     string FileReference,
     string? Metadata,
+    string? ChangeReason,
+    string? CancelledReason,
     DateTimeOffset CreatedDate,
     DateTimeOffset? ReleasedDate,
+    DateTimeOffset? EffectiveDate,
     DateTimeOffset? ArchivedDate,
     Guid? OwnerId,
-    string? OwnerDisplayName);
+    string? OwnerDisplayName,
+    DateTimeOffset? ObsoletedDate = null,
+    Guid? ReplacesRevisionId = null);
 
-public sealed record RevisionRequest(Guid DocumentId, string RevisionNumber, string FileReference, Guid? OwnerId);
-public sealed record RevisionPatchRequest(string? RevisionNumber, string? FileReference, string? Metadata, Guid? OwnerId);
-public sealed record RevisionTransitionRequest(string Reason);
+public sealed record RevisionRequest(Guid DocumentId, string RevisionNumber, string FileReference, Guid? OwnerId, string? ChangeReason = null);
+public sealed record RevisionPatchRequest(string? RevisionNumber, string? FileReference, string? Metadata, Guid? OwnerId, string? ChangeReason = null);
+public sealed record RevisionTransitionRequest(string Reason, DateTimeOffset? EffectiveDate = null);
 
 public sealed class RevisionsClient(HttpClient http)
 {
@@ -60,11 +65,11 @@ public sealed class RevisionsClient(HttpClient http)
         await response.Content.ReadFromJsonAsync(Json.RevisionResult, cancellationToken) ?? throw new JsonException("The API returned an empty response.");
 
     private static RevisionListRow ToRow(RevisionResult x) =>
-        new(x.Id, x.DocumentId, x.DocumentNumber, x.DocumentTitle, x.DocumentOwnerId, x.RevisionNumber, x.Status, x.FileReference, x.Metadata, x.CreatedDate, x.ReleasedDate, x.ArchivedDate, x.OwnerId, x.OwnerDisplayName);
+        new(x.Id, x.DocumentId, x.DocumentNumber, x.DocumentTitle, x.DocumentOwnerId, x.RevisionNumber, x.Status, x.FileReference, x.Metadata, x.ChangeReason, x.CancelledReason, x.CreatedDate, x.ReleasedDate, x.EffectiveDate, x.ArchivedDate, x.OwnerId, x.OwnerDisplayName, x.ObsoletedDate, x.ReplacesRevisionId);
 
-    public async Task<RevisionListRow> TransitionAsync(Guid id, string transition, string reason, CancellationToken cancellationToken = default)
+    public async Task<RevisionListRow> TransitionAsync(Guid id, string transition, string reason, DateTimeOffset? effectiveDate = null, CancellationToken cancellationToken = default)
     {
-        using var response = await http.PostAsJsonAsync($"api/revisions/{id}/{transition}", new RevisionTransitionRequest(reason), Json.RevisionTransitionRequest, cancellationToken);
+        using var response = await http.PostAsJsonAsync($"api/revisions/{id}/{transition}", new RevisionTransitionRequest(reason, effectiveDate), Json.RevisionTransitionRequest, cancellationToken);
         EnsureSuccess(response);
         return ToRow(await ReadResultAsync(response, cancellationToken));
     }

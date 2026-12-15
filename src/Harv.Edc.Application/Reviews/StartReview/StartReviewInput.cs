@@ -8,4 +8,5 @@ public sealed record StartReviewInput(
     Guid DocumentId,
     Guid RevisionId,
     IReadOnlyList<Guid> ReviewerEmployeeIds,
-    Guid ActorUserId) : IRequest<Result<ReviewResult>>;
+    Guid ActorUserId,
+    DateTimeOffset? DueDate = null) : IRequest<Result<ReviewResult>>;

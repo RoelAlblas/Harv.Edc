@@ -15,7 +15,9 @@ public sealed record ReviewCommentResult(
     DateTimeOffset CreatedDate,
     DateTimeOffset? ClosedDate,
     Guid? ClosedById,
-    string? ClosedByName);
+    string? ClosedByName,
+    string? Anchor,
+    Guid? ParentCommentId);
 
 public sealed record ReviewResult(
     Guid Id,
@@ -25,6 +27,7 @@ public sealed record ReviewResult(
     string? StartedByName,
     DateTimeOffset StartedDate,
     DateTimeOffset? CompletedDate,
+    DateTimeOffset? DueDate,
     IReadOnlyList<ReviewerResult> Reviewers,
     IReadOnlyList<ReviewCommentResult> Comments);
 

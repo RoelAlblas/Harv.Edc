@@ -6,8 +6,8 @@ using Harv.Edc.Contracts.Reviews;
 
 namespace Harv.Edc.Clients.Blazor.Reviews;
 
-public sealed record StartReviewRequest(IReadOnlyList<Guid> ReviewerEmployeeIds);
-public sealed record AddCommentRequest(string Text);
+public sealed record StartReviewRequest(IReadOnlyList<Guid> ReviewerEmployeeIds, DateTimeOffset? DueDate = null);
+public sealed record AddCommentRequest(string Text, string? Anchor = null, Guid? ParentCommentId = null);
 public sealed record CloseCommentRequest(string Status);
 public sealed record SubmitDecisionRequest(string Decision);
 
@@ -23,16 +23,16 @@ public sealed class ReviewsClient(HttpClient http)
         return result.Reviews;
     }
 
-    public async Task<ReviewResult> StartAsync(Guid documentId, Guid revisionId, IReadOnlyList<Guid> reviewerIds, CancellationToken cancellationToken = default)
+    public async Task<ReviewResult> StartAsync(Guid documentId, Guid revisionId, IReadOnlyList<Guid> reviewerIds, DateTimeOffset? dueDate = null, CancellationToken cancellationToken = default)
     {
-        using var response = await http.PostAsJsonAsync(Url(documentId, revisionId), new StartReviewRequest(reviewerIds), Json.StartReviewRequest, cancellationToken);
+        using var response = await http.PostAsJsonAsync(Url(documentId, revisionId), new StartReviewRequest(reviewerIds, dueDate), Json.StartReviewRequest, cancellationToken);
         EnsureSuccess(response);
         return await response.Content.ReadFromJsonAsync(Json.ReviewResult, cancellationToken) ?? throw new JsonException("The API returned an empty response.");
     }
 
-    public async Task<ReviewCommentResult> AddCommentAsync(Guid documentId, Guid revisionId, Guid reviewId, string text, CancellationToken cancellationToken = default)
+    public async Task<ReviewCommentResult> AddCommentAsync(Guid documentId, Guid revisionId, Guid reviewId, string text, string? anchor = null, Guid? parentCommentId = null, CancellationToken cancellationToken = default)
     {
-        using var response = await http.PostAsJsonAsync($"{Url(documentId, revisionId)}/{reviewId}/comments", new AddCommentRequest(text), Json.AddCommentRequest, cancellationToken);
+        using var response = await http.PostAsJsonAsync($"{Url(documentId, revisionId)}/{reviewId}/comments", new AddCommentRequest(text, anchor, parentCommentId), Json.AddCommentRequest, cancellationToken);
         EnsureSuccess(response);
         return await response.Content.ReadFromJsonAsync(Json.ReviewCommentResult, cancellationToken) ?? throw new JsonException("The API returned an empty response.");
     }

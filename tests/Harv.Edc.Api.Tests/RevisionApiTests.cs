@@ -331,3 +331,109 @@ public sealed class RevisionApiTests
         Assert.All(filteredResult.Records, r => Assert.Equal(documentId, r.SubjectId));
     }
 }
+
+public sealed class RevisionDetailApiTests
+{
+    private static async Task AuthorizeAsync(HttpClient client, ProjectApiFactory factory, params string[] permissions)
+    {
+        var issuer = factory.Services.GetRequiredService<ITokenIssuer>();
+        var token = await issuer.CreateTokenAsync(Guid.NewGuid(), "user", "user@example.test", [], permissions, CancellationToken.None);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.Token);
+    }
+
+    [Fact]
+    public async Task CreateAndRelease_CarryChangeReasonCancelledReasonAndEffectiveDate()
+    {
+        using var factory = new ProjectApiFactory();
+        using var client = factory.CreateClient();
+        await AuthorizeAsync(client, factory, "documents.view", "documents.create", "documents.update");
+
+        var project = new Project("P-1", "Project one", "Description");
+        await factory.Projects.AddAsync(project);
+        using var docResponse = await client.PostAsJsonAsync("/api/documents", new
+        {
+            documentNumber = "D-9",
+            title = "External document",
+            classification = "Internal",
+            projectId = project.Id,
+            origin = "Supplier ACME"
+        });
+        Assert.Equal(HttpStatusCode.Created, docResponse.StatusCode);
+        var document = await docResponse.Content.ReadFromJsonAsync<CreateDocumentResult>();
+        Assert.NotNull(document);
+        Assert.Equal("Supplier ACME", document.Origin);
+
+        using var createResponse = await client.PostAsJsonAsync("/api/revisions", new
+        {
+            documentId = document.Id,
+            revisionNumber = "A",
+            fileReference = "files/a",
+            changeReason = "Adopted from supplier revision 3"
+        });
+        Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
+        var created = await createResponse.Content.ReadFromJsonAsync<RevisionResult>();
+        Assert.NotNull(created);
+        Assert.Equal("Adopted from supplier revision 3", created.ChangeReason);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<Harv.Edc.Infrastructure.Persistence.EdcDbContext>();
+            var revision = await db.Revisions.FindAsync(created.Id);
+            Assert.NotNull(revision);
+            revision.StartReview();
+            revision.Approve();
+            await db.SaveChangesAsync();
+        }
+
+        var effective = new DateTimeOffset(2027, 2, 1, 0, 0, 0, TimeSpan.Zero);
+        using var releaseResponse = await client.PostAsJsonAsync($"/api/revisions/{created.Id}/release", new
+        {
+            reason = "ready for use",
+            effectiveDate = effective
+        });
+        Assert.Equal(HttpStatusCode.OK, releaseResponse.StatusCode);
+        var released = await releaseResponse.Content.ReadFromJsonAsync<RevisionResult>();
+        Assert.NotNull(released);
+        Assert.Equal("Released", released.Status);
+        Assert.Equal(effective, released.EffectiveDate);
+    }
+
+    [Fact]
+    public async Task Cancel_StoresCancelledReason()
+    {
+        using var factory = new ProjectApiFactory();
+        using var client = factory.CreateClient();
+        await AuthorizeAsync(client, factory, "documents.view", "documents.create", "documents.update");
+
+        var project = new Project("P-1", "Project one", "Description");
+        await factory.Projects.AddAsync(project);
+        using var docResponse = await client.PostAsJsonAsync("/api/documents", new
+        {
+            documentNumber = "D-10",
+            title = "Document",
+            classification = "Internal",
+            projectId = project.Id
+        });
+        var document = await docResponse.Content.ReadFromJsonAsync<CreateDocumentResult>();
+        Assert.NotNull(document);
+
+        using var createResponse = await client.PostAsJsonAsync("/api/revisions", new
+        {
+            documentId = document.Id,
+            revisionNumber = "A",
+            fileReference = "files/a"
+        });
+        var created = await createResponse.Content.ReadFromJsonAsync<RevisionResult>();
+        Assert.NotNull(created);
+
+        using var cancelResponse = await client.PostAsJsonAsync($"/api/revisions/{created.Id}/cancel", new
+        {
+            reason = "no longer needed"
+        });
+        Assert.Equal(HttpStatusCode.OK, cancelResponse.StatusCode);
+        var cancelled = await cancelResponse.Content.ReadFromJsonAsync<RevisionResult>();
+        Assert.NotNull(cancelled);
+        Assert.Equal("Cancelled", cancelled.Status);
+        Assert.Equal("no longer needed", cancelled.CancelledReason);
+    }
+}

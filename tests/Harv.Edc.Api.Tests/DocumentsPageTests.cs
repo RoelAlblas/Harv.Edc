@@ -46,7 +46,10 @@ public sealed class DocumentsPageTests : BunitContext, IAsyncLifetime
         var inputs = page.FindAll("form input");
         inputs[0].Change("D-1");
         inputs[1].Change("Document title");
-        inputs[2].Change("Internal");
+        var classification = page.FindComponent<MudSelect<string>>();
+        await page.InvokeAsync(() => classification.Instance.OpenMenu());
+        popovers.WaitForAssertion(() => Assert.Contains("Internal", popovers.Markup));
+        popovers.FindAll(".mud-list-item").Single(item => item.TextContent.Trim() == "Internal").Click();
         page.Find("form").Submit();
         page.WaitForAssertion(() => Assert.Contains("Complete all required fields", page.Markup));
         Assert.Null(_handler.CreatedProjectId);

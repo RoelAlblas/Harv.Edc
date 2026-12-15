@@ -40,6 +40,10 @@ else
                             <dt>@Language["DocumentNumber"]</dt><dd>@_document.DocumentNumber</dd>
                             <dt>@Language["Title"]</dt><dd>@_document.Title</dd>
                             <dt>@Language["Classification"]</dt><dd>@_document.Classification</dd>
+                            <dt>@Language["Origin"]</dt><dd>@_document.Origin</dd>
+                            <dt>@Language["Status"]</dt><dd>@Language[$"DocumentStatus_{_document.Status}"]</dd>
+                            <dt>@Language["NextReviewDate"]</dt><dd>@(_document.NextReviewDate?.LocalDateTime.ToString("d") ?? "—")</dd>
+                            <dt>@Language["RetentionDays"]</dt><dd>@(_document.RetentionDays?.ToString() ?? "—")</dd>
                             <dt>@Language["Project"]</dt><dd>@_document.ProjectNumber - @_document.ProjectName</dd>
                             <dt>@Language["Owner"]</dt>
                             <dd>
@@ -61,6 +65,28 @@ else
                             </dd>
                             <dt>@Language["RevisionCount"]</dt><dd>@_document.RevisionCount</dd>
                         </dl>
+                        @if (Session.HasPermission("documents.update"))
+                        {
+                            @if (_transitionError is not null) { <MudAlert Severity="Severity.Error" role="alert" Class="mb-3">@Language[_transitionError]</MudAlert> }
+                            @if (_confirmingTransition is not null)
+                            {
+                                <div class="administration-fields mb-3">
+                                    <MudTextField T="string" Label="@Language["TransitionReason"]" @bind-Value="_transitionReason" Disabled="@_busy" />
+                                </div>
+                                <div class="administration-actions mb-3">
+                                    <MudButton Variant="Variant.Filled" Color="Color.Warning" Disabled="@_busy" OnClick="ConfirmTransitionAsync">@Language[_confirmingTransition]</MudButton>
+                                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="@_busy" OnClick="() => _confirmingTransition = null">@Language["Cancel"]</MudButton>
+                                </div>
+                            }
+                            else if (_document.Status == "Withdrawn")
+                            {
+                                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="@_busy" OnClick='() => _confirmingTransition = "Reactivate"'>@Language["Reactivate"]</MudButton>
+                            }
+                            else
+                            {
+                                <MudButton Variant="Variant.Outlined" Color="Color.Warning" Disabled="@_busy" OnClick='() => _confirmingTransition = "Withdraw"'>@Language["Withdraw"]</MudButton>
+                            }
+                        }
                     </MudPaper>
                 </div>
                 <div class="project-details-relations">
@@ -78,9 +104,9 @@ else
 
     private DocumentRow? _document;
     private List<RelationsMenu.RelationDefinition> _relations = [];
-    private string? _error;
+    private string? _error, _transitionError, _confirmingTransition, _transitionReason;
     private bool _loading = true;
-    private bool _disposed;
+    private bool _busy, _disposed;
 
     protected override void OnInitialized() => Language.Changed += OnLanguageChanged;
 
@@ -131,6 +157,32 @@ else
         finally
         {
             _loading = false;
+        }
+    }
+
+    private async Task ConfirmTransitionAsync()
+    {
+        if (_busy || _confirmingTransition is null || _document is null) return;
+        _busy = true;
+        _transitionError = null;
+        try
+        {
+            var reason = string.IsNullOrWhiteSpace(_transitionReason) ? null : _transitionReason;
+            if (_confirmingTransition == "Withdraw")
+                await Client.WithdrawAsync(_document.Id, reason);
+            else
+                await Client.ReactivateAsync(_document.Id, reason);
+            _confirmingTransition = null;
+            _transitionReason = null;
+            await LoadAsync();
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _transitionError = "DocumentTransitionFailed";
+        }
+        finally
+        {
+            _busy = false;
         }
     }
 }

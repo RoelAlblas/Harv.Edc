@@ -39,9 +39,9 @@ public sealed class CreateDocumentHandler(
             }
 
             var actor = await EmployeeLookup.FindByUserAsync(repositoryEmployees, input.ActorUserId, cancellationToken);
-            var document = new ControlledDocument(input.DocumentNumber, input.Title, input.Classification, project, owner, actor?.Id);
+            var document = new ControlledDocument(input.DocumentNumber, input.Title, input.Classification, project, owner, actor?.Id, input.Origin);
             await repositoryDocuments.AddAsync(document, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
-            return Result<CreateDocumentResult>.Ok(new CreateDocumentResult(document.Id, document.DocumentNumber, document.Title, document.Classification, document.ProjectId, document.OwnerId));
+            return Result<CreateDocumentResult>.Ok(new CreateDocumentResult(document.Id, document.DocumentNumber, document.Title, document.Classification, document.Origin, document.ProjectId, document.OwnerId));
         });
 }

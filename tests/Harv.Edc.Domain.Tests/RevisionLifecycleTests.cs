@@ -146,3 +146,82 @@ public sealed class RevisionLifecycleTests
         Assert.Null(updated.PreviousMetadata);
     }
 }
+
+public sealed class RevisionDetailTests
+{
+    private static ControlledDocument NewDocument()
+    {
+        var project = new Project("P-1", "Project", "Description");
+        return new ControlledDocument("D-1", "Document", "Internal", project);
+    }
+
+    [Fact]
+    public void AddRevision_StoresChangeReason()
+    {
+        var document = NewDocument();
+
+        var revision = document.AddRevision("B", "files/b", changeReason: "Updated for new regulation");
+
+        Assert.Equal("Updated for new regulation", revision.ChangeReason);
+    }
+
+    [Fact]
+    public void Patch_ChangeReason_UpdatesValueAndAuditsBeforeAfter()
+    {
+        var document = NewDocument();
+        var revision = document.AddRevision("B", "files/b", changeReason: "initial reason");
+
+        revision.Patch(null, null, null, changeReason: "better reason");
+
+        Assert.Equal("better reason", revision.ChangeReason);
+        var updated = Assert.IsType<RevisionUpdated>(
+            Assert.Single(revision.DomainEvents, e => e is RevisionUpdated));
+        Assert.Equal("initial reason", updated.PreviousChangeReason);
+        Assert.Equal("better reason", updated.ChangeReason);
+    }
+
+    [Fact]
+    public void Cancel_StoresCancelledReason()
+    {
+        var document = NewDocument();
+        var revision = document.AddRevision("B", "files/b");
+
+        revision.Cancel("superseded by scope change");
+
+        Assert.Equal(RevisionStatus.Cancelled, revision.Status);
+        Assert.Equal("superseded by scope change", revision.CancelledReason);
+    }
+
+    [Fact]
+    public void Release_StoresEffectiveDate()
+    {
+        var document = NewDocument();
+        var revision = document.AddRevision("B", "files/b");
+        revision.StartReview();
+        revision.Approve();
+        var effective = new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+        document.ReleaseRevision(revision.Id, "approved for use", effectiveDate: effective);
+
+        Assert.Equal(RevisionStatus.Released, revision.Status);
+        Assert.Equal(effective, revision.EffectiveDate);
+    }
+
+    [Fact]
+    public void Document_OriginDefaultsToInternal_AndPatchUpdatesIt()
+    {
+        var project = new Project("P-1", "Project", "Description");
+        var document = new ControlledDocument("D-1", "Document", "Internal", project);
+        Assert.Equal("Internal", document.Origin);
+
+        var external = new ControlledDocument("D-2", "External doc", "Internal", project, origin: "Supplier ACME");
+        Assert.Equal("Supplier ACME", external.Origin);
+
+        document.Patch(null, null, null, origin: "Customer-provided");
+        Assert.Equal("Customer-provided", document.Origin);
+        var updated = Assert.IsType<DocumentUpdated>(
+            Assert.Single(document.DomainEvents, e => e is DocumentUpdated));
+        Assert.Equal("Internal", updated.PreviousOrigin);
+        Assert.Equal("Customer-provided", updated.Origin);
+    }
+}

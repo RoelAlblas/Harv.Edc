@@ -35,12 +35,16 @@ public sealed class ListDocumentsHandler(
             d.DocumentNumber,
             d.Title,
             d.Classification,
+            d.Origin,
             d.ProjectId,
             d.Project.ProjectNumber,
             d.Project.Name,
             d.Revisions.Count,
             d.OwnerId,
-            d.OwnerId is { } id && ownerNames.TryGetValue(id, out var name) ? name : null)).ToArray();
+            d.OwnerId is { } id && ownerNames.TryGetValue(id, out var name) ? name : null,
+            d.Status.ToString(),
+            d.NextReviewDate,
+            d.RetentionDays)).ToArray();
 
         return Result<ListDocumentsResult>.Ok(new ListDocumentsResult(results));
     }

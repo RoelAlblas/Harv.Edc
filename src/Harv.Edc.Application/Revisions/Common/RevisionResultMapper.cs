@@ -15,9 +15,14 @@ internal static class RevisionResultMapper
             revision.Status.ToString(),
             revision.FileReference,
             revision.Metadata,
+            revision.ChangeReason,
+            revision.CancelledReason,
             revision.CreatedDate,
             revision.ReleasedDate,
+            revision.EffectiveDate,
             revision.ArchivedDate,
+            revision.ObsoletedDate,
+            revision.ReplacesRevisionId,
             revision.OwnerId,
             ownerDisplayName);
 }

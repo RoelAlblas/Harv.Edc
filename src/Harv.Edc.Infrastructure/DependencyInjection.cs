@@ -1,7 +1,9 @@
 using Harv.Edc.Application.Abstractions;
 using Harv.Edc.Infrastructure.Auth;
 using Harv.Edc.Infrastructure.Email;
+using Harv.Edc.Infrastructure.Outbox;
 using Harv.Edc.Infrastructure.Persistence;
+using Harv.Edc.Infrastructure.Retention;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -64,6 +66,9 @@ public static class DependencyInjection
         services.AddScoped(typeof(IRepository<>), typeof(GenericRepository<>));
         services.AddScoped(typeof(IPagedReader<>), typeof(GenericRepository<>));
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddSingleton<IOutboxSerializer, OutboxSerializer>();
+        services.AddHostedService<OutboxProcessor>();
+        services.AddHostedService<RetentionSweepService>();
 
         return services;
     }

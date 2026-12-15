@@ -179,6 +179,9 @@ Review Status
 
 # Approval Context
 
+> **Status:** not implemented. The review decision currently acts as approval;
+> see [ADR-045](adr/ADR-045-review-decision-acts-as-approval.md).
+
 ## Purpose
 
 Provide formal approval of documents.

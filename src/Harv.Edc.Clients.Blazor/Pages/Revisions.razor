@@ -63,6 +63,7 @@ else
                         <MudTextField T="string" Label="@Language["RevisionNumber"]" @bind-Value="_revisionNumber" Required="true" Disabled="@_busy" />
                         <MudTextField T="string" Label="@Language["FileReference"]" @bind-Value="_fileReference" Required="true" Disabled="@_busy" />
                         <MudTextField T="string" Label="@Language["Metadata"]" @bind-Value="_metadata" Disabled="@_busy" />
+                        <MudTextField T="string" Label="@Language["ChangeReason"]" @bind-Value="_changeReason" Disabled="@_busy" />
                         <MudSelect T="Guid?" Label="@Language["Owner"]" @bind-Value="_ownerId" Disabled="@(_busy || _employeesError is not null)" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter">
                             @foreach (var employee in _employees)
                             {
@@ -133,7 +134,8 @@ else
     private bool _busy, _editing, _disposed, _loadingDocuments;
     private bool _focusEditor, _focusPage;
     private Guid? _id, _documentId, _ownerId, _originalOwnerId;
-    private string _documentDisplay = "", _revisionNumber = "", _fileReference = "", _metadata = "";
+    private string _documentDisplay = "", _revisionNumber = "", _fileReference = "", _metadata = "", _changeReason = "";
+    private string? _originalChangeReason;
     private ElementReference _pageHeading, _editorHeading;
     private Dictionary<string, object> GridAttributes => new() { ["aria-label"] = Language["Revisions"] };
     private string RowActionLabel(string action, RevisionListRow row) => $"{Language[action]}: {row.DocumentNumber} - {row.RevisionNumber}";
@@ -222,8 +224,8 @@ else
 
     private Task ReloadAsync() => LoadAsync();
 
-    private void BeginCreate() { _id = null; _documentId = null; _ownerId = _originalOwnerId = null; _documentDisplay = _revisionNumber = _fileReference = _metadata = ""; _formError = null; _editing = _focusEditor = true; }
-    private void BeginEdit(RevisionListRow row) { _id = row.Id; _documentId = row.DocumentId; _ownerId = _originalOwnerId = row.OwnerId; _documentDisplay = $"{row.DocumentNumber} - {row.DocumentTitle}"; _revisionNumber = row.RevisionNumber; _fileReference = row.FileReference; _metadata = row.Metadata ?? ""; _formError = null; _editing = _focusEditor = true; }
+    private void BeginCreate() { _id = null; _documentId = null; _ownerId = _originalOwnerId = null; _originalChangeReason = null; _documentDisplay = _revisionNumber = _fileReference = _metadata = _changeReason = ""; _formError = null; _editing = _focusEditor = true; }
+    private void BeginEdit(RevisionListRow row) { _id = row.Id; _documentId = row.DocumentId; _ownerId = _originalOwnerId = row.OwnerId; _originalChangeReason = row.ChangeReason; _documentDisplay = $"{row.DocumentNumber} - {row.DocumentTitle}"; _revisionNumber = row.RevisionNumber; _fileReference = row.FileReference; _metadata = row.Metadata ?? ""; _changeReason = row.ChangeReason ?? ""; _formError = null; _editing = _focusEditor = true; }
     private void CancelEdit() { _editing = false; _focusEditor = false; _focusPage = true; }
 
     private async Task SaveAsync()
@@ -238,14 +240,16 @@ else
         {
             if (_id is null)
             {
-                await Client.CreateAsync(new RevisionRequest(_documentId!.Value, _revisionNumber, _fileReference, _ownerId));
+                await Client.CreateAsync(new RevisionRequest(_documentId!.Value, _revisionNumber, _fileReference, _ownerId,
+                    string.IsNullOrWhiteSpace(_changeReason) ? null : _changeReason));
             }
             else
             {
                 await Client.UpdateAsync(_id.Value, new RevisionPatchRequest(
                     _revisionNumber, _fileReference,
                     string.IsNullOrWhiteSpace(_metadata) ? "" : _metadata,
-                    _ownerId != _originalOwnerId ? _ownerId : null));
+                    _ownerId != _originalOwnerId ? _ownerId : null,
+                    _changeReason != (_originalChangeReason ?? "") ? _changeReason : null));
             }
             CancelEdit();
             await LoadAsync();

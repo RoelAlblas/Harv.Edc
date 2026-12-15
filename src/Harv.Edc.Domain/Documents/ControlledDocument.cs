@@ -9,6 +9,10 @@ public sealed class ControlledDocument : AggregateRoot
     public string DocumentNumber { get; private set; } = string.Empty;
     public string Title { get; private set; } = string.Empty;
     public string Classification { get; private set; } = string.Empty;
+    public string Origin { get; private set; } = "Internal";
+    public DocumentStatus Status { get; private set; }
+    public DateTimeOffset? NextReviewDate { get; private set; }
+    public int? RetentionDays { get; private set; }
     public Project Project { get; private set; } = null!;
     public Guid ProjectId { get; private set; }
     public Employee? Owner { get; private set; }
@@ -17,11 +21,13 @@ public sealed class ControlledDocument : AggregateRoot
 
     private ControlledDocument() { }
 
-    public ControlledDocument(string documentNumber, string title, string classification, Project project, Employee? owner = null, Guid? actorEmployeeId = null)
+    public ControlledDocument(string documentNumber, string title, string classification, Project project, Employee? owner = null, Guid? actorEmployeeId = null, string? origin = null)
     {
         DocumentNumber = Required(documentNumber, "Document number");
         Title = Required(title, "Document title");
-        Classification = Required(classification, "Document classification");
+        Classification = RequireValidClassification(classification);
+        if (!string.IsNullOrWhiteSpace(origin))
+            Origin = origin.Trim();
         Project = project ?? throw new ArgumentNullException(nameof(project));
         ProjectId = project.Id;
         Owner = owner;
@@ -29,24 +35,29 @@ public sealed class ControlledDocument : AggregateRoot
         RaiseDomainEvent(new DocumentCreated(Id, actorEmployeeId));
     }
 
-    public Revision AddRevision(string revisionNumber, string fileReference, Employee? owner = null, Guid? actorEmployeeId = null)
+    public Revision AddRevision(string revisionNumber, string fileReference, Employee? owner = null, Guid? actorEmployeeId = null, string? changeReason = null)
     {
+        if (Status == DocumentStatus.Withdrawn)
+            throw new DomainException($"Cannot add revisions to a withdrawn document {DocumentNumber}.");
         if (Revisions.Any(r => r.RevisionNumber == revisionNumber))
             throw new DomainException($"Revision {revisionNumber} already exists for document {DocumentNumber}.");
 
-        var revision = new Revision(Id, revisionNumber, fileReference, owner);
+        var revision = new Revision(Id, revisionNumber, fileReference, owner, changeReason);
         Revisions.Add(revision);
         RaiseDomainEvent(new RevisionCreated(revision.Id, Id, actorEmployeeId));
         return revision;
     }
 
-    public void ReleaseRevision(Guid revisionId, string reason, Guid? actorEmployeeId = null)
+    public void ReleaseRevision(Guid revisionId, string reason, Guid? actorEmployeeId = null, DateTimeOffset? effectiveDate = null)
     {
         var revision = Revisions.FirstOrDefault(candidate => candidate.Id == revisionId)
             ?? throw new DomainException("Revision does not belong to this document.");
-        revision.Release(reason, actorEmployeeId);
-        foreach (var other in Revisions.Where(candidate => candidate.Id != revisionId && candidate.Status == RevisionStatus.Released))
+        var superseded = Revisions.Where(candidate => candidate.Id != revisionId && candidate.Status == RevisionStatus.Released).ToList();
+        revision.Release(reason, actorEmployeeId, effectiveDate);
+        foreach (var other in superseded)
             other.Obsolete($"Superseded by released revision {revision.RevisionNumber}.", actorEmployeeId);
+        if (superseded.LastOrDefault() is { } replaced)
+            revision.MarkReplaces(replaced.Id);
     }
 
     public void RemoveRevision(Revision revision, Guid? actorEmployeeId = null)
@@ -59,15 +70,24 @@ public sealed class ControlledDocument : AggregateRoot
         RaiseDomainEvent(new RevisionDeleted(revision.Id, Id, revision.RevisionNumber, actorEmployeeId));
     }
 
-    public void Patch(string? documentNumber, string? title, string? classification, Project? project = null, Employee? owner = null, Guid? actorEmployeeId = null)
+    public void Patch(string? documentNumber, string? title, string? classification, Project? project = null, Employee? owner = null, Guid? actorEmployeeId = null, string? origin = null,
+        DateTimeOffset? nextReviewDate = null, bool clearNextReviewDate = false, int? retentionDays = null)
     {
-        var previous = (DocumentNumber, Title, Classification, ProjectId, OwnerId);
+        var previous = (DocumentNumber, Title, Classification, Origin, ProjectId, OwnerId, NextReviewDate, RetentionDays);
         if (documentNumber is not null)
             DocumentNumber = Required(documentNumber, "Document number");
         if (title is not null)
             Title = Required(title, "Document title");
         if (classification is not null)
-            Classification = Required(classification, "Document classification");
+            Classification = RequireValidClassification(classification);
+        if (!string.IsNullOrWhiteSpace(origin))
+            Origin = origin.Trim();
+        if (clearNextReviewDate)
+            NextReviewDate = null;
+        else if (nextReviewDate is { } reviewDate)
+            NextReviewDate = reviewDate;
+        if (retentionDays is { } days)
+            RetentionDays = days <= 0 ? null : days;
         if (project is not null)
         {
             Project = project;
@@ -78,10 +98,30 @@ public sealed class ControlledDocument : AggregateRoot
             Owner = owner;
             OwnerId = owner.Id;
         }
-        if (previous != (DocumentNumber, Title, Classification, ProjectId, OwnerId))
+        if (previous != (DocumentNumber, Title, Classification, Origin, ProjectId, OwnerId, NextReviewDate, RetentionDays))
             RaiseDomainEvent(new DocumentUpdated(Id, actorEmployeeId,
-                DocumentNumber, Title, Classification, ProjectId, OwnerId,
-                previous.DocumentNumber, previous.Title, previous.Classification, previous.ProjectId, previous.OwnerId));
+                DocumentNumber, Title, Classification, Origin, ProjectId, OwnerId, NextReviewDate, RetentionDays,
+                previous.DocumentNumber, previous.Title, previous.Classification, previous.Origin, previous.ProjectId, previous.OwnerId, previous.NextReviewDate, previous.RetentionDays));
+    }
+
+    public void Withdraw(string? reason, Guid? actorEmployeeId = null)
+    {
+        if (Status == DocumentStatus.Withdrawn)
+            throw new DomainException($"Document {DocumentNumber} is already withdrawn.");
+
+        var from = Status;
+        Status = DocumentStatus.Withdrawn;
+        RaiseDomainEvent(new DocumentStatusChanged(Id, from, Status, string.IsNullOrWhiteSpace(reason) ? null : reason.Trim(), actorEmployeeId));
+    }
+
+    public void Reactivate(string? reason, Guid? actorEmployeeId = null)
+    {
+        if (Status != DocumentStatus.Withdrawn)
+            throw new DomainException($"Document {DocumentNumber} is not withdrawn.");
+
+        var from = Status;
+        Status = DocumentStatus.Active;
+        RaiseDomainEvent(new DocumentStatusChanged(Id, from, Status, string.IsNullOrWhiteSpace(reason) ? null : reason.Trim(), actorEmployeeId));
     }
 
     public Revision? GetActiveRevision()
@@ -100,5 +140,14 @@ public sealed class ControlledDocument : AggregateRoot
             throw new DomainException($"{fieldName} is required.");
 
         return value.Trim();
+    }
+
+    private static string RequireValidClassification(string value)
+    {
+        var trimmed = Required(value, "Document classification");
+        if (!DocumentClassifications.IsValid(trimmed))
+            throw new DomainException($"Document classification must be one of: {string.Join(", ", DocumentClassifications.All)}.");
+
+        return trimmed;
     }
 }

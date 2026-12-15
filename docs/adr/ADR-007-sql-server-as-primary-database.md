@@ -17,4 +17,6 @@ Use Microsoft SQL Server as the primary relational database for EDC business dat
 
 ## Current implementation
 
-Infrastructure uses the EF Core SQL Server provider and contains `EdcDbContext`, entity mappings, and migrations, including the initial schema and settings migrations. When configured with a relational database, the API applies pending migrations at startup. A connection string and access to a suitable database are required for database-backed operations; the repository alone does not establish whether a particular deployment has applied its migrations.
+Infrastructure uses the EF Core SQL Server provider and contains `EdcDbContext`, entity mappings, and the migration history. When configured with a relational connection string, the API applies pending migrations at startup via `MigrateAsync`; `dotnet ef database update` remains the explicit path for controlled deployments (see [deployment](../deployment.md)). Without a connection string the app runs on the in-memory provider.
+
+Real SQL Server behavior — migrations, unique constraints, serializable token exchange — is covered by env-gated integration tests in `tests/Harv.Edc.Api.Tests/SqlServer` (run with `EDC_TEST_SQLSERVER`).

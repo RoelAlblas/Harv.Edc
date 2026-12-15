@@ -8,8 +8,11 @@ public sealed record CreateDocumentRequest(
     [property: NonBlank] string Title,
     [property: NonBlank] string Classification,
     Guid ProjectId,
-    Guid? OwnerId = null)
+    Guid? OwnerId = null,
+    string? Origin = null)
 {
     public CreateDocumentInput ToCreateInput(Guid actorUserId) =>
-        new(DocumentNumber, Title, Classification, ProjectId, OwnerId, actorUserId);
+        new(DocumentNumber, Title, Classification, ProjectId, OwnerId, actorUserId, Origin);
 }
+
+public sealed record DocumentStatusTransitionRequest(string? Reason = null);

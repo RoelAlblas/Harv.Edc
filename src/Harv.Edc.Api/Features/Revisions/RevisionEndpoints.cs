@@ -69,7 +69,7 @@ public static class RevisionEndpoints
     {
         if (!AuthorizationPolicies.TryGetUserId(principal, out var userId))
             return TypedResults.Forbid();
-        return (await handler.HandleAsync(new ReleaseRevisionInput(id, request.Reason, userId), cancellationToken)).ToOk();
+        return (await handler.HandleAsync(new ReleaseRevisionInput(id, request.Reason, userId, request.EffectiveDate), cancellationToken)).ToOk();
     }
 
     private static async Task<IResult> Obsolete(

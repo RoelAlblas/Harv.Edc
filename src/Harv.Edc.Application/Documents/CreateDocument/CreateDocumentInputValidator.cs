@@ -15,8 +15,11 @@ public sealed class CreateDocumentInputValidator : AbstractValidator<CreateDocum
             .MaximumLength(500);
 
         RuleFor(input => input.Classification)
-            .NotEmpty()
-            .MaximumLength(200);
+            .Must(Harv.Edc.Domain.Documents.DocumentClassifications.IsValid)
+            .WithMessage("Classification must be one of the controlled document types.");
+
+        RuleFor(input => input.Origin)
+            .MaximumLength(100);
 
         RuleFor(input => input.ProjectId)
             .NotEmpty();

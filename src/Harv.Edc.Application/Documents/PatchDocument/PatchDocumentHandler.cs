@@ -49,7 +49,8 @@ public sealed class PatchDocumentHandler(
             Employee? actor = null;
             if (input.ActorUserId is { } actorUserId)
                 actor = await EmployeeLookup.FindByUserAsync(repositoryEmployees, actorUserId, cancellationToken);
-            document.Patch(input.DocumentNumber, input.Title, input.Classification, project, owner, actor?.Id);
+            document.Patch(input.DocumentNumber, input.Title, input.Classification, project, owner, actor?.Id, input.Origin,
+                input.NextReviewDate, input.ClearNextReviewDate, input.RetentionDays);
             await repositoryDocuments.UpdateAsync(document, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -58,14 +59,17 @@ public sealed class PatchDocumentHandler(
                 : null);
             var employees = (await repositoryEmployees.GetAllAsync(cancellationToken))
                 .ToDictionary(employee => employee.Id);
+            var effectiveProject = project ?? document.Project
+                ?? await repositoryProjects.GetByIdAsync(document.ProjectId, cancellationToken);
             return Result<DocumentResult>.Ok(new DocumentResult(
                 document.Id,
                 document.DocumentNumber,
                 document.Title,
                 document.Classification,
+                document.Origin,
                 document.ProjectId,
-                document.Project.ProjectNumber,
-                document.Project.Name,
+                effectiveProject?.ProjectNumber ?? string.Empty,
+                effectiveProject?.Name ?? string.Empty,
                 document.Revisions.Count,
                 document.OwnerId,
                 effectiveOwner?.Name,
@@ -74,6 +78,9 @@ public sealed class PatchDocumentHandler(
                     .Select(revision => new RevisionItem(revision.Id, revision.RevisionNumber, revision.Status.ToString(), revision.CreatedDate, revision.ReleasedDate,
                         revision.OwnerId,
                         revision.OwnerId is { } revisionOwnerId && employees.TryGetValue(revisionOwnerId, out var revisionOwner) ? revisionOwner.Name : null))
-                    .ToArray()));
+                    .ToArray(),
+                document.Status.ToString(),
+                document.NextReviewDate,
+                document.RetentionDays));
         });
 }

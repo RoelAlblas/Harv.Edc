@@ -11,4 +11,8 @@ public sealed record PatchDocumentInput(
     string? Classification,
     Guid? ProjectId = null,
     Guid? OwnerId = null,
-    Guid? ActorUserId = null) : IRequest<Result<DocumentResult>>;
+    Guid? ActorUserId = null,
+    string? Origin = null,
+    DateTimeOffset? NextReviewDate = null,
+    bool ClearNextReviewDate = false,
+    int? RetentionDays = null) : IRequest<Result<DocumentResult>>;

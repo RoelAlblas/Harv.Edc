@@ -7,6 +7,8 @@ public sealed class ReviewComment : Entity
     public Guid ReviewId { get; private set; }
     public Guid AuthorId { get; private set; }
     public string Text { get; private set; } = string.Empty;
+    public string? Anchor { get; private set; }
+    public Guid? ParentCommentId { get; private set; }
     public ReviewCommentStatus Status { get; private set; }
     public DateTimeOffset CreatedDate { get; private set; }
     public DateTimeOffset? ClosedDate { get; private set; }
@@ -14,7 +16,7 @@ public sealed class ReviewComment : Entity
 
     private ReviewComment() { }
 
-    internal ReviewComment(Guid reviewId, Guid authorEmployeeId, string text)
+    internal ReviewComment(Guid reviewId, Guid authorEmployeeId, string text, string? anchor = null, Guid? parentCommentId = null)
     {
         if (authorEmployeeId == Guid.Empty)
             throw new DomainException("Comment author is required.");
@@ -24,6 +26,8 @@ public sealed class ReviewComment : Entity
         ReviewId = reviewId;
         AuthorId = authorEmployeeId;
         Text = text.Trim();
+        Anchor = string.IsNullOrWhiteSpace(anchor) ? null : anchor.Trim();
+        ParentCommentId = parentCommentId;
         Status = ReviewCommentStatus.Open;
         CreatedDate = DateTimeOffset.UtcNow;
     }

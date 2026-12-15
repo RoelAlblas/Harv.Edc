@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Harv.Edc.Api.Features.Shared;
 using Harv.Edc.Application.Documents;
+using Harv.Edc.Domain.Documents;
 using Harv.Edc.BuildingBlocks.Requests;
 using Harv.Edc.BuildingBlocks.Results;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -14,7 +15,10 @@ public static class DocumentEndpoints
     {
         group.MapPost("/", Create).RequireAuthorization("documents.create");
         group.MapGet("/", List).RequireAuthorization("documents.view");
+        group.MapGet("/classifications", Classifications).RequireAuthorization("documents.view");
         group.MapGet("/{id:guid}", Get).RequireAuthorization("documents.view");
+        group.MapPost("/{id:guid}/withdraw", Withdraw).RequireAuthorization("documents.update");
+        group.MapPost("/{id:guid}/reactivate", Reactivate).RequireAuthorization("documents.update");
         group.MapPatch("/{id:guid}", Patch).RequireAuthorization("documents.update");
         group.MapDelete("/{id:guid}", Delete).RequireAuthorization("documents.delete");
     }
@@ -53,6 +57,33 @@ public static class DocumentEndpoints
         if (!AuthorizationPolicies.TryGetUserId(principal, out var userId))
             return TypedResults.Forbid();
         return (await handler.HandleAsync(request.ToPatchInput(id, userId), cancellationToken)).ToOk();
+    }
+
+    private static Ok<IReadOnlyList<string>> Classifications() =>
+        TypedResults.Ok<IReadOnlyList<string>>(DocumentClassifications.All);
+
+    private static async Task<IResult> Withdraw(
+        Guid id,
+        [FromBody] DocumentStatusTransitionRequest request,
+        ClaimsPrincipal principal,
+        IRequestHandler<WithdrawDocumentInput, Result<Harv.Edc.Contracts.Documents.DocumentResult>> handler,
+        CancellationToken cancellationToken)
+    {
+        if (!AuthorizationPolicies.TryGetUserId(principal, out var userId))
+            return TypedResults.Forbid();
+        return (await handler.HandleAsync(new WithdrawDocumentInput(id, request.Reason, userId), cancellationToken)).ToOk();
+    }
+
+    private static async Task<IResult> Reactivate(
+        Guid id,
+        [FromBody] DocumentStatusTransitionRequest request,
+        ClaimsPrincipal principal,
+        IRequestHandler<ReactivateDocumentInput, Result<Harv.Edc.Contracts.Documents.DocumentResult>> handler,
+        CancellationToken cancellationToken)
+    {
+        if (!AuthorizationPolicies.TryGetUserId(principal, out var userId))
+            return TypedResults.Forbid();
+        return (await handler.HandleAsync(new ReactivateDocumentInput(id, request.Reason, userId), cancellationToken)).ToOk();
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> Delete(

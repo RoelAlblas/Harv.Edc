@@ -61,6 +61,14 @@ else
                     {
                         <dt>@Language["Metadata"]</dt><dd>@_revision.Metadata</dd>
                     }
+                    @if (_revision.ChangeReason is not null)
+                    {
+                        <dt>@Language["ChangeReason"]</dt><dd>@_revision.ChangeReason</dd>
+                    }
+                    @if (_revision.CancelledReason is not null)
+                    {
+                        <dt>@Language["CancelledReason"]</dt><dd>@_revision.CancelledReason</dd>
+                    }
                     <dt>@Language["Owner"]</dt>
                     <dd>
                         @if (_revision.OwnerId is null)
@@ -81,6 +89,19 @@ else
                     </dd>
                     <dt>@Language["CreatedAt"]</dt><dd>@_revision.CreatedDate.LocalDateTime.ToString("g")</dd>
                     <dt>@Language["ReleasedAt"]</dt><dd>@(_revision.ReleasedDate?.LocalDateTime.ToString("g") ?? "—")</dd>
+                    @if (_revision.EffectiveDate is not null)
+                    {
+                        <dt>@Language["EffectiveDate"]</dt><dd>@_revision.EffectiveDate.Value.LocalDateTime.ToString("d")</dd>
+                    }
+                    @if (_revision.ObsoletedDate is not null)
+                    {
+                        <dt>@Language["ObsoletedAt"]</dt><dd>@_revision.ObsoletedDate.Value.LocalDateTime.ToString("g")</dd>
+                    }
+                    @if (_revision.ReplacesRevisionId is { } replacesId)
+                    {
+                        <dt>@Language["ReplacesRevision"]</dt>
+                        <dd><a href="/revisions/@replacesId" class="relation-details-link">@replacesId <MudIcon Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" aria-hidden="true" /></a></dd>
+                    }
                 </dl>
                 @if (Session.HasPermission("documents.update"))
                 {
@@ -106,6 +127,10 @@ else
                     {
                         <MudPaper Class="pa-4 mt-3" Elevation="0" Outlined="true">
                             <MudTextField T="string" Label="@Language["TransitionReason"]" @bind-Value="_transitionReason" Disabled="@_busy" Required="true" />
+                            @if (_pendingTransition == "release")
+                            {
+                                <MudDatePicker Label="@Language["EffectiveDate"]" @bind-Date="_effectiveDate" Disabled="@_busy" Clearable="true" />
+                            }
                             <div class="mt-2 d-flex gap-2">
                                 <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Disabled="@(_busy || string.IsNullOrWhiteSpace(_transitionReason))" OnClick="ConfirmTransitionAsync">@Language["ConfirmTransition"]</MudButton>
                                 <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" Disabled="@_busy" OnClick="() => _pendingTransition = null">@Language["Cancel"]</MudButton>
@@ -145,6 +170,7 @@ else
                                             <MudSelectItem T="Guid" Value="employee.Id">@employee.Name (@employee.EmployeeNumber)</MudSelectItem>
                                         }
                                     </MudSelect>
+                                    <MudDatePicker Label="@Language["ReviewDueDate"]" @bind-Date="_reviewDueDate" Clearable="true" Disabled="@_busy" Class="mt-2" />
                                     @if (_formError is not null)
                                     {
                                         <MudAlert Severity="Severity.Warning" role="alert" Class="mt-3">@Language[_formError]</MudAlert>
@@ -180,6 +206,10 @@ else
                                 </div>
                                 <dl class="project-details">
                                     <dt>@Language["StartedBy"]</dt><dd>@review.StartedByName — @review.StartedDate.LocalDateTime.ToString("g")</dd>
+                                    @if (review.DueDate is { } due)
+                                    {
+                                        <dt>@Language["ReviewDueDate"]</dt><dd>@due.LocalDateTime.ToString("d")</dd>
+                                    }
                                     @if (review.CompletedDate is { } completed)
                                     {
                                         <dt>@Language["CompletedAt"]</dt><dd>@completed.LocalDateTime.ToString("g")</dd>
@@ -219,12 +249,24 @@ else
                                     <MudList T="string" Dense="true" Class="mb-3">
                                         @foreach (var comment in review.Comments)
                                         {
-                                            <MudListItem T="string">
+                                            <MudListItem T="string" Style="@(comment.ParentCommentId is not null ? "margin-left: 1.5rem;" : null)">
                                                 <div class="d-flex align-center gap-2">
                                                     <span><strong>@comment.AuthorName</strong> — @comment.CreatedDate.LocalDateTime.ToString("g")</span>
                                                     <MudChip T="string" Color="@StatusColor(comment.Status)" Size="Size.Small">@Language[$"CommentStatus_{comment.Status}"]</MudChip>
+                                                    @if (comment.Anchor is not null)
+                                                    {
+                                                        <MudChip T="string" Color="Color.Info" Size="Size.Small" Variant="Variant.Outlined">@comment.Anchor</MudChip>
+                                                    }
                                                 </div>
+                                                @if (comment.ParentCommentId is { } parentId)
+                                                {
+                                                    <p><em>@Language["InReplyTo"] @(review.Comments.FirstOrDefault(parent => parent.Id == parentId)?.AuthorName ?? "—")</em></p>
+                                                }
                                                 <p>@comment.Text</p>
+                                                @if (CanComment(review))
+                                                {
+                                                    <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" Disabled="@_busy" OnClick="() => ReplyTo(comment)">@Language["ReplyToComment"]</MudButton>
+                                                }
                                                 @if (comment.ClosedByName is not null)
                                                 {
                                                     <p><em>@Language["ClosedBy"] @comment.ClosedByName — @comment.ClosedDate?.LocalDateTime.ToString("g")</em></p>
@@ -246,6 +288,11 @@ else
                                 }
                                 @if (CanComment(review))
                                 {
+                                    @if (_commentParent is not null)
+                                    {
+                                        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">@Language["InReplyTo"] @_commentParent.AuthorName <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" OnClick="() => _commentParent = null">@Language["Cancel"]</MudButton></MudAlert>
+                                    }
+                                    <MudTextField T="string" Label="@Language["CommentAnchor"]" @bind-Value="_commentAnchor" Disabled="@_busy" />
                                     <MudTextField T="string" Label="@Language["AddComment"]" @bind-Value="_commentText" Disabled="@_busy" />
                                     <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Class="mt-2" Disabled="@(_busy || string.IsNullOrWhiteSpace(_commentText))" OnClick="() => AddCommentAsync(review)">@Language["AddComment"]</MudButton>
                                 }
@@ -403,13 +450,16 @@ else
     private string? _distributionsActionError;
     private string? _pendingTransition;
     private string? _transitionReason;
+    private DateTime? _effectiveDate;
     private readonly Dictionary<Guid, CloseStatus> _closeStatuses = new();
     private string? _reviewsError;
     private string? _reviewsActionError;
     private string? _employeesError;
     private string? _formError;
     private string? _lifecycleError;
-    private string? _commentText;
+    private string? _commentText, _commentAnchor;
+    private ReviewCommentResult? _commentParent;
+    private DateTime? _reviewDueDate;
 
     protected override void OnInitialized() => Language.Changed += OnLanguageChanged;
 
@@ -512,6 +562,7 @@ else
     {
         _startingReview = true;
         _selectedReviewerIds = [];
+        _reviewDueDate = null;
         _formError = null;
         await LoadEmployeesAsync();
     }
@@ -540,10 +591,13 @@ else
         }
         await RunActionAsync(async () =>
         {
-            await ReviewsClient.StartAsync(_revision.DocumentId, _revision.Id, reviewerIds);
+            await ReviewsClient.StartAsync(_revision.DocumentId, _revision.Id, reviewerIds,
+                _reviewDueDate is { } due ? new DateTimeOffset(due) : null);
             _startingReview = false;
         });
     }
+
+    private void ReplyTo(ReviewCommentResult comment) => _commentParent = comment;
 
     private async Task SubmitDecisionAsync(ReviewResult review, string decision) =>
         await RunActionAsync(() => ReviewsClient.SubmitDecisionAsync(_revision!.DocumentId, review.RevisionId, review.Id, decision));
@@ -551,10 +605,14 @@ else
     private async Task AddCommentAsync(ReviewResult review)
     {
         var text = _commentText;
+        var anchor = string.IsNullOrWhiteSpace(_commentAnchor) ? null : _commentAnchor;
+        var parentId = _commentParent?.Id;
         await RunActionAsync(async () =>
         {
-            await ReviewsClient.AddCommentAsync(_revision!.DocumentId, review.RevisionId, review.Id, text!);
+            await ReviewsClient.AddCommentAsync(_revision!.DocumentId, review.RevisionId, review.Id, text!, anchor, parentId);
             _commentText = null;
+            _commentAnchor = null;
+            _commentParent = null;
         });
     }
 
@@ -565,6 +623,7 @@ else
     {
         _pendingTransition = transition;
         _transitionReason = null;
+        _effectiveDate = null;
         _lifecycleError = null;
     }
 
@@ -575,9 +634,13 @@ else
         _lifecycleError = null;
         try
         {
-            await Client.TransitionAsync(Id, _pendingTransition, _transitionReason);
+            DateTimeOffset? effectiveDate = _pendingTransition == "release" && _effectiveDate is { } date
+                ? new DateTimeOffset(DateOnly.FromDateTime(date), TimeOnly.MinValue, TimeSpan.Zero)
+                : null;
+            await Client.TransitionAsync(Id, _pendingTransition, _transitionReason, effectiveDate);
             _pendingTransition = null;
             _transitionReason = null;
+            _effectiveDate = null;
             await LoadAsync();
         }
         catch (Exception exception) when (exception is not OperationCanceledException)

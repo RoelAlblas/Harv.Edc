@@ -82,7 +82,7 @@ Cancelled is a terminal status; the Revision cannot be reactivated.
 
 ### Description
 
-The Revision is reviewed by one or more Reviewers.
+The Revision is reviewed by one or more Reviewers. A Review can carry an optional `DueDate` (basis for future reminders/escalation). Review comments support an optional `Anchor` (page/section in the document) and threading via `ParentCommentId`.
 
 ### Allowed Actions
 
@@ -290,6 +290,33 @@ Retention Expired
 ### Preconditions
 
 - The retention period has expired
+
+### Implementation
+
+`ControlledDocument.RetentionDays` configures the retention period per document. The `RetentionSweepService` (hosted service, `Retention:SweepIntervalHours`, default 24h) automatically archives obsolete revisions once `ObsoletedDate + RetentionDays` has elapsed, with reason "Retention period elapsed". Manual archiving remains possible.
+
+---
+
+# Document-level Status and Properties
+
+## Document status
+
+A Controlled Document itself has a status, independent of its revisions:
+
+- **Active** (default) — normal operation.
+- **Withdrawn** — the document is pulled from use; new revisions cannot be added. Withdraw and reactivate are exposed as `POST /api/documents/{id}/withdraw` and `/reactivate` (both accept an optional `Reason` and require `documents.update`). Transitions raise a `DocumentStatusChanged` audit event.
+
+## Classification
+
+`Classification` is a controlled value list (`DocumentClassifications`), exposed via `GET /api/documents/classifications` and enforced by both the validators and the domain.
+
+## Next review date
+
+`NextReviewDate` (patchable via the documents endpoint) supports the periodic review cycle required by ISO 9001 document control.
+
+## Supersedes chain
+
+When a revision is released, the previously released revision becomes Obsolete and receives an `ObsoletedDate`. The new revision's `ReplacesRevisionId` points at the revision it supersedes, making the replacement chain explicit.
 
 ---
 

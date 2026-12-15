@@ -11,14 +11,19 @@ public sealed class Revision : AggregateRoot
     public string FileReference { get; private set; } = string.Empty;
     public DateTimeOffset CreatedDate { get; private set; }
     public DateTimeOffset? ReleasedDate { get; private set; }
+    public DateTimeOffset? EffectiveDate { get; private set; }
+    public DateTimeOffset? ObsoletedDate { get; private set; }
     public DateTimeOffset? ArchivedDate { get; private set; }
+    public Guid? ReplacesRevisionId { get; private set; }
+    public string? ChangeReason { get; private set; }
+    public string? CancelledReason { get; private set; }
     public string? Metadata { get; private set; }
     public Employee? Owner { get; private set; }
     public Guid? OwnerId { get; private set; }
 
     private Revision() { }
 
-    internal Revision(Guid controlledDocumentId, string revisionNumber, string fileReference, Employee? owner)
+    internal Revision(Guid controlledDocumentId, string revisionNumber, string fileReference, Employee? owner, string? changeReason = null)
     {
         ControlledDocumentId = controlledDocumentId;
         RevisionNumber = Required(revisionNumber, "Revision number");
@@ -27,6 +32,7 @@ public sealed class Revision : AggregateRoot
         OwnerId = owner?.Id;
         Status = RevisionStatus.Draft;
         CreatedDate = DateTimeOffset.UtcNow;
+        ChangeReason = string.IsNullOrWhiteSpace(changeReason) ? null : changeReason.Trim();
     }
 
     public void AssignOwner(Employee? owner, Guid? actorEmployeeId = null)
@@ -37,8 +43,8 @@ public sealed class Revision : AggregateRoot
         Owner = owner;
         OwnerId = owner?.Id;
         RaiseDomainEvent(new RevisionUpdated(Id, ControlledDocumentId, actorEmployeeId,
-            RevisionNumber, FileReference, Metadata, OwnerId,
-            RevisionNumber, FileReference, Metadata, previousOwnerId));
+            RevisionNumber, FileReference, Metadata, OwnerId, ChangeReason,
+            RevisionNumber, FileReference, Metadata, previousOwnerId, ChangeReason));
     }
 
     public void UpdateRevisionNumber(string revisionNumber)
@@ -59,17 +65,24 @@ public sealed class Revision : AggregateRoot
         Metadata = metadata;
     }
 
-    public void Patch(string? revisionNumber, string? fileReference, string? metadata, Guid? actorEmployeeId = null)
+    public void Patch(string? revisionNumber, string? fileReference, string? metadata, Guid? actorEmployeeId = null, string? changeReason = null)
     {
-        var previous = (RevisionNumber, FileReference, Metadata, OwnerId);
+        var previous = (RevisionNumber, FileReference, Metadata, OwnerId, ChangeReason);
         var changed = false;
         if (revisionNumber is not null && revisionNumber.Trim() != RevisionNumber) { UpdateRevisionNumber(revisionNumber); changed = true; }
         if (fileReference is not null && fileReference.Trim() != FileReference) { UpdateFileReference(fileReference); changed = true; }
         if (metadata is not null && metadata != Metadata) { UpdateMetadata(metadata); changed = true; }
+        if (changeReason is not null && changeReason.Trim() != (ChangeReason ?? "")) { UpdateChangeReason(changeReason); changed = true; }
         if (changed)
             RaiseDomainEvent(new RevisionUpdated(Id, ControlledDocumentId, actorEmployeeId,
-                RevisionNumber, FileReference, Metadata, OwnerId,
-                previous.RevisionNumber, previous.FileReference, previous.Metadata, previous.OwnerId));
+                RevisionNumber, FileReference, Metadata, OwnerId, ChangeReason,
+                previous.RevisionNumber, previous.FileReference, previous.Metadata, previous.OwnerId, previous.ChangeReason));
+    }
+
+    public void UpdateChangeReason(string? changeReason)
+    {
+        EnsureDraft();
+        ChangeReason = string.IsNullOrWhiteSpace(changeReason) ? null : changeReason.Trim();
     }
 
     public void StartReview(Guid? actorEmployeeId = null)
@@ -96,7 +109,7 @@ public sealed class Revision : AggregateRoot
         TransitionTo(RevisionStatus.Draft, actorEmployeeId, null);
     }
 
-    public void Release(string reason, Guid? actorEmployeeId = null)
+    public void Release(string reason, Guid? actorEmployeeId = null, DateTimeOffset? effectiveDate = null)
     {
         if (Status != RevisionStatus.Approved)
             throw new DomainException("Cannot release revision: must be approved.");
@@ -104,6 +117,15 @@ public sealed class Revision : AggregateRoot
 
         TransitionTo(RevisionStatus.Released, actorEmployeeId, RequiredReason(reason, "release"));
         ReleasedDate = DateTimeOffset.UtcNow;
+        EffectiveDate = effectiveDate;
+    }
+
+    internal void MarkReplaces(Guid previousReleasedRevisionId)
+    {
+        if (previousReleasedRevisionId == Guid.Empty || previousReleasedRevisionId == Id)
+            throw new DomainException("The replaced revision is invalid.");
+
+        ReplacesRevisionId = previousReleasedRevisionId;
     }
 
     public void Obsolete(string reason, Guid? actorEmployeeId = null)
@@ -112,6 +134,7 @@ public sealed class Revision : AggregateRoot
             throw new DomainException("Cannot obsolete revision: must be released.");
 
         TransitionTo(RevisionStatus.Obsolete, actorEmployeeId, RequiredReason(reason, "obsolete"));
+        ObsoletedDate = DateTimeOffset.UtcNow;
     }
 
     public void Archive(string reason, Guid? actorEmployeeId = null)
@@ -128,7 +151,9 @@ public sealed class Revision : AggregateRoot
         if (Status != RevisionStatus.Draft)
             throw new DomainException("Cannot cancel revision: must be in draft.");
 
-        TransitionTo(RevisionStatus.Cancelled, actorEmployeeId, RequiredReason(reason, "cancel"));
+        var reasonText = RequiredReason(reason, "cancel");
+        TransitionTo(RevisionStatus.Cancelled, actorEmployeeId, reasonText);
+        CancelledReason = reasonText;
     }
 
     private void TransitionTo(RevisionStatus status, Guid? actorEmployeeId, string? reason)

@@ -28,12 +28,21 @@ public sealed class RevisionConfiguration : IEntityTypeConfiguration<Revision>
         builder.Property(revision => revision.FileReference).IsRequired();
         builder.Property(revision => revision.CreatedDate).IsRequired();
         builder.Property(revision => revision.ReleasedDate);
+        builder.Property(revision => revision.EffectiveDate);
         builder.Property(revision => revision.ArchivedDate);
+        builder.Property(revision => revision.ObsoletedDate);
+        builder.Property(revision => revision.ChangeReason).HasMaxLength(500);
+        builder.Property(revision => revision.CancelledReason).HasMaxLength(500);
         builder.Property(revision => revision.Metadata);
 
         builder.HasOne(revision => revision.Owner)
             .WithMany()
             .HasForeignKey(revision => revision.OwnerId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<Revision>()
+            .WithMany()
+            .HasForeignKey(revision => revision.ReplacesRevisionId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

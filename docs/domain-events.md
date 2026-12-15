@@ -84,5 +84,20 @@ the audit trail as JSON payloads; see ADR-034):
   acting `ActorEmployeeId`.
 - `RevisionUpdated` and `DocumentUpdated` carry before/after values for the
   changed fields.
+- `DocumentStatusChanged` carries `FromStatus`/`ToStatus`, an optional `Reason`
+  and the acting `ActorEmployeeId` (document withdraw/reactivate).
 - `RevisionSubmitted` (start of review) is the only transition without a
   reason: the review itself documents the motivation.
+
+---
+
+# Durable delivery (outbox)
+
+Every domain event collected during `UnitOfWork.SaveChangesAsync` is also
+persisted as an `OutboxMessage` row in the same transaction (event type +
+serialized payload). Synchronous dispatch marks the row processed; messages
+left unprocessed — e.g. because the process crashed between save and dispatch
+or a handler failed — are picked up by the `OutboxProcessor` background service
+which retries them with a configurable batch size and attempt limit
+(`Outbox:IntervalSeconds`/`BatchSize`/`MaxAttempts`, defaults 15s/50/5; disable
+via `Outbox:Enabled=false`).

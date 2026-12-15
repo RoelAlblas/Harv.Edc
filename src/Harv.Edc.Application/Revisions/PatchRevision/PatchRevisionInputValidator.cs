@@ -9,5 +9,6 @@ public sealed class PatchRevisionInputValidator : AbstractValidator<PatchRevisio
         RuleFor(input => input.Id).NotEmpty();
         RuleFor(input => input.RevisionNumber).NotEmpty().When(input => input.RevisionNumber is not null);
         RuleFor(input => input.FileReference).NotEmpty().When(input => input.FileReference is not null);
+        RuleFor(input => input.ChangeReason).MaximumLength(500);
     }
 }

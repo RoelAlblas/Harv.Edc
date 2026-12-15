@@ -48,7 +48,18 @@ else
                     <div class="administration-fields">
                         <MudTextField T="string" Label="@Language["DocumentNumber"]" @bind-Value="_documentNumber" Required="true" Disabled="@_busy" />
                         <MudTextField T="string" Label="@Language["Title"]" @bind-Value="_title" Required="true" Disabled="@_busy" />
-                        <MudTextField T="string" Label="@Language["Classification"]" @bind-Value="_classification" Required="true" Disabled="@_busy" />
+                        <MudSelect T="string" Label="@Language["Classification"]" @bind-Value="_classification" Required="true" Disabled="@_busy" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter">
+                            @foreach (var classification in _classifications)
+                            {
+                                <MudSelectItem T="string" Value="@classification">@classification</MudSelectItem>
+                            }
+                        </MudSelect>
+                        <MudTextField T="string" Label="@Language["Origin"]" @bind-Value="_origin" Disabled="@_busy" Placeholder="@Language["OriginInternal"]" />
+                        @if (_id is not null)
+                        {
+                            <MudDatePicker Label="@Language["NextReviewDate"]" @bind-Date="_nextReviewDate" Disabled="@_busy" Clearable="true" />
+                            <MudNumericField T="int?" Label="@Language["RetentionDays"]" @bind-Value="_retentionDays" Disabled="@_busy" Min="0" />
+                        }
                         @if (_id is null || (Session.HasPermission("projects.view") && !_loadingProjects && _projectsError is null))
                         {
                             <MudSelect T="Guid?" Label="@Language["Project"]" @bind-Value="_projectId" Required="true" Disabled="@(_busy || _loadingProjects || _projectsError is not null)">
@@ -179,7 +190,11 @@ else
     private int _rowCount;
     private Guid? _id;
     private Guid? _projectId, _originalProjectId, _ownerId, _originalOwnerId;
-    private string _documentNumber = "", _title = "", _classification = "", _projectDisplay = "";
+    private string _documentNumber = "", _title = "", _classification = "", _origin = "", _projectDisplay = "";
+    private string? _originalOrigin;
+    private DateTime? _nextReviewDate, _originalNextReviewDate;
+    private int? _retentionDays, _originalRetentionDays;
+    private IReadOnlyList<string> _classifications = [];
     private List<Harv.Edc.Clients.Blazor.Projects.ProjectRow> _projects = [];
     private List<EmployeeRow> _employees = [];
     private Dictionary<string, object> GridAttributes => new() { ["aria-label"] = Language["Documents"] };
@@ -287,8 +302,24 @@ else
 
     private Task ClearSearchAsync() => OnSearchChanged(null);
 
-    private void BeginCreate() { _id = null; _documentNumber = _title = _classification = ""; _projectId = _originalProjectId = _ownerId = _originalOwnerId = null; _projectDisplay = ""; _formError = null; _editing = _focusEditor = true; }
-    private void BeginEdit(DocumentRow row) { _id = row.Id; _documentNumber = row.DocumentNumber; _title = row.Title; _classification = row.Classification; _projectId = _originalProjectId = row.ProjectId; _projectDisplay = $"{row.ProjectNumber} - {row.ProjectName}"; _ownerId = _originalOwnerId = row.OwnerId; _formError = null; _editing = _focusEditor = true; }
+    private void BeginCreate() { _ = EnsureClassificationsAsync(); _id = null; _documentNumber = _title = _classification = _origin = ""; _originalOrigin = null; _projectId = _originalProjectId = _ownerId = _originalOwnerId = null; _projectDisplay = ""; _nextReviewDate = _originalNextReviewDate = null; _retentionDays = _originalRetentionDays = null; _formError = null; _editing = _focusEditor = true; }
+    private void BeginEdit(DocumentRow row) { _ = EnsureClassificationsAsync(); _id = row.Id; _documentNumber = row.DocumentNumber; _title = row.Title; _classification = row.Classification; _origin = row.Origin ?? ""; _originalOrigin = row.Origin; _projectId = _originalProjectId = row.ProjectId; _projectDisplay = $"{row.ProjectNumber} - {row.ProjectName}"; _ownerId = _originalOwnerId = row.OwnerId; _nextReviewDate = _originalNextReviewDate = row.NextReviewDate?.LocalDateTime.Date; _retentionDays = _originalRetentionDays = row.RetentionDays; _formError = null; _editing = _focusEditor = true; }
+
+    private async Task EnsureClassificationsAsync()
+    {
+        if (_classifications.Count > 0) return;
+        try
+        {
+            var loaded = await Client.GetClassificationsAsync(_sessionCancellation.Token);
+            if (loaded.Count > 0) _classifications = loaded;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogWarning(ex, "Could not load document classifications");
+        }
+        if (_classifications.Count == 0)
+            _classifications = ["Internal", "Procedure", "Instruction", "Form", "Policy", "Specification", "External"];
+    }
     private void CancelEdit() { _editing = false; _focusEditor = false; _focusPage = true; }
 
     private async Task SaveAsync()
@@ -307,7 +338,8 @@ else
         {
             if (_id is null)
             {
-                await Client.CreateAsync(new DocumentRequest(_documentNumber, _title, _classification, _projectId.Value, _ownerId));
+                await Client.CreateAsync(new DocumentRequest(_documentNumber, _title, _classification, _projectId.Value, _ownerId,
+                    string.IsNullOrWhiteSpace(_origin) ? null : _origin));
             }
             else
             {
@@ -316,7 +348,11 @@ else
                     string.IsNullOrWhiteSpace(_title) ? null : _title,
                     string.IsNullOrWhiteSpace(_classification) ? null : _classification,
                     _projectId == _originalProjectId ? null : _projectId,
-                    _ownerId == _originalOwnerId ? null : _ownerId));
+                    _ownerId == _originalOwnerId ? null : _ownerId,
+                    (_origin ?? "").Trim() != (_originalOrigin ?? "") ? _origin : null,
+                    _nextReviewDate is { } reviewDate ? new DateTimeOffset(reviewDate) : null,
+                    _nextReviewDate is null && _originalNextReviewDate is not null,
+                    _retentionDays != _originalRetentionDays ? _retentionDays ?? 0 : null));
             }
             if (Session.Version == version && Session.IsAuthenticated) { CancelEdit(); await ReloadAsync(); }
         }

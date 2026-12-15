@@ -40,7 +40,7 @@ public sealed class PatchRevisionHandler(
                 return Result<RevisionResult>.Fail(new Error.Conflict($"Revision {revisionNumber} already exists for document {document.DocumentNumber}."));
 
             var actor = await EmployeeLookup.FindByUserAsync(repositoryEmployees, input.ActorUserId, cancellationToken);
-            revision.Patch(input.RevisionNumber, input.FileReference, input.Metadata, actor?.Id);
+            revision.Patch(input.RevisionNumber, input.FileReference, input.Metadata, actor?.Id, input.ChangeReason);
             if (input.OwnerId is { } newOwnerId)
             {
                 var newOwner = await repositoryEmployees.GetByIdAsync(newOwnerId, cancellationToken);

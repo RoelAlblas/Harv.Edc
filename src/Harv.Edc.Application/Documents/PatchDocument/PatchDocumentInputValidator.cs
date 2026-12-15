@@ -18,8 +18,17 @@ public sealed class PatchDocumentInputValidator : AbstractValidator<PatchDocumen
             .When(input => input.Title is not null);
 
         RuleFor(input => input.Classification)
-            .MaximumLength(200)
-            .When(input => input.Classification is not null);
+            .Must(Harv.Edc.Domain.Documents.DocumentClassifications.IsValid)
+            .When(input => input.Classification is not null)
+            .WithMessage("Classification must be one of the controlled document types.");
+
+        RuleFor(input => input.Origin)
+            .MaximumLength(100)
+            .When(input => input.Origin is not null);
+
+        RuleFor(input => input.RetentionDays)
+            .GreaterThanOrEqualTo(0)
+            .When(input => input.RetentionDays is not null);
 
         RuleFor(input => input.ProjectId)
             .Must(projectId => projectId != Guid.Empty)

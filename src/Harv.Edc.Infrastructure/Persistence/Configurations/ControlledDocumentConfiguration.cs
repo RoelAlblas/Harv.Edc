@@ -21,7 +21,14 @@ public sealed class ControlledDocumentConfiguration : IEntityTypeConfiguration<C
             .HasDatabaseName("UX_ControlledDocuments_DocumentNumber");
 
         builder.Property(document => document.Title).IsRequired();
-        builder.Property(document => document.Classification).IsRequired();
+        builder.Property(document => document.Classification).IsRequired().HasMaxLength(100);
+        builder.Property(document => document.Origin).IsRequired().HasMaxLength(100);
+        builder.Property(document => document.Status)
+            .IsRequired()
+            .HasConversion<string>()
+            .HasMaxLength(50);
+        builder.Property(document => document.NextReviewDate);
+        builder.Property(document => document.RetentionDays);
 
         builder.HasOne(document => document.Project)
             .WithMany()

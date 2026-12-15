@@ -21,6 +21,8 @@ manager). Required values:
 | `Cors__AllowedOrigins__0` … | Allowed browser origins. |
 | `Proxy__KnownProxies__0` … | IPs of trusted reverse proxies whose `X-Forwarded-*` headers are honored. |
 | `RateLimiting__*` | Optional overrides for the built-in rate limits. |
+| `Outbox__Enabled` / `Outbox__IntervalSeconds` / `Outbox__BatchSize` / `Outbox__MaxAttempts` | Domain-event outbox sweeper; defaults on, 15 s, 50, 5 attempts. |
+| `Retention__Enabled` / `Retention__SweepIntervalHours` / `Retention__InitialDelaySeconds` | Automatic Obsolete → Archived sweep based on per-document `RetentionDays`; defaults on, every 24 h after a 60 s startup delay. |
 
 Secret rotation: rotate `Jwt:Key` (forces re-login for everyone), the SendGrid
 key, and the SQL credentials on a regular cadence and immediately after any
@@ -41,7 +43,9 @@ suspected leak. After rotation, restart the app pool.
 
 ### Migrate
 
-Apply migrations during deployment, not at app start:
+The API applies pending migrations automatically at startup when a relational
+connection string is configured. For controlled rollouts you can also apply
+them ahead of time:
 
 ```powershell
 dotnet ef database update --project src/Harv.Edc.Infrastructure --startup-project src/Harv.Edc.Api --connection "<prod connection string>"

@@ -9,12 +9,13 @@ public sealed class Review : AggregateRoot
     public Guid StartedById { get; private set; }
     public DateTimeOffset StartedDate { get; private set; }
     public DateTimeOffset? CompletedDate { get; private set; }
+    public DateTimeOffset? DueDate { get; private set; }
     public List<Reviewer> Reviewers { get; private set; } = new();
     public List<ReviewComment> Comments { get; private set; } = new();
 
     private Review() { }
 
-    public Review(Guid revisionId, IEnumerable<Guid> reviewerIds, Guid startedByEmployeeId)
+    public Review(Guid revisionId, IEnumerable<Guid> reviewerIds, Guid startedByEmployeeId, DateTimeOffset? dueDate = null)
     {
         if (revisionId == Guid.Empty)
             throw new DomainException("Revision is required.");
@@ -29,15 +30,19 @@ public sealed class Review : AggregateRoot
         Status = ReviewStatus.InProgress;
         StartedById = startedByEmployeeId;
         StartedDate = DateTimeOffset.UtcNow;
+        DueDate = dueDate;
         Reviewers = distinctReviewerIds.Select(employeeId => new Reviewer(Id, employeeId)).ToList();
 
         RaiseDomainEvent(new ReviewStarted(Id, revisionId, startedByEmployeeId, distinctReviewerIds));
     }
 
-    public ReviewComment AddComment(Guid authorEmployeeId, string text)
+    public ReviewComment AddComment(Guid authorEmployeeId, string text, string? anchor = null, Guid? parentCommentId = null)
     {
         EnsureInProgress();
-        var comment = new ReviewComment(Id, authorEmployeeId, text);
+        if (parentCommentId is { } parentId && !Comments.Any(comment => comment.Id == parentId))
+            throw new DomainException("The parent comment does not belong to this review.");
+
+        var comment = new ReviewComment(Id, authorEmployeeId, text, anchor, parentCommentId);
         Comments.Add(comment);
         RaiseDomainEvent(new ReviewCommentAdded(comment.Id, Id, RevisionId, authorEmployeeId));
         return comment;

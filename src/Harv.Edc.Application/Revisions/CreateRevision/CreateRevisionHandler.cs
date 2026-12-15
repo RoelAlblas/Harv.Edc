@@ -38,7 +38,7 @@ public sealed class CreateRevisionHandler(
             }
 
             var actor = await EmployeeLookup.FindByUserAsync(repositoryEmployees, input.ActorUserId, cancellationToken);
-            var revision = document.AddRevision(input.RevisionNumber, input.FileReference, owner, actor?.Id);
+            var revision = document.AddRevision(input.RevisionNumber, input.FileReference, owner, actor?.Id, input.ChangeReason);
             await repositoryRevisions.AddAsync(revision, cancellationToken);
             await repositoryDocuments.UpdateAsync(document, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);

@@ -47,7 +47,7 @@ public sealed class StartReviewHandler(
                 return new Error.Conflict("The revision already has an active review.");
 
             graph.Revision.StartReview(actor.Id);
-            var review = new Review(input.RevisionId, reviewerIds, actor.Id);
+            var review = new Review(input.RevisionId, reviewerIds, actor.Id, input.DueDate);
             await repositoryReviews.AddAsync(review, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
 

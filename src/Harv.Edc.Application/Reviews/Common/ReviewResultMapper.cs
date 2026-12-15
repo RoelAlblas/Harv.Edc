@@ -15,6 +15,7 @@ internal static class ReviewResultMapper
             Name(review.StartedById, employees),
             review.StartedDate,
             review.CompletedDate,
+            review.DueDate,
             review.Reviewers
                 .Select(reviewer => new ReviewerResult(
                     reviewer.EmployeeId,
@@ -32,7 +33,9 @@ internal static class ReviewResultMapper
                     comment.CreatedDate,
                     comment.ClosedDate,
                     comment.ClosedById,
-                    comment.ClosedById is { } closedById ? Name(closedById, employees) : null))
+                    comment.ClosedById is { } closedById ? Name(closedById, employees) : null,
+                    comment.Anchor,
+                    comment.ParentCommentId))
                 .ToArray());
 
     public static ReviewCommentResult Map(ReviewComment comment, IReadOnlyDictionary<Guid, Employee> employees) =>
@@ -45,7 +48,9 @@ internal static class ReviewResultMapper
             comment.CreatedDate,
             comment.ClosedDate,
             comment.ClosedById,
-            comment.ClosedById is { } closedById ? Name(closedById, employees) : null);
+            comment.ClosedById is { } closedById ? Name(closedById, employees) : null,
+            comment.Anchor,
+            comment.ParentCommentId);
 
     private static string? Name(Guid employeeId, IReadOnlyDictionary<Guid, Employee> employees) =>
         employees.TryGetValue(employeeId, out var employee) ? employee.Name : null;

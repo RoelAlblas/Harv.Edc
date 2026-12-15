@@ -9,4 +9,6 @@ public sealed record AddReviewCommentInput(
     Guid RevisionId,
     Guid ReviewId,
     string Text,
-    Guid ActorUserId) : IRequest<Result<ReviewCommentResult>>;
+    Guid ActorUserId,
+    string? Anchor = null,
+    Guid? ParentCommentId = null) : IRequest<Result<ReviewCommentResult>>;

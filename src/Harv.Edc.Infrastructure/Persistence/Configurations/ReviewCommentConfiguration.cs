@@ -26,6 +26,14 @@ public sealed class ReviewCommentConfiguration : IEntityTypeConfiguration<Review
             .IsRequired()
             .HasMaxLength(4000);
 
+        builder.Property(comment => comment.Anchor)
+            .HasMaxLength(200);
+
+        builder.HasOne<ReviewComment>()
+            .WithMany()
+            .HasForeignKey(comment => comment.ParentCommentId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.Property(comment => comment.Status)
             .IsRequired()
             .HasConversion<string>()

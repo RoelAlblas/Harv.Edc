@@ -14,7 +14,31 @@ The API validates bearer JWTs before applying these rules. Unauthenticated reque
 
 Permission comparisons are case-insensitive. The Blazor client uses the current token's role and permission claims to control navigation, direct-route access, and dashboard cards. This is presentation only: the browser does not validate the token, and the API remains responsible for authorization. See [ADR-030](adr/ADR-030-jwt-role-based-navigation.md) for the earlier role-based design.
 
-Roles and permissions in JWTs are snapshots of assignments at sign-in. Deactivation and assignment changes do not revoke issued tokens; they remain usable until expiry. First-administrator provisioning, session revocation, project-specific authorization, and any self-service edits require separate design before production use. See [user and access administration](administration-api.md) for API errors and retention.
+Roles and permissions in JWTs are snapshots of assignments at sign-in. Deactivation and assignment changes do not revoke issued tokens; they remain usable until expiry. See [user and access administration](administration-api.md) for API errors and retention.
+
+## Deactivation, role changes, and session revocation
+
+The defined behavior for account and permission changes:
+
+- **Deactivation** blocks everything new: a deactivated user can no longer
+  request login links, exchange them for tokens, or get new JWTs. Already
+  issued tokens keep working until they expire (`Jwt:ExpiryMinutes`, default
+  60).
+- **Role and permission changes** take effect at the next sign-in, when a new
+  token is issued with the updated claims. Existing tokens keep their snapshot
+  claims until expiry.
+- **There is no server-side session or token-revocation list.** To force a
+  user out immediately, deactivate the account *and* shorten `Jwt:ExpiryMinutes`,
+  or rotate `Jwt:Key` (which invalidates every issued token). For the intended
+  single-company deployment this residual window is accepted.
+- Administrative guards prevent accidental lockout: the system `admin` role
+  cannot be deleted or renamed, the last `admin` user-role assignment cannot be
+  removed, and the last active administrator cannot be deactivated. Initial
+  provisioning and recovery are described in
+  [first-admin-provisioning](first-admin-provisioning.md).
+
+Project-specific authorization and self-service profile edits are still open
+design questions.
 
 ## Project details page
 

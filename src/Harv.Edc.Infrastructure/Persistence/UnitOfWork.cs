@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Harv.Edc.Infrastructure.Persistence;
 
-public sealed class UnitOfWork(EdcDbContext dbContext, IDomainEventDispatcher dispatcher) : IUnitOfWork
+public sealed class UnitOfWork(EdcDbContext dbContext, IDomainEventDispatcher dispatcher, IOutboxSerializer outboxSerializer) : IUnitOfWork
 {
     public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
@@ -15,8 +15,14 @@ public sealed class UnitOfWork(EdcDbContext dbContext, IDomainEventDispatcher di
             .SelectMany(entry => entry.Entity.DomainEvents.Select(domainEvent => (entry.Entity, Event: domainEvent)))
             .ToArray();
 
+        var outboxMessages = new List<OutboxMessage>(events.Length);
         foreach (var (_, domainEvent) in events)
+        {
             dbContext.AuditRecords.Add(AuditRecord.FromEvent(domainEvent));
+            var message = OutboxMessage.Create(domainEvent, outboxSerializer.Serialize(domainEvent));
+            dbContext.OutboxMessages.Add(message);
+            outboxMessages.Add(message);
+        }
 
         int saved;
         try
@@ -29,8 +35,29 @@ public sealed class UnitOfWork(EdcDbContext dbContext, IDomainEventDispatcher di
         }
         foreach (var (aggregate, domainEvent) in events)
             aggregate.RemoveDomainEvent(domainEvent);
-        foreach (var (_, domainEvent) in events)
-            await dispatcher.DispatchAsync(domainEvent, cancellationToken);
+
+        Exception? dispatchFailure = null;
+        for (var index = 0; index < events.Length; index++)
+        {
+            if (dispatchFailure is not null)
+                break;
+
+            try
+            {
+                await dispatcher.DispatchAsync(events[index].Event, cancellationToken);
+                outboxMessages[index].MarkProcessed();
+            }
+            catch (Exception exception)
+            {
+                outboxMessages[index].MarkFailed(exception.Message);
+                dispatchFailure = exception;
+            }
+        }
+
+        if (outboxMessages.Count > 0)
+            await dbContext.SaveChangesAsync(CancellationToken.None);
+        if (dispatchFailure is not null)
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(dispatchFailure);
         return saved;
     }
 

@@ -11,28 +11,30 @@ Openstaand werk voor de EDC-applicatie. Items zijn pas klaar als implementatie, 
 Kern om in een ISO-omgeving te passen:
 
 - [ ] **P1** Bestandsopslag implementeren: upload/download per revisie, opslag buiten de database (ADR-005), checksum/integriteit. `Revision.FileReference` is nu alleen een string zonder echte bestandskoppeling; introduceer een `StoredFile`-entiteit of value object (bestandsnaam, grootte, checksum, contenttype, opslagpad).
+- [ ] **P1** Instelling voor het opslagpad van documenten: configureerbaar pad (settings/configuratie) waar opgeslagen bestanden landen, met fallback en validatie bij opstarten.
+- [ ] **P1** Bestandsbeheer geschikt maken voor Azure Files (Azure File Storage): opslagabstractie (`IFileStorage` o.i.d.) zodat naast lokaal opslagpad ook een Azure Files-share als backend gekozen kan worden via configuratie.
 - [x] **P1** `Release()` verplichten dat er een echte file aan de revisie hangt (zoals `StartReview` al op FileReference controleert).
 - [x] **P1** Change reason verplichten bij lifecycle-transities; de audit-payload kent nu geen reden voor statuswijziging.
 - [x] **P1** Before/after-waarden in audit-payload; `RevisionUpdated` bevat nu alleen de nieuwe staat.
 - [x] **P1** Distributie + read receipt implementeren (BR-010): registreren welke medewerkers welke released revisie hebben ontvangen/gelezen.
 - [x] **P1** API-tests voor de lifecycle-endpoints (release/obsolete/archive/cancel), BR-004-gedrag en de 409-foutpaden.
-- [ ] **P2** `ChangeReason` (reden van wijziging) als veld op `Revision`: de "waarom bestaat deze revisie", los van de reden bij statusovergangen.
-- [ ] **P2** `CancelledReason` vastleggen bij `Revision.Cancel()`; de annuleringsreden verdwijnt nu terwijl die bij een terminal status juist audit-relevant is.
-- [ ] **P2** `EffectiveDate` (geldig-vanaf) op `Revision`; die kan later liggen dan `ReleasedDate`.
-- [ ] **P2** Ondersteuning voor documenten van externe oorsprong (ISO 9001 §7.5.3.2); kan met een `Origin`-veld op `ControlledDocument`, geen aparte entiteit nodig.
-- [ ] **P2** ADR schrijven voor de lifecycle-transitie-endpoints en de BR-004-aanpak (auto-obsolete in `ControlledDocument.ReleaseRevision`).
+- [x] **P2** `ChangeReason` (reden van wijziging) als veld op `Revision`: de "waarom bestaat deze revisie", los van de reden bij statusovergangen.
+- [x] **P2** `CancelledReason` vastleggen bij `Revision.Cancel()`; de annuleringsreden verdwijnt nu terwijl die bij een terminal status juist audit-relevant is.
+- [x] **P2** `EffectiveDate` (geldig-vanaf) op `Revision`; die kan later liggen dan `ReleasedDate`.
+- [x] **P2** Ondersteuning voor documenten van externe oorsprong (ISO 9001 §7.5.3.2); kan met een `Origin`-veld op `ControlledDocument`, geen aparte entiteit nodig.
+- [x] **P2** ADR schrijven voor de lifecycle-transitie-endpoints en de BR-004-aanpak (auto-obsolete in `ControlledDocument.ReleaseRevision`).
 
 Nice-to-have (organisatie kan dit ook procedureel afdekken):
 
-- [ ] **P3** Retention policy: retentie-instelling per document/revisie en automatische Obsolete → Archived na verlopen retentie (nu handmatige archive-actie).
-- [ ] **P3** "Uncontrolled copy"-watermark op downloads/prints van controlled documents.
-- [ ] **P3** Periodieke review-datum op documenten (herbeoordelingscyclus).
-- [ ] **P2** Besluiten over Approval Workflow (BR-005/BR-007): losse approval-stappen na de review implementeren, óf documentatie bijwerken naar "review = approval".
-- [ ] **P3** `ReplacesRevisionId` op `Revision` voor een expliciete supersedes-relatie; nu is de vervangingsketen alleen impliciet via volgorde/status.
-- [ ] **P3** `Classification` omzetten naar een gecontroleerde lijst (`DocumentType`-lookup of enum) in plaats van een vrije string.
-- [ ] **P3** Due date op `Review`/`Reviewer` als basis voor reminders en escalatie (koppelt later aan de Notifications-context).
-- [ ] **P3** Status op documentniveau (bijv. Withdrawn/Inactive) los van de revisie-statussen; nu kan alleen een revisie eindigen, niet het document zelf.
-- [ ] **P3** Anker (pagina/locatie in het document) en eventueel threading op `ReviewComment`.
+- [x] **P3** Retention policy: `RetentionDays` per document en `RetentionSweepService` archiveert obsolete revisies na verlopen retentie (`Retention:Enabled`/`Retention:SweepIntervalHours`). Watermark en reminder-notificaties zijn nog open.
+- [ ] **P3** "Uncontrolled copy"-watermark op downloads/prints van controlled documents. (Afhankelijk van de fysieke bestandsopslag.)
+- [x] **P3** Periodieke review-datum op documenten (herbeoordelingscyclus) via `NextReviewDate`.
+- [x] **P2** Besluiten over Approval Workflow (BR-005/BR-007): losse approval-stappen na de review implementeren, óf documentatie bijwerken naar "review = approval".
+- [x] **P3** `ReplacesRevisionId` op `Revision` voor een expliciete supersedes-relatie; `ReleaseRevision` koppelt de nieuwe revisie aan de vorige released revisie (met `ObsoletedDate` op de vervallen revisie).
+- [x] **P3** `Classification` omgezet naar een gecontroleerde lijst (`DocumentClassifications`, endpoint `/api/documents/classifications`, dropdown in de UI).
+- [x] **P3** Due date op `Review` (`DueDate` bij aanmaken); reminders/escalatie koppelen later aan de Notifications-context.
+- [x] **P3** Status op documentniveau: `DocumentStatus` (Active/Withdrawn) met withdraw- en reactivate-endpoints; withdrawn blokkeert nieuwe revisies.
+- [x] **P3** Anker (pagina/locatie in het document) en threading (`ParentCommentId`) op `ReviewComment`.
 
 Buiten scope (alleen relevant bij certificering, ISO 13485 / 21 CFR Part 11):
 
@@ -47,7 +49,8 @@ Buiten scope (alleen relevant bij certificering, ISO 13485 / 21 CFR Part 11):
 - [x] Enforce stored permissions: the API uses named permission policies (`{area}.{operation}`) with `permission` claims in the JWT. See ADR-040.
 - [x] **P1** Establish a secure first-administrator provisioning and recovery procedure, and guard against accidental loss of administrative access.
 - [ ] **P1** Test CRUD, validation, authorization, duplicate and missing records, and relationship constraints against SQL Server.
-- [ ] **P2** Define user deactivation, role-change and session-revocation behavior; JWT role claims remain valid until expiry.
+- [x] **P2** Define user deactivation, role-change and session-revocation behavior; JWT role claims remain valid until expiry.
+- [ ] **P2** Meerdere inlogmogelijkheden naast de e-maillink: inloggen met wachtwoord en met 2FA, aan/uit te zetten via settings (drie methodes totaal). Behandel wachtwoord-hashing, lockout en 2FA-secret-opslag; houd de e-maillink als standaard (ADR-025).
 
 ## Before public deployment
 
@@ -59,7 +62,7 @@ Buiten scope (alleen relevant bij certificering, ISO 13485 / 21 CFR Part 11):
 
 ## Structuur en documentatie
 
-- [ ] **P2** Add a root README with prerequisites, setup, first run, and deployment links.
-- [ ] **P2** Establish API versioning and compatibility conventions; add pagination, sorting and optimistic concurrency examples where appropriate.
-- [ ] **P2** ADRs nalopen tegen implementatie: ADR-007 bevat een verouderde migratiebeschrijving en ADR-027 beschrijft nog het oude ~30-kleurenschema (ADR-041 beschrijft het huidige 5-kleurenmodel).
-- [ ] **P3** Consider durable event delivery with an outbox and retries only where required. (Het audit-trail-deel van dit item is gerealiseerd; zie ADR-034/037.)
+- [x] **P2** Add a root README with prerequisites, setup, first run, and deployment links.
+- [x] **P2** Establish API versioning and compatibility conventions; add pagination, sorting and optimistic concurrency examples where appropriate.
+- [x] **P2** ADRs nalopen tegen implementatie: ADR-007 bevat een verouderde migratiebeschrijving en ADR-027 beschrijft nog het oude ~30-kleurenschema (ADR-041 beschrijft het huidige 5-kleurenmodel).
+- [x] **P3** Durable event delivery: `UnitOfWork` schrijft `OutboxMessage`-rijen mee in dezelfde transactie; synchrone dispatch markeert ze processed en `OutboxProcessor` verwerkt onverwerkte/mislukte berichten met retries (`Outbox:Enabled`/`IntervalSeconds`/`BatchSize`/`MaxAttempts`).

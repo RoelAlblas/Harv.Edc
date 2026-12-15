@@ -35,6 +35,7 @@ public sealed class ReviewConfiguration : IEntityTypeConfiguration<Review>
 
         builder.Property(review => review.StartedDate).IsRequired();
         builder.Property(review => review.CompletedDate);
+        builder.Property(review => review.DueDate);
 
         builder.HasMany(review => review.Reviewers)
             .WithOne()

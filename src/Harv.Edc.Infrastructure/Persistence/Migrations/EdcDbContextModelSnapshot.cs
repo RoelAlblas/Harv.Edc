@@ -16,13 +16,13 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215101716_AddDistributions";
+    public override string LastMigrationId => "20261215113542_AddDocumentLifecycleAndOutbox";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
-            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("ProductVersion", "11.0.1")
             .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -138,6 +138,42 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("UserRoles");
             });
 
+        modelBuilder.Entity("Harv.Edc.Domain.Common.OutboxMessage", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<int>("Attempts")
+                    .HasColumnType("int");
+
+                b.Property<string>("Content")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<string>("Error")
+                    .HasMaxLength(2000)
+                    .HasColumnType("nvarchar(2000)");
+
+                b.Property<DateTimeOffset>("OccurredOnUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<DateTimeOffset?>("ProcessedOnUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ProcessedOnUtc", "OccurredOnUtc")
+                    .HasDatabaseName("IX_OutboxMessages_Unprocessed");
+
+                b.ToTable("OutboxMessages");
+            });
+
         modelBuilder.Entity("Harv.Edc.Domain.Compliance.AuditRecord", b =>
             {
                 b.Property<Guid>("Id")
@@ -236,7 +272,8 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Classification")
                     .IsRequired()
-                    .HasColumnType("nvarchar(max)");
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
 
                 b.Property<string>("DocumentNumber")
                     .IsRequired()
@@ -244,11 +281,27 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("nvarchar(450)")
                     .UseCollation("Latin1_General_100_CS_AS");
 
+                b.Property<DateTimeOffset?>("NextReviewDate")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("Origin")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
                 b.Property<Guid?>("OwnerId")
                     .HasColumnType("uniqueidentifier");
 
                 b.Property<Guid>("ProjectId")
                     .HasColumnType("uniqueidentifier");
+
+                b.Property<int?>("RetentionDays")
+                    .HasColumnType("int");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
 
                 b.Property<string>("Title")
                     .IsRequired()
@@ -276,10 +329,21 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset?>("ArchivedDate")
                     .HasColumnType("datetimeoffset");
 
+                b.Property<string>("CancelledReason")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<string>("ChangeReason")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
                 b.Property<Guid>("ControlledDocumentId")
                     .HasColumnType("uniqueidentifier");
 
                 b.Property<DateTimeOffset>("CreatedDate")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<DateTimeOffset?>("EffectiveDate")
                     .HasColumnType("datetimeoffset");
 
                 b.Property<string>("FileReference")
@@ -289,11 +353,17 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("Metadata")
                     .HasColumnType("nvarchar(max)");
 
+                b.Property<DateTimeOffset?>("ObsoletedDate")
+                    .HasColumnType("datetimeoffset");
+
                 b.Property<Guid?>("OwnerId")
                     .HasColumnType("uniqueidentifier");
 
                 b.Property<DateTimeOffset?>("ReleasedDate")
                     .HasColumnType("datetimeoffset");
+
+                b.Property<Guid?>("ReplacesRevisionId")
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<string>("RevisionNumber")
                     .IsRequired()
@@ -309,6 +379,8 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.HasIndex("OwnerId");
+
+                b.HasIndex("ReplacesRevisionId");
 
                 b.HasIndex("ControlledDocumentId", "RevisionNumber")
                     .IsUnique()
@@ -390,6 +462,9 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset?>("CompletedDate")
                     .HasColumnType("datetimeoffset");
 
+                b.Property<DateTimeOffset?>("DueDate")
+                    .HasColumnType("datetimeoffset");
+
                 b.Property<Guid>("RevisionId")
                     .HasColumnType("uniqueidentifier");
 
@@ -422,6 +497,10 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uniqueidentifier");
 
+                b.Property<string>("Anchor")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
                 b.Property<Guid>("AuthorId")
                     .HasColumnType("uniqueidentifier");
 
@@ -433,6 +512,9 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTimeOffset>("CreatedDate")
                     .HasColumnType("datetimeoffset");
+
+                b.Property<Guid?>("ParentCommentId")
+                    .HasColumnType("uniqueidentifier");
 
                 b.Property<Guid>("ReviewId")
                     .HasColumnType("uniqueidentifier");
@@ -452,6 +534,8 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("AuthorId");
 
                 b.HasIndex("ClosedById");
+
+                b.HasIndex("ParentCommentId");
 
                 b.HasIndex("ReviewId");
 
@@ -680,6 +764,11 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("OwnerId")
                     .OnDelete(DeleteBehavior.Restrict);
 
+                b.HasOne("Harv.Edc.Domain.Documents.Revision", null)
+                    .WithMany()
+                    .HasForeignKey("ReplacesRevisionId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 b.Navigation("Owner");
             });
 
@@ -729,6 +818,11 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Harv.Edc.Domain.Employees.Employee", null)
                     .WithMany()
                     .HasForeignKey("ClosedById")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("Harv.Edc.Domain.Reviews.ReviewComment", null)
+                    .WithMany()
+                    .HasForeignKey("ParentCommentId")
                     .OnDelete(DeleteBehavior.Restrict);
 
                 b.HasOne("Harv.Edc.Domain.Reviews.Review", null)

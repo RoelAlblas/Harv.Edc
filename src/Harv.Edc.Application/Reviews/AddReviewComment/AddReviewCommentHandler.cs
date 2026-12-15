@@ -38,7 +38,7 @@ public sealed class AddReviewCommentHandler(
             if (!isReviewer && graph.Document.OwnerId != actor.Id)
                 return new Error.DomainRuleViolation("Only assigned reviewers and the document owner may comment on a review.");
 
-            var comment = graph.Review.AddComment(actor.Id, input.Text);
+            var comment = graph.Review.AddComment(actor.Id, input.Text, input.Anchor, input.ParentCommentId);
             await repositoryComments.AddAsync(comment, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
 

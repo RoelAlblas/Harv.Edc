@@ -10,5 +10,7 @@ public sealed class AddReviewCommentInputValidator : AbstractValidator<AddReview
         RuleFor(input => input.RevisionId).NotEmpty();
         RuleFor(input => input.ReviewId).NotEmpty();
         RuleFor(input => input.Text).NotEmpty().MaximumLength(4000);
+        RuleFor(input => input.Anchor).MaximumLength(200);
+        RuleFor(input => input.ParentCommentId).Must(id => id != Guid.Empty).When(input => input.ParentCommentId is not null);
     }
 }
