@@ -9,6 +9,6 @@ public sealed record DocumentPatchRequest(
     Guid? ProjectId = null,
     Guid? OwnerId = null)
 {
-    public PatchDocumentInput ToPatchInput(Guid id) =>
-        new(id, DocumentNumber, Title, Classification, ProjectId, OwnerId);
+    public PatchDocumentInput ToPatchInput(Guid id, Guid? actorUserId = null) =>
+        new(id, DocumentNumber, Title, Classification, ProjectId, OwnerId, actorUserId);
 }

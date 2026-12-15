@@ -260,6 +260,8 @@ Release Requested
 
 - The Approval Workflow is complete
 - No Approval Steps remain open
+- A file reference is present on the Revision (enforced by the domain)
+- A change reason is supplied and stored in the audit trail
 
 ---
 
@@ -348,7 +350,7 @@ All required Approval Steps must be completed successfully before a Revision can
 
 ## BR-008
 
-Every status change is recorded in the Audit Trail.
+Every status change is recorded in the Audit Trail. Every lifecycle transition (release, obsolete, archive, cancel) requires a reason, which is stored on the audit record. Forward changes to released content additionally record the before/after values.
 
 ---
 

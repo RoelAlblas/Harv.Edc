@@ -62,46 +62,50 @@ public static class RevisionEndpoints
 
     private static async Task<IResult> Release(
         Guid id,
+        [FromBody] RevisionTransitionRequest request,
         ClaimsPrincipal principal,
         IRequestHandler<ReleaseRevisionInput, Result<RevisionResult>> handler,
         CancellationToken cancellationToken)
     {
         if (!AuthorizationPolicies.TryGetUserId(principal, out var userId))
             return TypedResults.Forbid();
-        return (await handler.HandleAsync(new ReleaseRevisionInput(id, userId), cancellationToken)).ToOk();
+        return (await handler.HandleAsync(new ReleaseRevisionInput(id, request.Reason, userId), cancellationToken)).ToOk();
     }
 
     private static async Task<IResult> Obsolete(
         Guid id,
+        [FromBody] RevisionTransitionRequest request,
         ClaimsPrincipal principal,
         IRequestHandler<ObsoleteRevisionInput, Result<RevisionResult>> handler,
         CancellationToken cancellationToken)
     {
         if (!AuthorizationPolicies.TryGetUserId(principal, out var userId))
             return TypedResults.Forbid();
-        return (await handler.HandleAsync(new ObsoleteRevisionInput(id, userId), cancellationToken)).ToOk();
+        return (await handler.HandleAsync(new ObsoleteRevisionInput(id, request.Reason, userId), cancellationToken)).ToOk();
     }
 
     private static async Task<IResult> Archive(
         Guid id,
+        [FromBody] RevisionTransitionRequest request,
         ClaimsPrincipal principal,
         IRequestHandler<ArchiveRevisionInput, Result<RevisionResult>> handler,
         CancellationToken cancellationToken)
     {
         if (!AuthorizationPolicies.TryGetUserId(principal, out var userId))
             return TypedResults.Forbid();
-        return (await handler.HandleAsync(new ArchiveRevisionInput(id, userId), cancellationToken)).ToOk();
+        return (await handler.HandleAsync(new ArchiveRevisionInput(id, request.Reason, userId), cancellationToken)).ToOk();
     }
 
     private static async Task<IResult> Cancel(
         Guid id,
+        [FromBody] RevisionTransitionRequest request,
         ClaimsPrincipal principal,
         IRequestHandler<CancelRevisionInput, Result<RevisionResult>> handler,
         CancellationToken cancellationToken)
     {
         if (!AuthorizationPolicies.TryGetUserId(principal, out var userId))
             return TypedResults.Forbid();
-        return (await handler.HandleAsync(new CancelRevisionInput(id, userId), cancellationToken)).ToOk();
+        return (await handler.HandleAsync(new CancelRevisionInput(id, request.Reason, userId), cancellationToken)).ToOk();
     }
 
     private static async Task<IResult> Delete(

@@ -1,6 +1,7 @@
 using Harv.Edc.Api.Features.Auth.IssueToken;
 using Harv.Edc.Api.Features.Auth.RequestLoginLink;
 using Harv.Edc.Api.Features.Authorization;
+using Harv.Edc.Api.Features.Distributions;
 using Harv.Edc.Api.Features.Documents;
 using Harv.Edc.Api.Features.Employees;
 using Harv.Edc.Api.Features.Audit;
@@ -17,8 +18,8 @@ public static class ApiEndpoints
     public static IEndpointRouteBuilder MapApiEndpoints(this IEndpointRouteBuilder routes)
     {
         var auth = routes.MapGroup("/api/auth").WithTags("Auth").AllowAnonymous();
-        RequestLoginLinkEndpoint.Map(auth);
-        IssueTokenEndpoint.Map(auth);
+        RequestLoginLinkEndpoint.Map(auth).RequireRateLimiting("login-link");
+        IssueTokenEndpoint.Map(auth).RequireRateLimiting("token-exchange");
 
         var projects = routes.MapGroup("/api/projects")
             .WithTags("Projects")
@@ -35,6 +36,12 @@ public static class ApiEndpoints
             .WithTags("Revisions")
             .RequireAuthorization();
         RevisionEndpoints.Map(revisions);
+        DistributionEndpoints.MapRevisionRoutes(revisions);
+
+        var distributions = routes.MapGroup("/api/distributions")
+            .WithTags("Distributions")
+            .RequireAuthorization();
+        DistributionEndpoints.Map(distributions);
 
         var audit = routes.MapGroup("/api/audit")
             .WithTags("Audit")

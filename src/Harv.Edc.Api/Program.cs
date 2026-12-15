@@ -1,6 +1,8 @@
+using System.Net;
 using System.Text;
 using System.Security.Claims;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 using Harv.Edc.Api;
 using Harv.Edc.Api.Features;
 using Harv.Edc.Api.Features.Settings;
@@ -16,6 +18,8 @@ using Harv.Edc.Infrastructure;
 using Harv.Edc.Infrastructure.Email;
 using Harv.Edc.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -95,11 +99,43 @@ builder.Services.AddAuthorization(options =>
         .RequireAuthenticatedUser()
         .RequireAssertion(context => context.User.Claims.Any(claim => claim.Type == "permission" &&
             string.Equals(claim.Value, "projects.delete", StringComparison.OrdinalIgnoreCase))));
-    foreach (var permission in new[] { "documents.view", "documents.create", "documents.update", "documents.delete", "reviews.view", "reviews.manage" })
+    foreach (var permission in new[] { "documents.view", "documents.create", "documents.update", "documents.delete", "reviews.view", "reviews.manage", "distributions.view", "distributions.create" })
         options.AddPolicy(permission, policy => policy
             .RequireAuthenticatedUser()
             .RequireAssertion(context => context.User.Claims.Any(claim => claim.Type == "permission" &&
                 string.Equals(claim.Value, permission, StringComparison.OrdinalIgnoreCase))));
+});
+
+var rateLimiting = builder.Configuration.GetSection("RateLimiting");
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("login-link", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = rateLimiting.GetValue("LoginLinkPermitLimit", 10),
+            Window = TimeSpan.FromSeconds(rateLimiting.GetValue("LoginLinkWindowSeconds", 60)),
+            QueueLimit = 0
+        }));
+    options.AddPolicy("token-exchange", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = rateLimiting.GetValue("TokenExchangePermitLimit", 30),
+            Window = TimeSpan.FromSeconds(rateLimiting.GetValue("TokenExchangeWindowSeconds", 60)),
+            QueueLimit = 0
+        }));
+});
+
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<EdcDbContext>("database", tags: ["ready"]);
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
+    foreach (var proxy in builder.Configuration.GetSection("Proxy:KnownProxies").Get<string[]>() ?? [])
+        options.KnownProxies.Add(IPAddress.Parse(proxy));
 });
 
 builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
@@ -143,6 +179,18 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddFeatures();
 
 var app = builder.Build();
+app.UseForwardedHeaders();
+app.Use(async (context, next) =>
+{
+    var headers = context.Response.Headers;
+    headers["X-Content-Type-Options"] = "nosniff";
+    headers["X-Frame-Options"] = "DENY";
+    headers["Referrer-Policy"] = "no-referrer";
+    headers["X-Correlation-Id"] = context.TraceIdentifier;
+    if (!context.Request.Path.StartsWithSegments("/openapi") && !context.Request.Path.StartsWithSegments("/scalar"))
+        headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
+    await next();
+});
 app.Services.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>().Get(JwtBearerDefaults.AuthenticationScheme);
 using (var scope = app.Services.CreateScope())
 {
@@ -176,6 +224,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseExceptionHandler();
+app.UseRateLimiter();
 app.UseHttpsRedirection();
 
 app.UseAuthentication();
@@ -190,6 +239,8 @@ app.MapGet("/api/branding", async (HttpContext context,
         .ToOk(result => SettingsEndpoints.ToResponse(result));
 }).AllowAnonymous();
 app.MapApiEndpoints();
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") }).AllowAnonymous();
 
 app.Run();
 

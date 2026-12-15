@@ -1,3 +1,4 @@
+using Harv.Edc.Api.Features.Shared;
 using Harv.Edc.Application.Revisions;
 
 namespace Harv.Edc.Api.Features.Revisions;
@@ -11,3 +12,5 @@ public sealed record PatchRevisionRequest(string? RevisionNumber, string? FileRe
 {
     public PatchRevisionInput ToInput(Guid id, Guid actorUserId) => new(id, RevisionNumber, FileReference, Metadata, OwnerId, actorUserId);
 }
+
+public sealed record RevisionTransitionRequest([property: NonBlank(ErrorMessage = "A reason is required.")] string Reason);

@@ -2,6 +2,7 @@
 @implements IDisposable
 @inject Harv.Edc.Clients.Blazor.Revisions.RevisionsClient Client
 @inject Harv.Edc.Clients.Blazor.Reviews.ReviewsClient ReviewsClient
+@inject Harv.Edc.Clients.Blazor.Distributions.DistributionsClient DistributionsClient
 @inject Harv.Edc.Clients.Blazor.Audit.AuditClient AuditClient
 @inject Harv.Edc.Clients.Blazor.Employees.EmployeesClient EmployeesClient
 @inject Harv.Edc.Clients.Blazor.Users.UsersClient UsersClient
@@ -13,6 +14,7 @@
 @using Harv.Edc.Clients.Blazor.Audit
 @using Harv.Edc.Clients.Blazor.Employees
 @using Harv.Edc.Clients.Blazor.Revisions
+@using Harv.Edc.Contracts.Distributions
 @using Harv.Edc.Contracts.Reviews
 
 <PageTitle>@Language["RevisionDetails"] - @Branding.CompanyName</PageTitle>
@@ -85,21 +87,31 @@ else
                     <div class="d-flex gap-2 mt-4">
                         @if (_revision.Status == "Approved")
                         {
-                            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Disabled="@_busy" OnClick="@(() => TransitionAsync("release"))">@Language["Release"]</MudButton>
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Disabled="@_busy" OnClick="@(() => BeginTransition("release"))">@Language["Release"]</MudButton>
                         }
                         @if (_revision.Status == "Released")
                         {
-                            <MudButton Variant="Variant.Outlined" Color="Color.Warning" Size="Size.Small" Disabled="@_busy" OnClick="@(() => TransitionAsync("obsolete"))">@Language["Obsolete"]</MudButton>
+                            <MudButton Variant="Variant.Outlined" Color="Color.Warning" Size="Size.Small" Disabled="@_busy" OnClick="@(() => BeginTransition("obsolete"))">@Language["Obsolete"]</MudButton>
                         }
                         @if (_revision.Status == "Obsolete")
                         {
-                            <MudButton Variant="Variant.Outlined" Color="Color.Secondary" Size="Size.Small" Disabled="@_busy" OnClick="@(() => TransitionAsync("archive"))">@Language["Archive"]</MudButton>
+                            <MudButton Variant="Variant.Outlined" Color="Color.Secondary" Size="Size.Small" Disabled="@_busy" OnClick="@(() => BeginTransition("archive"))">@Language["Archive"]</MudButton>
                         }
                         @if (_revision.Status == "Draft")
                         {
-                            <MudButton Variant="Variant.Outlined" Color="Color.Error" Size="Size.Small" Disabled="@_busy" OnClick="@(() => TransitionAsync("cancel"))">@Language["CancelRevision"]</MudButton>
+                            <MudButton Variant="Variant.Outlined" Color="Color.Error" Size="Size.Small" Disabled="@_busy" OnClick="@(() => BeginTransition("cancel"))">@Language["CancelRevision"]</MudButton>
                         }
                     </div>
+                    @if (_pendingTransition is not null)
+                    {
+                        <MudPaper Class="pa-4 mt-3" Elevation="0" Outlined="true">
+                            <MudTextField T="string" Label="@Language["TransitionReason"]" @bind-Value="_transitionReason" Disabled="@_busy" Required="true" />
+                            <div class="mt-2 d-flex gap-2">
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Disabled="@(_busy || string.IsNullOrWhiteSpace(_transitionReason))" OnClick="ConfirmTransitionAsync">@Language["ConfirmTransition"]</MudButton>
+                                <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" Disabled="@_busy" OnClick="() => _pendingTransition = null">@Language["Cancel"]</MudButton>
+                            </div>
+                        </MudPaper>
+                    }
                 }
                 @if (_lifecycleError is not null)
                 {
@@ -128,7 +140,7 @@ else
                                 else
                                 {
                                     <MudSelect T="Guid" Label="@Language["Reviewers"]" @bind-SelectedValues="_selectedReviewerIds" MultiSelection="true" Disabled="@_busy" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter">
-                                        @foreach (var employee in _employees)
+                                        @foreach (var employee in _employees.Where(employee => employee.Id != _revision?.DocumentOwnerId))
                                         {
                                             <MudSelectItem T="Guid" Value="employee.Id">@employee.Name (@employee.EmployeeNumber)</MudSelectItem>
                                         }
@@ -246,6 +258,106 @@ else
                     }
                 </MudPaper>
             }
+
+            @if (_canViewDistributions)
+            {
+                <MudPaper Class="pa-5 mt-5" Elevation="1">
+                    <h2 class="administration-title"><MudIcon Icon="@Icons.Material.Filled.Send" Size="Size.Large" aria-hidden="true" /><span>@Language["Distributions"]</span></h2>
+                    @if (_canCreateDistributions && _revision.Status == "Released")
+                    {
+                        @if (!_distributing)
+                        {
+                            <MudButton Variant="Variant.Outlined" Color="Color.Secondary" Size="Size.Small" Disabled="@_busy" OnClick="BeginDistributeAsync">@Language["Distribute"]</MudButton>
+                        }
+                        else
+                        {
+                            <MudPaper Class="pa-4 mb-4" Elevation="0" Outlined="true">
+                                <h3>@Language["Distribute"]</h3>
+                                @if (_employeesError is not null)
+                                {
+                                    <MudAlert Severity="Severity.Error" role="alert" Class="mb-3">@Language[_employeesError] <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" OnClick="LoadEmployeesAsync">@Language["Retry"]</MudButton></MudAlert>
+                                }
+                                else
+                                {
+                                    <MudSelect T="Guid" Label="@Language["Recipients"]" @bind-SelectedValues="_selectedRecipientIds" MultiSelection="true" Disabled="@_busy" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter">
+                                        @foreach (var employee in _employees)
+                                        {
+                                            <MudSelectItem T="Guid" Value="employee.Id">@employee.Name (@employee.EmployeeNumber)</MudSelectItem>
+                                        }
+                                    </MudSelect>
+                                    <MudTextField T="string" Label="@Language["DistributionNote"]" @bind-Value="_distributionNote" Disabled="@_busy" />
+                                    @if (_formError is not null)
+                                    {
+                                        <MudAlert Severity="Severity.Warning" role="alert" Class="mt-3">@Language[_formError]</MudAlert>
+                                    }
+                                    <div class="mt-3">
+                                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@_busy" OnClick="DistributeAsync">@Language["Distribute"]</MudButton>
+                                        <MudButton Variant="Variant.Text" Color="Color.Primary" Disabled="@_busy" OnClick="() => _distributing = false">@Language["Cancel"]</MudButton>
+                                    </div>
+                                }
+                            </MudPaper>
+                        }
+                    }
+                    @if (_distributionsError is not null)
+                    {
+                        <MudAlert Severity="Severity.Error" role="alert" Class="mb-3">@Language[_distributionsError] <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" OnClick="LoadDistributionsAsync">@Language["Retry"]</MudButton></MudAlert>
+                    }
+                    else if (_distributions is null)
+                    {
+                        <span role="status">@Language["Loading"]</span>
+                    }
+                    else if (_distributions.Count == 0)
+                    {
+                        <p>@Language["NoDistributions"]</p>
+                    }
+                    else
+                    {
+                        @foreach (var distribution in _distributions)
+                        {
+                            <MudPaper Class="pa-4 mb-4" Elevation="0" Outlined="true">
+                                <dl class="project-details">
+                                    <dt>@Language["DistributedBy"]</dt><dd>@distribution.DistributedByName — @distribution.DistributedDate.LocalDateTime.ToString("g")</dd>
+                                    @if (distribution.Note is not null)
+                                    {
+                                        <dt>@Language["DistributionNote"]</dt><dd>@distribution.Note</dd>
+                                    }
+                                </dl>
+                                <MudSimpleTable Dense="true" Class="mb-3">
+                                    <thead>
+                                        <tr><th>@Language["Recipient"]</th><th>@Language["ReceiptConfirmed"]</th></tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var recipient in distribution.Recipients)
+                                        {
+                                            <tr>
+                                                <td>@recipient.EmployeeName</td>
+                                                <td>
+                                                    @if (recipient.ConfirmedDate is { } confirmed)
+                                                    {
+                                                        @confirmed.LocalDateTime.ToString("g")
+                                                    }
+                                                    else if (_myEmployeeId == recipient.EmployeeId)
+                                                    {
+                                                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" Disabled="@_busy" OnClick="() => ConfirmReceiptAsync(distribution)">@Language["ConfirmReceipt"]</MudButton>
+                                                    }
+                                                    else
+                                                    {
+                                                        <MudChip T="string" Color="Color.Default" Size="Size.Small">@Language["PendingConfirmation"]</MudChip>
+                                                    }
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </MudSimpleTable>
+                            </MudPaper>
+                        }
+                    }
+                    @if (_distributionsActionError is not null)
+                    {
+                        <MudAlert Severity="Severity.Error" role="alert" Class="mt-3">@Language[_distributionsActionError]</MudAlert>
+                    }
+                </MudPaper>
+            }
             </div>
             @if (_relations.Count > 0)
             {
@@ -277,10 +389,20 @@ else
     private bool _busy;
     private bool _canViewReviews;
     private bool _canManageReviews;
+    private bool _canViewDistributions;
+    private bool _canCreateDistributions;
     private Guid? _myEmployeeId;
     private bool _startingReview;
+    private bool _distributing;
     private IReadOnlyList<EmployeeRow> _employees = [];
     private IReadOnlyCollection<Guid> _selectedReviewerIds = [];
+    private IReadOnlyCollection<Guid> _selectedRecipientIds = [];
+    private string? _distributionNote;
+    private IReadOnlyList<DistributionResult>? _distributions;
+    private string? _distributionsError;
+    private string? _distributionsActionError;
+    private string? _pendingTransition;
+    private string? _transitionReason;
     private readonly Dictionary<Guid, CloseStatus> _closeStatuses = new();
     private string? _reviewsError;
     private string? _reviewsActionError;
@@ -313,13 +435,24 @@ else
             _revision = await Client.GetAsync(Id);
             _canViewReviews = Session.HasPermission("reviews.view");
             _canManageReviews = Session.HasPermission("reviews.manage");
-            if (_canViewReviews || _canManageReviews)
+            _canViewDistributions = Session.HasPermission("distributions.view");
+            _canCreateDistributions = Session.HasPermission("distributions.create");
+            if (_canViewReviews || _canManageReviews || _canViewDistributions || _canCreateDistributions)
             {
                 try { _myEmployeeId = (await UsersClient.GetMeAsync()).EmployeeId; }
                 catch (Exception exception) when (exception is not OperationCanceledException) { _myEmployeeId = null; }
+            }
+            if (_canViewReviews || _canManageReviews)
+            {
                 await LoadReviewsAsync();
             }
+            if (_canViewDistributions)
+            {
+                await LoadDistributionsAsync();
+            }
             _startingReview = false;
+            _distributing = false;
+            _pendingTransition = null;
             _reviewsActionError = null;
             _relations = [];
             if (Session.IsAdministrator)
@@ -388,9 +521,7 @@ else
         _employeesError = null;
         try
         {
-            _employees = (await EmployeesClient.LookupAsync())
-                .Where(employee => employee.Id != _revision?.DocumentOwnerId)
-                .ToList();
+            _employees = (await EmployeesClient.LookupAsync()).ToList();
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -430,18 +561,97 @@ else
     private async Task CloseCommentAsync(ReviewResult review, ReviewCommentResult comment) =>
         await RunActionAsync(() => ReviewsClient.CloseCommentAsync(_revision!.DocumentId, review.RevisionId, review.Id, comment.Id, _closeStatuses[comment.Id].Value));
 
-    private async Task TransitionAsync(string transition)
+    private void BeginTransition(string transition)
     {
+        _pendingTransition = transition;
+        _transitionReason = null;
+        _lifecycleError = null;
+    }
+
+    private async Task ConfirmTransitionAsync()
+    {
+        if (_pendingTransition is null || string.IsNullOrWhiteSpace(_transitionReason)) return;
         _busy = true;
         _lifecycleError = null;
         try
         {
-            await Client.TransitionAsync(Id, transition);
+            await Client.TransitionAsync(Id, _pendingTransition, _transitionReason);
+            _pendingTransition = null;
+            _transitionReason = null;
             await LoadAsync();
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             _lifecycleError = "RevisionActionFailed";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task LoadDistributionsAsync()
+    {
+        if (_revision is null) return;
+        _distributionsError = null;
+        try
+        {
+            _distributions = await DistributionsClient.ListAsync(_revision.Id);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _distributions = null;
+            _distributionsError = "DistributionLoadFailed";
+        }
+    }
+
+    private async Task BeginDistributeAsync()
+    {
+        _distributing = true;
+        _selectedRecipientIds = [];
+        _distributionNote = null;
+        _formError = null;
+        await LoadEmployeesAsync();
+    }
+
+    private async Task DistributeAsync()
+    {
+        var recipientIds = _selectedRecipientIds.ToList();
+        if (recipientIds.Count == 0 || _revision is null)
+        {
+            _formError = "RecipientsRequired";
+            return;
+        }
+        _busy = true;
+        _distributionsActionError = null;
+        try
+        {
+            await DistributionsClient.CreateAsync(_revision.Id, recipientIds, _distributionNote);
+            _distributing = false;
+            await LoadAsync();
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _distributionsActionError = "DistributionActionFailed";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ConfirmReceiptAsync(DistributionResult distribution)
+    {
+        _busy = true;
+        _distributionsActionError = null;
+        try
+        {
+            await DistributionsClient.ConfirmAsync(distribution.Id);
+            await LoadAsync();
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _distributionsActionError = "DistributionActionFailed";
         }
         finally
         {

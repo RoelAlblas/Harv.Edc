@@ -7,7 +7,8 @@ public sealed record RevisionStatusChanged(
     Guid DocumentId,
     RevisionStatus FromStatus,
     RevisionStatus ToStatus,
-    Guid? ActorEmployeeId) : IAuditedActorEvent
+    Guid? ActorEmployeeId,
+    string? Reason) : IAuditedActorEvent
 {
     Guid IAuditedEvent.SubjectId => RevisionId;
 }

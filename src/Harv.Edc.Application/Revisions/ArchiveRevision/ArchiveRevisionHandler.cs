@@ -1,3 +1,4 @@
+using FluentValidation;
 using Harv.Edc.Application.Abstractions;
 using Harv.Edc.Application.Employees;
 using Harv.Edc.BuildingBlocks.Requests;
@@ -12,7 +13,8 @@ public sealed class ArchiveRevisionHandler(
     IRepository<ControlledDocument> repositoryDocuments,
     IRepository<Revision> repositoryRevisions,
     IRepository<Employee> repositoryEmployees,
-    IUnitOfWork unitOfWork)
+    IUnitOfWork unitOfWork,
+    IValidator<ArchiveRevisionInput> validator)
     : IRequestHandler<ArchiveRevisionInput, Result<RevisionResult>>
 {
     public Task<Result<RevisionResult>> HandleAsync(
@@ -20,6 +22,9 @@ public sealed class ArchiveRevisionHandler(
         CancellationToken cancellationToken = default) =>
         ResultExceptionBoundary.ExecuteAsync<RevisionResult>(async () =>
         {
+            if (await validator.ValidateErrorAsync(input, cancellationToken) is { } error)
+                return error;
+
             var revision = await repositoryRevisions.GetByIdAsync(input.Id, cancellationToken);
             if (revision is null)
                 return Result<RevisionResult>.NotFound();
@@ -29,7 +34,7 @@ public sealed class ArchiveRevisionHandler(
                 return Result<RevisionResult>.NotFound();
 
             var actor = await EmployeeLookup.FindByUserAsync(repositoryEmployees, input.ActorUserId, cancellationToken);
-            revision.Archive(actor?.Id);
+            revision.Archive(input.Reason, actor?.Id);
             await repositoryRevisions.UpdateAsync(revision, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
 

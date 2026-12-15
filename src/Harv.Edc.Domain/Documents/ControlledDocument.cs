@@ -40,13 +40,13 @@ public sealed class ControlledDocument : AggregateRoot
         return revision;
     }
 
-    public void ReleaseRevision(Guid revisionId, Guid? actorEmployeeId = null)
+    public void ReleaseRevision(Guid revisionId, string reason, Guid? actorEmployeeId = null)
     {
         var revision = Revisions.FirstOrDefault(candidate => candidate.Id == revisionId)
             ?? throw new DomainException("Revision does not belong to this document.");
-        revision.Release(actorEmployeeId);
+        revision.Release(reason, actorEmployeeId);
         foreach (var other in Revisions.Where(candidate => candidate.Id != revisionId && candidate.Status == RevisionStatus.Released))
-            other.Obsolete(actorEmployeeId);
+            other.Obsolete($"Superseded by released revision {revision.RevisionNumber}.", actorEmployeeId);
     }
 
     public void RemoveRevision(Revision revision, Guid? actorEmployeeId = null)
@@ -59,8 +59,9 @@ public sealed class ControlledDocument : AggregateRoot
         RaiseDomainEvent(new RevisionDeleted(revision.Id, Id, revision.RevisionNumber, actorEmployeeId));
     }
 
-    public void Patch(string? documentNumber, string? title, string? classification, Project? project = null, Employee? owner = null)
+    public void Patch(string? documentNumber, string? title, string? classification, Project? project = null, Employee? owner = null, Guid? actorEmployeeId = null)
     {
+        var previous = (DocumentNumber, Title, Classification, ProjectId, OwnerId);
         if (documentNumber is not null)
             DocumentNumber = Required(documentNumber, "Document number");
         if (title is not null)
@@ -77,6 +78,10 @@ public sealed class ControlledDocument : AggregateRoot
             Owner = owner;
             OwnerId = owner.Id;
         }
+        if (previous != (DocumentNumber, Title, Classification, ProjectId, OwnerId))
+            RaiseDomainEvent(new DocumentUpdated(Id, actorEmployeeId,
+                DocumentNumber, Title, Classification, ProjectId, OwnerId,
+                previous.DocumentNumber, previous.Title, previous.Classification, previous.ProjectId, previous.OwnerId));
     }
 
     public Revision? GetActiveRevision()

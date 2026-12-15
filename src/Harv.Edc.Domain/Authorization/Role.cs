@@ -4,6 +4,8 @@ namespace Harv.Edc.Domain.Authorization;
 
 public sealed class Role : Entity
 {
+    public const string AdministratorName = "admin";
+
     public string Name { get; private set; } = string.Empty;
     public string Description { get; private set; } = string.Empty;
     public bool IsSystemRole { get; private set; }
@@ -18,6 +20,9 @@ public sealed class Role : Entity
         IsSystemRole = isSystemRole;
         CreatedAtUtc = DateTimeOffset.UtcNow;
     }
+
+    public bool IsAdministrator() =>
+        string.Equals(Name, AdministratorName, StringComparison.OrdinalIgnoreCase);
 
     public void Update(string name, string description, bool isSystemRole)
     {

@@ -1,10 +1,13 @@
 <Solution>
   <Folder Name="/docs/">
+    <File Path="docs/administration-api.md" />
+    <File Path="docs/authorization.md" />
     <File Path="docs/bounded-contexts.md" />
     <File Path="docs/document-lifecycle.md" />
     <File Path="docs/domain-events.md" />
     <File Path="docs/domain-glossary.md" />
     <File Path="docs/login-setup.md" />
+    <File Path="docs/TODO.md" />
   </Folder>
   <Folder Name="/docs/adr/">
     <File Path="docs/adr/ADR-001-ubiquitous-language-first.md" />
@@ -37,6 +40,27 @@
     <File Path="docs/adr/ADR-026-english-and-dutch-localization.md" />
     <File Path="docs/adr/ADR-027-company-level-theming.md" />
     <File Path="docs/adr/ADR-028-fluentvalidation-for-application-inputs.md" />
+    <File Path="docs/adr/ADR-029-mudblazor-administration-ui.md" />
+    <File Path="docs/adr/ADR-030-jwt-role-based-navigation.md" />
+    <File Path="docs/adr/ADR-031-project-aggregate-root.md" />
+    <File Path="docs/adr/ADR-032-controlled-document-and-revision-aggregates.md" />
+    <File Path="docs/adr/ADR-033-review-aggregate.md" />
+    <File Path="docs/adr/ADR-034-audit-trail.md" />
+    <File Path="docs/adr/ADR-035-revision-crud-and-delete-policy.md" />
+    <File Path="docs/adr/ADR-035-rule-based-request-validation.md" />
+    <File Path="docs/adr/ADR-036-built-in-minimal-api-validation.md" />
+    <File Path="docs/adr/ADR-036-revision-owner.md" />
+    <File Path="docs/adr/ADR-037-audit-read-api.md" />
+    <File Path="docs/adr/ADR-037-employee-as-business-actor.md" />
+    <File Path="docs/adr/ADR-038-cross-aggregate-references.md" />
+    <File Path="docs/adr/ADR-038-employee-lookup-for-pickers.md" />
+    <File Path="docs/adr/ADR-039-client-side-paging-and-sorting.md" />
+    <File Path="docs/adr/ADR-039-relations-menu-detail-navigation.md" />
+    <File Path="docs/adr/ADR-040-permission-based-api-authorization.md" />
+    <File Path="docs/adr/ADR-040-test-infrastructure.md" />
+    <File Path="docs/adr/ADR-041-five-color-semantic-theme.md" />
+    <File Path="docs/adr/ADR-042-employee-aggregate.md" />
+    <File Path="docs/adr/ADR-043-iso-environment-fit-not-certification.md" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/Harv.Edc.Api/Harv.Edc.Api.csproj" />

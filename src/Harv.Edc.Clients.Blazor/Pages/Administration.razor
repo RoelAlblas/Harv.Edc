@@ -83,6 +83,15 @@ else
             }
             <MudDataGrid @key="(Section, Session.Version)" @ref="_grid" T="AdministrationRow" ServerData="LoadRowsAsync" SortMode="SortMode.Single" Filterable="false" ShowColumnOptions="false" Hover="true" Dense="true" TableAttributes="@GridAttributes">
                 <Columns>
+                    <TemplateColumn Title="@Language["Actions"]" Sortable="false">
+                        <CellTemplate>
+                            <div class="administration-row-actions">
+                                @if (Section == "users") { <MudIconButton Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" Color="Color.Primary" Href="@($"/users/{context.Item.Id}")" aria-label="@RowActionLabel("ViewDetails", context.Item)" /> }
+                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" Disabled="@_busy" aria-label="@RowActionLabel("Edit", context.Item)" OnClick="@(() => BeginEdit(context.Item))" />
+                                @if (Section != "users") { <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Size="Size.Small" Color="Color.Error" Disabled="@_busy" aria-label="@RowActionLabel("Delete", context.Item)" OnClick="@(() => DeleteAsync(context.Item))" /> }
+                            </div>
+                        </CellTemplate>
+                    </TemplateColumn>
                     <PropertyColumn Property="x => x.Name" Title="@Language[NameLabel]" Sortable="true" />
                     <PropertyColumn Property="x => x.Detail" Title="@Language[DetailLabel]" Sortable="true" />
                     @if (Section == "users")
@@ -94,15 +103,6 @@ else
                     {
                         <TemplateColumn Title="@Language["SystemRole"]" Sortable="false"><CellTemplate>@Language[context.Item.IsSystemRole ? "Yes" : "No"]</CellTemplate></TemplateColumn>
                     }
-                    <TemplateColumn Title="@Language["Actions"]" Sortable="false">
-                        <CellTemplate>
-                            <div class="administration-row-actions">
-                                @if (Section == "users") { <MudIconButton Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" Color="Color.Primary" Href="@($"/users/{context.Item.Id}")" aria-label="@RowActionLabel("ViewDetails", context.Item)" /> }
-                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" Disabled="@_busy" aria-label="@RowActionLabel("Edit", context.Item)" OnClick="@(() => BeginEdit(context.Item))" />
-                                @if (Section != "users") { <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Size="Size.Small" Color="Color.Error" Disabled="@_busy" aria-label="@RowActionLabel("Delete", context.Item)" OnClick="@(() => DeleteAsync(context.Item))" /> }
-                            </div>
-                        </CellTemplate>
-                    </TemplateColumn>
                 </Columns>
                 <LoadingContent><span role="status">@Language["Loading"]</span></LoadingContent>
                 <NoRecordsContent>@if (!_loadFailed) { @Language["NoRecords"] }</NoRecordsContent>

@@ -46,6 +46,7 @@ public sealed class UnitOfWork(EdcDbContext dbContext, IDomainEventDispatcher di
                 if (error.Message.Contains("UX_UserRoles_UserId_RoleId", StringComparison.Ordinal)) return "User already has this role.";
                 if (error.Message.Contains("UX_Reviews_ActiveRevision", StringComparison.Ordinal)) return "The revision already has an active review.";
                 if (error.Message.Contains("UX_Reviewers_ReviewId_EmployeeId", StringComparison.Ordinal)) return "The employee is already a reviewer on this review.";
+                if (error.Message.Contains("UX_DistributionReceipts_DistributionId_EmployeeId", StringComparison.Ordinal)) return "The employee is already a recipient of this distribution.";
             }
             if (error.Number == 547 && (error.Message.Contains("FK_UserRoles_Users_UserId", StringComparison.Ordinal) ||
                 error.Message.Contains("FK_UserRoles_Roles_RoleId", StringComparison.Ordinal) ||

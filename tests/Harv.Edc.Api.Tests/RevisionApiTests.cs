@@ -108,6 +108,151 @@ public sealed class RevisionApiTests
         Assert.Equal(HttpStatusCode.NotFound, afterDelete.StatusCode);
     }
 
+    private static async Task<RevisionResult> CreateRevisionAsync(HttpClient client, Guid documentId, string revisionNumber)
+    {
+        using var response = await client.PostAsJsonAsync("/api/revisions", new
+        {
+            documentId,
+            revisionNumber,
+            fileReference = $"files/{revisionNumber}"
+        });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = await response.Content.ReadFromJsonAsync<RevisionResult>();
+        Assert.NotNull(created);
+        return created;
+    }
+
+    private static async Task ApproveRevisionAsync(ProjectApiFactory factory, Guid revisionId)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<Harv.Edc.Infrastructure.Persistence.EdcDbContext>();
+        var revision = await db.Revisions.FindAsync(revisionId);
+        Assert.NotNull(revision);
+        revision.StartReview();
+        revision.Approve();
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task<RevisionResult> TransitionAsync(HttpClient client, Guid revisionId, string transition, string reason)
+    {
+        using var response = await client.PostAsJsonAsync($"/api/revisions/{revisionId}/{transition}", new { reason });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<RevisionResult>();
+        Assert.NotNull(result);
+        return result;
+    }
+
+    [Fact]
+    public async Task Lifecycle_ReleaseObsoleteArchiveCancel_WithReason()
+    {
+        using var factory = new ProjectApiFactory();
+        using var client = factory.CreateClient();
+        await AuthorizeAsync(client, factory, "documents.view", "documents.create", "documents.update");
+        var documentId = await CreateDocumentAsync(factory, client);
+        var revision = await CreateRevisionAsync(client, documentId, "A");
+        await ApproveRevisionAsync(factory, revision.Id);
+
+        var released = await TransitionAsync(client, revision.Id, "release", "ready for use");
+        Assert.Equal("Released", released.Status);
+
+        var obsoleted = await TransitionAsync(client, revision.Id, "obsolete", "replaced by next revision");
+        Assert.Equal("Obsolete", obsoleted.Status);
+
+        var archived = await TransitionAsync(client, revision.Id, "archive", "retention ended");
+        Assert.Equal("Archived", archived.Status);
+
+        var draft = await CreateRevisionAsync(client, documentId, "B");
+        var cancelled = await TransitionAsync(client, draft.Id, "cancel", "no longer needed");
+        Assert.Equal("Cancelled", cancelled.Status);
+    }
+
+    [Fact]
+    public async Task Lifecycle_TransitionsRequireReason()
+    {
+        using var factory = new ProjectApiFactory();
+        using var client = factory.CreateClient();
+        await AuthorizeAsync(client, factory, "documents.view", "documents.create", "documents.update");
+        var documentId = await CreateDocumentAsync(factory, client);
+        var revision = await CreateRevisionAsync(client, documentId, "A");
+        await ApproveRevisionAsync(factory, revision.Id);
+
+        foreach (var transition in new[] { "release", "obsolete", "archive", "cancel" })
+        {
+            using var missing = await client.PostAsJsonAsync($"/api/revisions/{revision.Id}/{transition}", new { });
+            Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
+            using var blank = await client.PostAsJsonAsync($"/api/revisions/{revision.Id}/{transition}", new { reason = " " });
+            Assert.Equal(HttpStatusCode.BadRequest, blank.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task Lifecycle_WrongStateReturnsConflict()
+    {
+        using var factory = new ProjectApiFactory();
+        using var client = factory.CreateClient();
+        await AuthorizeAsync(client, factory, "documents.view", "documents.create", "documents.update");
+        var documentId = await CreateDocumentAsync(factory, client);
+        var revision = await CreateRevisionAsync(client, documentId, "A");
+
+        foreach (var transition in new[] { "release", "obsolete", "archive" })
+        {
+            using var response = await client.PostAsJsonAsync($"/api/revisions/{revision.Id}/{transition}", new { reason = "test" });
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        }
+
+        await ApproveRevisionAsync(factory, revision.Id);
+        await TransitionAsync(client, revision.Id, "release", "go live");
+
+        using var cancelled = await client.PostAsJsonAsync($"/api/revisions/{revision.Id}/cancel", new { reason = "test" });
+        Assert.Equal(HttpStatusCode.Conflict, cancelled.StatusCode);
+    }
+
+    [Fact]
+    public async Task Lifecycle_OnlyOneReleasedRevisionPerDocument()
+    {
+        using var factory = new ProjectApiFactory();
+        using var client = factory.CreateClient();
+        await AuthorizeAsync(client, factory, "documents.view", "documents.create", "documents.update");
+        var documentId = await CreateDocumentAsync(factory, client);
+        var first = await CreateRevisionAsync(client, documentId, "A");
+        await ApproveRevisionAsync(factory, first.Id);
+        await TransitionAsync(client, first.Id, "release", "first release");
+
+        var second = await CreateRevisionAsync(client, documentId, "B");
+        await ApproveRevisionAsync(factory, second.Id);
+        var released = await TransitionAsync(client, second.Id, "release", "second release");
+        Assert.Equal("Released", released.Status);
+
+        using var getFirst = await client.GetAsync($"/api/revisions/{first.Id}");
+        var firstAfter = await getFirst.Content.ReadFromJsonAsync<RevisionResult>();
+        Assert.NotNull(firstAfter);
+        Assert.Equal("Obsolete", firstAfter.Status);
+    }
+
+    [Fact]
+    public async Task Lifecycle_AuditTrailContainsTransitionReason()
+    {
+        using var factory = new ProjectApiFactory();
+        using var client = factory.CreateClient();
+        await AuthorizeAsync(client, factory, "documents.view", "documents.create", "documents.update");
+        var documentId = await CreateDocumentAsync(factory, client);
+        var revision = await CreateRevisionAsync(client, documentId, "A");
+        await ApproveRevisionAsync(factory, revision.Id);
+        await TransitionAsync(client, revision.Id, "release", "approved by QA");
+
+        var issuer = factory.Services.GetRequiredService<ITokenIssuer>();
+        var admin = await issuer.CreateTokenAsync(Guid.NewGuid(), "admin", "admin@example.test", ["admin"], [], CancellationToken.None);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", admin.Token);
+
+        using var response = await client.GetAsync($"/api/audit?subjectId={revision.Id}");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<ListAuditRecordsResult>();
+        Assert.NotNull(result);
+        var release = Assert.Single(result.Records,
+            r => r.EventType == "RevisionStatusChanged" && r.Payload.Contains("\"toStatus\":\"Released\""));
+        Assert.Contains("approved by QA", release.Payload);
+    }
+
     [Fact]
     public async Task Revisions_DeleteRejectsNonDraft()
     {

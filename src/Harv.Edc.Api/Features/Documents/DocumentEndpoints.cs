@@ -43,12 +43,17 @@ public static class DocumentEndpoints
         CancellationToken cancellationToken) =>
         (await handler.HandleAsync(new GetDocumentInput(id), cancellationToken)).ToOk();
 
-    private static async Task<Results<Ok<Harv.Edc.Contracts.Documents.DocumentResult>, ProblemHttpResult>> Patch(
+    private static async Task<IResult> Patch(
         Guid id,
         [FromBody] DocumentPatchRequest request,
+        ClaimsPrincipal principal,
         IRequestHandler<PatchDocumentInput, Result<Harv.Edc.Contracts.Documents.DocumentResult>> handler,
-        CancellationToken cancellationToken) =>
-        (await handler.HandleAsync(request.ToPatchInput(id), cancellationToken)).ToOk();
+        CancellationToken cancellationToken)
+    {
+        if (!AuthorizationPolicies.TryGetUserId(principal, out var userId))
+            return TypedResults.Forbid();
+        return (await handler.HandleAsync(request.ToPatchInput(id, userId), cancellationToken)).ToOk();
+    }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> Delete(
         Guid id,

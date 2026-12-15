@@ -33,9 +33,12 @@ public sealed class Revision : AggregateRoot
     {
         EnsureDraft();
         if (OwnerId == owner?.Id) return;
+        var previousOwnerId = OwnerId;
         Owner = owner;
         OwnerId = owner?.Id;
-        RaiseDomainEvent(new RevisionUpdated(Id, ControlledDocumentId, actorEmployeeId, RevisionNumber, FileReference, Metadata, OwnerId));
+        RaiseDomainEvent(new RevisionUpdated(Id, ControlledDocumentId, actorEmployeeId,
+            RevisionNumber, FileReference, Metadata, OwnerId,
+            RevisionNumber, FileReference, Metadata, previousOwnerId));
     }
 
     public void UpdateRevisionNumber(string revisionNumber)
@@ -58,21 +61,23 @@ public sealed class Revision : AggregateRoot
 
     public void Patch(string? revisionNumber, string? fileReference, string? metadata, Guid? actorEmployeeId = null)
     {
+        var previous = (RevisionNumber, FileReference, Metadata, OwnerId);
         var changed = false;
         if (revisionNumber is not null && revisionNumber.Trim() != RevisionNumber) { UpdateRevisionNumber(revisionNumber); changed = true; }
         if (fileReference is not null && fileReference.Trim() != FileReference) { UpdateFileReference(fileReference); changed = true; }
         if (metadata is not null && metadata != Metadata) { UpdateMetadata(metadata); changed = true; }
         if (changed)
-            RaiseDomainEvent(new RevisionUpdated(Id, ControlledDocumentId, actorEmployeeId, RevisionNumber, FileReference, Metadata, OwnerId));
+            RaiseDomainEvent(new RevisionUpdated(Id, ControlledDocumentId, actorEmployeeId,
+                RevisionNumber, FileReference, Metadata, OwnerId,
+                previous.RevisionNumber, previous.FileReference, previous.Metadata, previous.OwnerId));
     }
 
     public void StartReview(Guid? actorEmployeeId = null)
     {
         EnsureDraft();
-        if (string.IsNullOrWhiteSpace(FileReference))
-            throw new DomainException("Cannot start review: file reference is required.");
+        EnsureFileAttached("start review");
 
-        TransitionTo(RevisionStatus.InReview, actorEmployeeId);
+        TransitionTo(RevisionStatus.InReview, actorEmployeeId, null);
     }
 
     public void Approve(Guid? actorEmployeeId = null)
@@ -80,7 +85,7 @@ public sealed class Revision : AggregateRoot
         if (Status != RevisionStatus.InReview)
             throw new DomainException("Cannot approve revision: must be in review.");
 
-        TransitionTo(RevisionStatus.Approved, actorEmployeeId);
+        TransitionTo(RevisionStatus.Approved, actorEmployeeId, null);
     }
 
     public void Reject(Guid? actorEmployeeId = null)
@@ -88,54 +93,69 @@ public sealed class Revision : AggregateRoot
         if (Status != RevisionStatus.InReview)
             throw new DomainException("Cannot reject revision: must be in review.");
 
-        TransitionTo(RevisionStatus.Draft, actorEmployeeId);
+        TransitionTo(RevisionStatus.Draft, actorEmployeeId, null);
     }
 
-    public void Release(Guid? actorEmployeeId = null)
+    public void Release(string reason, Guid? actorEmployeeId = null)
     {
         if (Status != RevisionStatus.Approved)
             throw new DomainException("Cannot release revision: must be approved.");
+        EnsureFileAttached("release");
 
-        TransitionTo(RevisionStatus.Released, actorEmployeeId);
+        TransitionTo(RevisionStatus.Released, actorEmployeeId, RequiredReason(reason, "release"));
         ReleasedDate = DateTimeOffset.UtcNow;
     }
 
-    public void Obsolete(Guid? actorEmployeeId = null)
+    public void Obsolete(string reason, Guid? actorEmployeeId = null)
     {
         if (Status != RevisionStatus.Released)
             throw new DomainException("Cannot obsolete revision: must be released.");
 
-        TransitionTo(RevisionStatus.Obsolete, actorEmployeeId);
+        TransitionTo(RevisionStatus.Obsolete, actorEmployeeId, RequiredReason(reason, "obsolete"));
     }
 
-    public void Archive(Guid? actorEmployeeId = null)
+    public void Archive(string reason, Guid? actorEmployeeId = null)
     {
         if (Status != RevisionStatus.Obsolete)
             throw new DomainException("Cannot archive revision: must be obsolete.");
 
-        TransitionTo(RevisionStatus.Archived, actorEmployeeId);
+        TransitionTo(RevisionStatus.Archived, actorEmployeeId, RequiredReason(reason, "archive"));
         ArchivedDate = DateTimeOffset.UtcNow;
     }
 
-    public void Cancel(Guid? actorEmployeeId = null)
+    public void Cancel(string reason, Guid? actorEmployeeId = null)
     {
         if (Status != RevisionStatus.Draft)
             throw new DomainException("Cannot cancel revision: must be in draft.");
 
-        TransitionTo(RevisionStatus.Cancelled, actorEmployeeId);
+        TransitionTo(RevisionStatus.Cancelled, actorEmployeeId, RequiredReason(reason, "cancel"));
     }
 
-    private void TransitionTo(RevisionStatus status, Guid? actorEmployeeId)
+    private void TransitionTo(RevisionStatus status, Guid? actorEmployeeId, string? reason)
     {
         var from = Status;
         Status = status;
-        RaiseDomainEvent(new RevisionStatusChanged(Id, ControlledDocumentId, from, status, actorEmployeeId));
+        RaiseDomainEvent(new RevisionStatusChanged(Id, ControlledDocumentId, from, status, actorEmployeeId, reason));
     }
 
     private void EnsureDraft()
     {
         if (Status != RevisionStatus.Draft)
             throw new DomainException($"Cannot modify revision in {Status} status.");
+    }
+
+    private void EnsureFileAttached(string action)
+    {
+        if (string.IsNullOrWhiteSpace(FileReference))
+            throw new DomainException($"Cannot {action}: file reference is required.");
+    }
+
+    private static string RequiredReason(string reason, string action)
+    {
+        if (string.IsNullOrWhiteSpace(reason))
+            throw new DomainException($"Cannot {action}: a reason is required.");
+
+        return reason.Trim();
     }
 
     private static string Required(string value, string fieldName)

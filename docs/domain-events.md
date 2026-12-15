@@ -72,3 +72,17 @@ A change request has been approved
 | Access Denied | Security |
 | Permission Granted | Security |
 | Permission Revoked | Security |
+---
+
+# Implemented payload notes
+
+The current implementation records the following on domain events (persisted to
+the audit trail as JSON payloads; see ADR-034):
+
+- Lifecycle transitions (`RevisionReleased`, `RevisionObsoleted`,
+  `RevisionArchived`, `RevisionCancelled`) carry a required `Reason` and the
+  acting `ActorEmployeeId`.
+- `RevisionUpdated` and `DocumentUpdated` carry before/after values for the
+  changed fields.
+- `RevisionSubmitted` (start of review) is the only transition without a
+  reason: the review itself documents the motivation.

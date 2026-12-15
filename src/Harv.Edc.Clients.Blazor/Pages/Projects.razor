@@ -81,18 +81,10 @@ else
             </div>
             <MudDataGrid @key="Session.Version" @ref="_grid" T="ProjectRow" ServerData="LoadRowsAsync" SortMode="SortMode.Single" Filterable="false" ShowColumnOptions="false" Hover="true" Dense="true" TableAttributes="@GridAttributes" RowStyle="cursor: pointer;">
                 <Columns>
-                    <TemplateColumn Title="" Sortable="false">
-                        <CellTemplate>
-                            <MudIconButton Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" Color="Color.Primary" OnClick="@(() => Navigation.NavigateTo($"/projects/{context.Item.Id}"))" aria-label="@Language["OpenProject"]" />
-                        </CellTemplate>
-                    </TemplateColumn>
-                    <PropertyColumn Property="x => x.ProjectNumber" Title="@Language["ProjectNumber"]" Sortable="true" />
-                    <PropertyColumn Property="x => x.Name" Title="@Language["Name"]" Sortable="true" />
-                    <PropertyColumn Property="x => x.Description" Title="@Language["Description"]" Sortable="true" />
-                    <PropertyColumn Property="x => x.OwnerDisplayName" Title="@Language["Owner"]" Sortable="true" />
                     <TemplateColumn Title="@Language["Actions"]" Sortable="false">
                         <CellTemplate>
                             <div class="administration-row-actions" @onclick:stopPropagation>
+                                <MudIconButton Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" Color="Color.Primary" OnClick="@(() => Navigation.NavigateTo($"/projects/{context.Item.Id}"))" aria-label="@Language["OpenProject"]" />
                                 @if (Session.HasPermission("projects.update"))
                                 {
                                     <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" Disabled="@_busy" aria-label="@RowActionLabel("Edit", context.Item)" OnClick="@(() => BeginEdit(context.Item))" />
@@ -104,6 +96,10 @@ else
                             </div>
                         </CellTemplate>
                     </TemplateColumn>
+                    <PropertyColumn Property="x => x.ProjectNumber" Title="@Language["ProjectNumber"]" Sortable="true" />
+                    <PropertyColumn Property="x => x.Name" Title="@Language["Name"]" Sortable="true" />
+                    <PropertyColumn Property="x => x.Description" Title="@Language["Description"]" Sortable="true" />
+                    <PropertyColumn Property="x => x.OwnerDisplayName" Title="@Language["Owner"]" Sortable="true" />
                 </Columns>
                 <LoadingContent><span role="status">@Language["Loading"]</span></LoadingContent>
                 <NoRecordsContent>@if (!_loadFailed) { @Language["NoRecords"] }</NoRecordsContent>

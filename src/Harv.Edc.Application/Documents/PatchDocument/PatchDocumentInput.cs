@@ -10,4 +10,5 @@ public sealed record PatchDocumentInput(
     string? Title,
     string? Classification,
     Guid? ProjectId = null,
-    Guid? OwnerId = null) : IRequest<Result<DocumentResult>>;
+    Guid? OwnerId = null,
+    Guid? ActorUserId = null) : IRequest<Result<DocumentResult>>;

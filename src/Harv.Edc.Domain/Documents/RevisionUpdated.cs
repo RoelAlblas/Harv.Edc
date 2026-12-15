@@ -9,7 +9,11 @@ public sealed record RevisionUpdated(
     string RevisionNumber,
     string FileReference,
     string? Metadata,
-    Guid? OwnerId) : IAuditedActorEvent
+    Guid? OwnerId,
+    string PreviousRevisionNumber,
+    string PreviousFileReference,
+    string? PreviousMetadata,
+    Guid? PreviousOwnerId) : IAuditedActorEvent
 {
     Guid IAuditedEvent.SubjectId => RevisionId;
 }

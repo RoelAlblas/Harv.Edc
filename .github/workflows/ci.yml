@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  DOTNET_VERSION: "11.0.x"
+
+jobs:
+  build-test-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restore
+        run: dotnet restore Harv.Edc.slnx
+
+      - name: Build
+        run: dotnet build Harv.Edc.slnx --no-restore --configuration Release
+
+      - name: Test
+        # SQL Server integration tests skip automatically; set EDC_TEST_SQLSERVER
+        # (secret) and add a database service to enable them.
+        run: dotnet test Harv.Edc.slnx --no-build --configuration Release
+
+      - name: Dependency audit
+        run: |
+          dotnet list Harv.Edc.slnx package --vulnerable --include-transitive
+          dotnet list Harv.Edc.slnx package --deprecated
+
+      - name: Publish API
+        run: dotnet publish src/Harv.Edc.Api --no-build --configuration Release --output artifacts/api
+
+      - name: Publish Blazor client
+        run: dotnet publish src/Harv.Edc.Clients.Blazor --no-build --configuration Release --output artifacts/client
+
+      - name: Upload publish artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: publish-${{ github.sha }}
+          path: artifacts/
+          retention-days: 14

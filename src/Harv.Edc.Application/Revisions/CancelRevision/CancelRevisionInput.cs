@@ -4,4 +4,4 @@ using Harv.Edc.Contracts.Revisions;
 
 namespace Harv.Edc.Application.Revisions;
 
-public sealed record CancelRevisionInput(Guid Id, Guid ActorUserId) : IRequest<Result<RevisionResult>>;
+public sealed record CancelRevisionInput(Guid Id, string Reason, Guid ActorUserId) : IRequest<Result<RevisionResult>>;

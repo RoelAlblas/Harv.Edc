@@ -43,6 +43,34 @@ internal static class AdministrationChecks
             throw new ResourceConflictException("User already has this role.");
     }
 
+    public static async Task LastAdministratorRemainsAsync(IRepository<UserRole> assignments, IRepository<Role> roles, Guid roleId, Guid? excludingAssignmentId, CancellationToken cancellationToken)
+    {
+        var role = await roles.GetByIdAsync(roleId, cancellationToken);
+        if (role is null || !role.IsAdministrator()) return;
+        var remaining = await assignments.FindAsync(new Match<UserRole>(assignment => assignment.Id != excludingAssignmentId && assignment.RoleId == role.Id), cancellationToken);
+        if (remaining.Count == 0)
+            throw new ResourceConflictException("The last administrator cannot be removed.");
+    }
+
+    public static async Task LastAdministratorStaysActiveAsync(IRepository<User> users, IRepository<UserRole> assignments, IRepository<Role> roles, Guid userId, bool staysActive, CancellationToken cancellationToken)
+    {
+        if (staysActive) return;
+        var adminRoleIds = (await roles.GetAllAsync(cancellationToken))
+            .Where(role => role.IsAdministrator())
+            .Select(role => role.Id)
+            .ToHashSet();
+        if (adminRoleIds.Count == 0) return;
+        var allAssignments = await assignments.GetAllAsync(cancellationToken);
+        if (!allAssignments.Any(assignment => assignment.UserId == userId && adminRoleIds.Contains(assignment.RoleId))) return;
+        var otherAdminUserIds = allAssignments
+            .Where(assignment => assignment.UserId != userId && adminRoleIds.Contains(assignment.RoleId))
+            .Select(assignment => assignment.UserId)
+            .ToHashSet();
+        var others = await users.GetAllAsync(cancellationToken);
+        if (!others.Any(other => other.IsActive && otherAdminUserIds.Contains(other.Id)))
+            throw new ResourceConflictException("The last administrator cannot be deactivated.");
+    }
+
     public static async Task PermissionIsUnassignedAsync(IRepository<RolePermission> assignments, Guid permissionId, CancellationToken cancellationToken)
     {
         var matches = await assignments.FindAsync(new Match<RolePermission>(assignment => assignment.PermissionId == permissionId), cancellationToken);

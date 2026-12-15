@@ -40,7 +40,7 @@ public sealed class DirectHandlerValidationTests
         await Check<CreateUserRoleInput, CreateUserRoleResult>(v => new CreateUserRoleHandler(userRoles, users, roles, unit, v), new(id, id));
         await Check<UpdateUserRoleInput, UpdateUserRoleResult>(v => new UpdateUserRoleHandler(userRoles, users, roles, unit, v), new(id, id, id));
         await Check<CreateUserInput, CreateUserResult>(v => new CreateUserHandler(users, unit, v), new("user", "user@example.test", "User"));
-        await Check<UpdateUserInput, UpdateUserResult>(v => new UpdateUserHandler(users, unit, v), new(id, "user", "user@example.test", "User", true));
+        await Check<UpdateUserInput, UpdateUserResult>(v => new UpdateUserHandler(users, userRoles, roles, unit, v), new(id, "user", "user@example.test", "User", true));
         await Check<PatchProjectInput, PatchProjectResult>(v => new PatchProjectHandler(projects, employees, unit, v), new(id, null, "Updated", null));
     }
 
@@ -77,9 +77,9 @@ public sealed class DirectHandlerValidationTests
         await CheckMissing(new DeleteUserHandler(users, unit), new DeleteUserInput(id));
         await CheckMissing(new DeleteRoleHandler(roles, unit), new DeleteRoleInput(id));
         await CheckMissing(new DeletePermissionHandler(permissions, rolePermissions, unit), new DeletePermissionInput(id));
-        await CheckMissing(new DeleteUserRoleHandler(userRoles, unit), new DeleteUserRoleInput(id));
+        await CheckMissing(new DeleteUserRoleHandler(userRoles, roles, unit), new DeleteUserRoleInput(id));
         await CheckMissing(new DeleteRolePermissionHandler(rolePermissions, unit), new DeleteRolePermissionInput(id));
-        await CheckMissing(new UpdateUserHandler(users, unit, new UpdateUserInputValidator()), new UpdateUserInput(id, "user", "user@example.test", "User", true));
+        await CheckMissing(new UpdateUserHandler(users, userRoles, roles, unit, new UpdateUserInputValidator()), new UpdateUserInput(id, "user", "user@example.test", "User", true));
         await CheckMissing(new UpdateRoleHandler(roles, unit, new UpdateRoleInputValidator()), new UpdateRoleInput(id, "role", "description", false));
         await CheckMissing(new UpdatePermissionHandler(permissions, unit, new UpdatePermissionInputValidator()), new UpdatePermissionInput(id, "key", "description"));
         await CheckMissing(new UpdateUserRoleHandler(userRoles, users, roles, unit, new UpdateUserRoleInputValidator()), new UpdateUserRoleInput(id, id, id));

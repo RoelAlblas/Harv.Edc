@@ -18,6 +18,8 @@ public sealed class UpdateUserRoleHandler(IRepository<UserRole> assignments, IRe
             if (assignment is null)
                 return new Error.NotFound();
             await AdministrationChecks.UserRoleIsValidAsync(assignments, users, roles, input.UserId, input.RoleId, input.Id, cancellationToken);
+            if (assignment.RoleId != input.RoleId)
+                await AdministrationChecks.LastAdministratorRemainsAsync(assignments, roles, assignment.RoleId, input.Id, cancellationToken);
             assignment.Update(input.UserId, input.RoleId);
             await assignments.UpdateAsync(assignment, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);

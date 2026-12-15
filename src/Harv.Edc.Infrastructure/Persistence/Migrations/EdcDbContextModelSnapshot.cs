@@ -16,7 +16,7 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214154119_AddAuditRecordActor";
+    public override string LastMigrationId => "20261215101716_AddDistributions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -173,6 +173,59 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("IX_AuditRecords_SubjectId");
 
                 b.ToTable("AuditRecords");
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Distributions.Distribution", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("DistributedById")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("DistributedDate")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("Note")
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<Guid>("RevisionId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("DistributedById");
+
+                b.HasIndex("RevisionId");
+
+                b.ToTable("Distributions");
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Distributions.DistributionReceipt", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset?>("ConfirmedDate")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<Guid>("DistributionId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("EmployeeId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("EmployeeId");
+
+                b.HasIndex("DistributionId", "EmployeeId")
+                    .IsUnique()
+                    .HasDatabaseName("UX_DistributionReceipts_DistributionId_EmployeeId");
+
+                b.ToTable("DistributionReceipts");
             });
 
         modelBuilder.Entity("Harv.Edc.Domain.Documents.ControlledDocument", b =>
@@ -566,6 +619,36 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Actor");
             });
 
+        modelBuilder.Entity("Harv.Edc.Domain.Distributions.Distribution", b =>
+            {
+                b.HasOne("Harv.Edc.Domain.Employees.Employee", null)
+                    .WithMany()
+                    .HasForeignKey("DistributedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Harv.Edc.Domain.Documents.Revision", null)
+                    .WithMany()
+                    .HasForeignKey("RevisionId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Distributions.DistributionReceipt", b =>
+            {
+                b.HasOne("Harv.Edc.Domain.Distributions.Distribution", null)
+                    .WithMany("Recipients")
+                    .HasForeignKey("DistributionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Harv.Edc.Domain.Employees.Employee", null)
+                    .WithMany()
+                    .HasForeignKey("EmployeeId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("Harv.Edc.Domain.Documents.ControlledDocument", b =>
             {
                 b.HasOne("Harv.Edc.Domain.Employees.Employee", "Owner")
@@ -677,6 +760,11 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Distributions.Distribution", b =>
+            {
+                b.Navigation("Recipients");
             });
 
         modelBuilder.Entity("Harv.Edc.Domain.Documents.ControlledDocument", b =>

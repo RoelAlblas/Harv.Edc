@@ -35,6 +35,7 @@ builder.Services.AddScoped<Harv.Edc.Clients.Blazor.Users.UsersClient>();
 builder.Services.AddScoped<Harv.Edc.Clients.Blazor.Employees.EmployeesClient>();
 builder.Services.AddScoped<Harv.Edc.Clients.Blazor.Reviews.ReviewsClient>();
 builder.Services.AddScoped<Harv.Edc.Clients.Blazor.Revisions.RevisionsClient>();
+builder.Services.AddScoped<Harv.Edc.Clients.Blazor.Distributions.DistributionsClient>();
 builder.Services.AddScoped<Harv.Edc.Clients.Blazor.Audit.AuditClient>();
 builder.Services.AddMudServices();
 builder.Services.AddScoped<MudBlazor.MudLocalizer, AdministrationMudLocalizer>();

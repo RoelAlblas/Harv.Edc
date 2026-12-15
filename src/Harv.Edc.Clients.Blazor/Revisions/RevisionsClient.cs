@@ -24,6 +24,7 @@ public sealed record RevisionListRow(
 
 public sealed record RevisionRequest(Guid DocumentId, string RevisionNumber, string FileReference, Guid? OwnerId);
 public sealed record RevisionPatchRequest(string? RevisionNumber, string? FileReference, string? Metadata, Guid? OwnerId);
+public sealed record RevisionTransitionRequest(string Reason);
 
 public sealed class RevisionsClient(HttpClient http)
 {
@@ -61,9 +62,9 @@ public sealed class RevisionsClient(HttpClient http)
     private static RevisionListRow ToRow(RevisionResult x) =>
         new(x.Id, x.DocumentId, x.DocumentNumber, x.DocumentTitle, x.DocumentOwnerId, x.RevisionNumber, x.Status, x.FileReference, x.Metadata, x.CreatedDate, x.ReleasedDate, x.ArchivedDate, x.OwnerId, x.OwnerDisplayName);
 
-    public async Task<RevisionListRow> TransitionAsync(Guid id, string transition, CancellationToken cancellationToken = default)
+    public async Task<RevisionListRow> TransitionAsync(Guid id, string transition, string reason, CancellationToken cancellationToken = default)
     {
-        using var response = await http.PostAsync($"api/revisions/{id}/{transition}", null, cancellationToken);
+        using var response = await http.PostAsJsonAsync($"api/revisions/{id}/{transition}", new RevisionTransitionRequest(reason), Json.RevisionTransitionRequest, cancellationToken);
         EnsureSuccess(response);
         return ToRow(await ReadResultAsync(response, cancellationToken));
     }
@@ -93,4 +94,5 @@ public sealed class RevisionsClient(HttpClient http)
 [JsonSerializable(typeof(RevisionResult))]
 [JsonSerializable(typeof(RevisionRequest))]
 [JsonSerializable(typeof(RevisionPatchRequest))]
+[JsonSerializable(typeof(RevisionTransitionRequest))]
 internal partial class RevisionsJsonContext : JsonSerializerContext;

@@ -10,6 +10,11 @@ public sealed class DeleteRoleHandler(IRepository<Role> roles, IUnitOfWork unitO
     public Task<Result<DeleteRoleResult>> HandleAsync(DeleteRoleInput input, CancellationToken cancellationToken = default) =>
         ResultExceptionBoundary.ExecuteAsync<DeleteRoleResult>(async () =>
         {
+            var role = await roles.GetByIdAsync(input.Id, cancellationToken);
+            if (role is null)
+                return new Error.NotFound();
+            if (role.IsAdministrator())
+                return new Error.DomainRuleViolation("The administrator role cannot be deleted.");
             if (!await roles.DeleteAsync(input.Id, cancellationToken))
                 return new Error.NotFound();
             await unitOfWork.SaveChangesAsync(cancellationToken);

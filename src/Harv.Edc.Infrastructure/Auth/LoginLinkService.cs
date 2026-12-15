@@ -46,6 +46,11 @@ public sealed class LoginLinkService(
             return;
         }
 
+        var outstanding = await dbContext.LoginLinkTokens
+            .Where(token => token.UserId == user.Id && token.ConsumedAtUtc == null)
+            .ToListAsync(cancellationToken);
+        dbContext.LoginLinkTokens.RemoveRange(outstanding);
+
         var rawToken = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
             .TrimEnd('=')
             .Replace('+', '-')

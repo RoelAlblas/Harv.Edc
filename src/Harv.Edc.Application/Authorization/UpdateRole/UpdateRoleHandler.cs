@@ -15,6 +15,8 @@ public sealed class UpdateRoleHandler(IRepository<Role> roles, IUnitOfWork unitO
             var role = await roles.GetByIdAsync(input.Id, cancellationToken);
             if (role is null)
                 return new Error.NotFound();
+            if (role.IsAdministrator() && !string.Equals(input.Name, Role.AdministratorName, StringComparison.OrdinalIgnoreCase))
+                return new Error.DomainRuleViolation("The administrator role cannot be renamed.");
             role.Update(input.Name, input.Description, input.IsSystemRole);
             await roles.UpdateAsync(role, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);

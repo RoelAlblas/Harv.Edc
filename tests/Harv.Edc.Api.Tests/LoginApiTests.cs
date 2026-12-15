@@ -107,6 +107,39 @@ public sealed class LoginApiTests
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
+    [Fact]
+    public async Task LoginLink_NewRequestRemovesOutstandingTokens()
+    {
+        using var factory = new ProjectApiFactory();
+        using var client = factory.CreateClient();
+        await AddUserAsync(factory, "single-link@example.com");
+
+        Assert.Equal(HttpStatusCode.OK,
+            (await client.PostAsJsonAsync("/api/auth/login-link", new { email = "single-link@example.com" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK,
+            (await client.PostAsJsonAsync("/api/auth/login-link", new { email = "single-link@example.com" })).StatusCode);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<EdcDbContext>();
+        var tokens = await db.LoginLinkTokens.ToListAsync();
+        Assert.Single(tokens);
+        Assert.Null(tokens[0].ConsumedAtUtc);
+    }
+
+    [Fact]
+    public async Task LoginLink_IsRateLimitedPerAddress()
+    {
+        using var factory = new ProjectApiFactory();
+        using var client = factory.CreateClient();
+
+        for (var attempt = 0; attempt < 10; attempt++)
+            Assert.Equal(HttpStatusCode.OK,
+                (await client.PostAsJsonAsync("/api/auth/login-link", new { email = $"user{attempt}@example.com" })).StatusCode);
+
+        var response = await client.PostAsJsonAsync("/api/auth/login-link", new { email = "over@example.com" });
+        Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
+    }
+
     private static async Task AddUserAsync(ProjectApiFactory factory, string email)
     {
         using var scope = factory.Services.CreateScope();
