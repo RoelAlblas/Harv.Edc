@@ -103,6 +103,8 @@ html, body {
 .mud-icon-button.mud-button-text-primary:not(:disabled) { color: var(--theme-accent, var(--app-accent, #075c92)); --mud-ripple-color: currentColor; }
 .application-main .mud-icon-button:not(:disabled):not(.mud-button-text-error) { color: var(--theme-page-accent, var(--theme-accent, var(--app-accent, #075c92))); --mud-ripple-color: currentColor; }
 .mud-icon-button.mud-button-text-primary:not(:disabled):is(:hover, :focus-visible, :active), .application-main .mud-icon-button:not(:disabled):not(.mud-button-text-error):is(:hover, :focus-visible, :active) { background-color: color-mix(in srgb, currentColor 12%, transparent); }
+.mud-alert .mud-alert-position { align-items: center; }
+.mud-alert .mud-alert-icon { padding: 0; align-self: center; }
 
 .login-page a, .login-page .validation-message, .login-error {
     color: var(--theme-text, #fff);
@@ -308,10 +310,10 @@ h1:focus, h1:focus-visible {
 .relation-badge { position: absolute; top: -0.5rem; right: -0.5rem; background: var(--theme-accent, var(--app-accent, #075c92)); color: var(--theme-on-accent, #fff); padding: .125rem .375rem; border-radius: 1rem; font-size: .625rem; font-weight: 600; min-width: 1.25rem; text-align: center; z-index: 1; }
 .relation-icon:hover .relation-badge { background: var(--theme-surface, #fff); color: var(--theme-accent, var(--app-accent, #075c92)); }
 .relation-icon.active .relation-badge { background: var(--theme-surface, #fff); color: var(--theme-accent, var(--app-accent, #075c92)); }
-.relations-sidebar.relations-sidebar-open { position: relative; z-index: 1001; }
+.relations-sidebar.relations-sidebar-open { position: fixed; top: 0; right: 0; bottom: 0; box-sizing: border-box; width: 4.25rem; z-index: 1001; overflow-y: auto; border: 0; border-left: 1px solid var(--app-main-border, rgba(16, 42, 67, .12)); border-radius: 0; }
 .relations-overlay { position: fixed; top: 0; left: 16rem; right: 0; bottom: 0; z-index: 999; display: flex; align-items: stretch; justify-content: flex-end; animation: fadeIn .2s ease; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-.relations-grid-container { background: var(--theme-surface, #fff); width: 100%; height: 100%; overflow: auto; padding-right: 8rem; animation: slideInFromRight .3s ease; box-shadow: -4px 0 12px rgba(0, 0, 0, .15); }
+.relations-grid-container { background: var(--theme-surface, #fff); width: 100%; height: 100%; overflow: auto; margin-right: 4.25rem; animation: slideInFromRight .3s ease; box-shadow: -4px 0 12px rgba(0, 0, 0, .15); }
 @keyframes slideInFromRight { from { opacity: 0; transform: translateX(100%); } to { opacity: 1; transform: translateX(0); } }
 @keyframes slideOutToRight { from { opacity: 1; transform: translateX(0); } to { opacity: 0; transform: translateX(100%); } }
 .relation-grid-content { padding: 1.5rem; height: 100%; display: flex; flex-direction: column; }
@@ -336,7 +338,8 @@ h1:focus, h1:focus-visible {
     .project-details-relations { width: 100%; }
     .relations-sidebar { flex-direction: row; justify-content: center; }
     .relations-sidebar-icons { flex-direction: row; }
-    .relations-grid-container { padding-right: 1.5rem; }
+    .relations-sidebar.relations-sidebar-open { flex-direction: column; justify-content: flex-start; }
+    .relations-sidebar.relations-sidebar-open .relations-sidebar-icons { flex-direction: column; }
 }
 .field-help-text { position: absolute; z-index: 10; top: 100%; left: 0; width: max-content; max-width: min(18rem, 100%); box-sizing: border-box; padding: .6rem .75rem; border-radius: .4rem; background: var(--app-sidebar-background, #002547); color: var(--app-sidebar-text, #fff); box-shadow: 0 3px 12px rgba(0,0,0,.2); font-size: .875rem; line-height: 1.4; visibility: hidden; }
 .field-help:hover .field-help-text, .field-help-trigger:focus-visible + .field-help-text, .field-help.is-open .field-help-text { visibility: visible; }

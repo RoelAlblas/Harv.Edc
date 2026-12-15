@@ -6,7 +6,7 @@ using Harv.Edc.Contracts.Audit;
 
 namespace Harv.Edc.Clients.Blazor.Audit;
 
-public sealed record AuditRow(Guid Id, string EventType, Guid? SubjectId, Guid? ActorEmployeeId, string? ActorName, DateTimeOffset OccurredAt, string Payload);
+public sealed record AuditRow(Guid Id, string EventType, Guid? SubjectId, string? SubjectType, string? SubjectName, Guid? ActorEmployeeId, string? ActorName, DateTimeOffset OccurredAt, string Payload);
 
 public sealed class AuditClient(HttpClient http)
 {
@@ -22,7 +22,7 @@ public sealed class AuditClient(HttpClient http)
             throw new AdministrationException(response.StatusCode);
         var result = await response.Content.ReadFromJsonAsync(Json.ListAuditRecordsResult, cancellationToken) ?? throw new JsonException("The API returned an empty response.");
         return result.Records
-            .Select(x => new AuditRow(x.Id, x.EventType, x.SubjectId, x.ActorEmployeeId, x.ActorName, x.OccurredAt, x.Payload))
+            .Select(x => new AuditRow(x.Id, x.EventType, x.SubjectId, x.SubjectType, x.SubjectName, x.ActorEmployeeId, x.ActorName, x.OccurredAt, x.Payload))
             .ToList();
     }
 }

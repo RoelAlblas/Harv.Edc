@@ -39,7 +39,12 @@ else
                     <PropertyColumn Property="x => x.OccurredAt.LocalDateTime" Title="@Language["OccurredAt"]" Sortable="true" Format="g" />
                     <PropertyColumn Property="x => x.EventType" Title="@Language["EventType"]" Sortable="true" />
                     <PropertyColumn Property="x => x.ActorName" Title="@Language["InitiatedBy"]" Sortable="false" />
-                    <PropertyColumn Property="x => x.SubjectId" Title="@Language["SubjectId"]" Sortable="false" />
+                    <TemplateColumn Title="@Language["SubjectType"]" Sortable="false">
+                        <CellTemplate>@(context.Item.SubjectType is { } subjectType ? Language[subjectType] : "—")</CellTemplate>
+                    </TemplateColumn>
+                    <TemplateColumn Title="@Language["SubjectId"]" Sortable="false">
+                        <CellTemplate>@(context.Item.SubjectName ?? context.Item.SubjectId?.ToString() ?? "—")</CellTemplate>
+                    </TemplateColumn>
                     <TemplateColumn Title="@Language["Payload"]" Sortable="false">
                         <CellTemplate>
                             <details>
@@ -69,7 +74,8 @@ else
         : _rows.Where(row => row.EventType.Contains(_search, StringComparison.OrdinalIgnoreCase)
             || row.Payload.Contains(_search, StringComparison.OrdinalIgnoreCase)
             || (row.ActorName ?? "").Contains(_search, StringComparison.OrdinalIgnoreCase)
-            || (row.SubjectId?.ToString() ?? "").Contains(_search, StringComparison.OrdinalIgnoreCase));
+            || (row.SubjectId?.ToString() ?? "").Contains(_search, StringComparison.OrdinalIgnoreCase)
+            || (row.SubjectName ?? "").Contains(_search, StringComparison.OrdinalIgnoreCase));
 
     protected override void OnInitialized() => Language.Changed += OnLanguageChanged;
 
