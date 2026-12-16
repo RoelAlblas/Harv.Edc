@@ -81,11 +81,10 @@ else
                 </div>
                 </div>
                 <div class="settings-section">
-                <h2>@Language["AuthSettings"]</h2>
-                <MudSwitch T="bool" Value="_authLoginLink" ValueChanged="SetLoginLinkAsync" Color="Color.Primary" Disabled="@_busy">@Language["AuthMethodLoginLink"]</MudSwitch>
+                <div class="field-label"><h2>@Language["AuthSettings"]</h2><FieldHelp Id="auth-settings-hint" Label="@string.Format(Language["FieldHelpLabel"], Language["AuthSettings"])" Text="@Language["AuthSettingsHint"]" /></div>
+                <MudSwitch T="bool" Value="true" Color="Color.Primary" Disabled="true">@Language["AuthMethodLoginLink"]</MudSwitch>
                 <MudSwitch T="bool" Value="_authPassword" ValueChanged="SetPasswordAsync" Color="Color.Primary" Disabled="@_busy">@Language["AuthMethodPassword"]</MudSwitch>
                 <MudSwitch T="bool" Value="_authTwoFactor" ValueChanged="SetTwoFactorAsync" Color="Color.Primary" Disabled="@_busy">@Language["AuthMethodTwoFactor"]</MudSwitch>
-                <p>@Language["AuthSettingsHint"]</p>
                 </div>
                 <div class="settings-actions">
                     <button type="submit" class="app-button app-button-primary" disabled="@_busy"><MudIcon Icon="@Icons.Material.Filled.Save" Size="Size.Small" aria-hidden="true" />@Language["Save"]</button>
@@ -174,9 +173,8 @@ else
         finally { if (version == Session.Version && !_disposed) _busy = false; }
     }
 
-    private Task SetLoginLinkAsync(bool value) => UpdateAuthMethodsAsync(value, _authPassword, _authTwoFactor);
-    private Task SetPasswordAsync(bool value) => UpdateAuthMethodsAsync(_authLoginLink, value, _authTwoFactor);
-    private Task SetTwoFactorAsync(bool value) => UpdateAuthMethodsAsync(_authLoginLink, _authPassword, value);
+    private Task SetPasswordAsync(bool value) => UpdateAuthMethodsAsync(true, value, value ? _authTwoFactor : false);
+    private Task SetTwoFactorAsync(bool value) => UpdateAuthMethodsAsync(true, value ? true : _authPassword, value);
 
     private async Task UpdateAuthMethodsAsync(bool loginLink, bool password, bool twoFactor)
     {

@@ -27,6 +27,7 @@ builder.Services.AddScoped(serviceProvider =>
 });
 builder.Services.AddScoped<LoginClient>();
 builder.Services.AddScoped<Harv.Edc.Clients.Blazor.Authentication.AuthClient>();
+builder.Services.AddScoped<Harv.Edc.Clients.Blazor.Authentication.SetupState>();
 builder.Services.AddScoped<SiteBranding>();
 builder.Services.AddScoped<SettingsClient>();
 builder.Services.AddScoped<Harv.Edc.Clients.Blazor.Administration.AdministrationClient>();

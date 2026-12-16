@@ -1,10 +1,12 @@
 ﻿@inherits LayoutComponentBase
 @implements IDisposable
 @inject Harv.Edc.Clients.Blazor.Authentication.LoginSession Session
+@inject Harv.Edc.Clients.Blazor.Authentication.SetupState Setup
 @inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
 @inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
 @inject NavigationManager Navigation
 @using Harv.Edc.Clients.Blazor.Administration
+@using Harv.Edc.Clients.Blazor.Components
 
 <MudThemeProvider />
 <MudPopoverProvider />
@@ -47,11 +49,28 @@
             </nav>
             <div class="application-sidebar-footer">
                 <LanguageSelector OnChanged="StateHasChanged" />
-                <button type="button" class="app-button app-button-inverse application-signout" @onclick="SignOut"><MudIcon Icon="@Icons.Material.Filled.Logout" Size="Size.Small" aria-hidden="true" />@Language["SignOut"]</button>
                 <a class="app-button app-button-inverse application-signout" href="/account"><MudIcon Icon="@Icons.Material.Filled.ManageAccounts" Size="Size.Small" aria-hidden="true" />@Language["MyAccount"]</a>
+                <button type="button" class="app-button app-button-inverse application-signout" @onclick="SignOut"><MudIcon Icon="@Icons.Material.Filled.Logout" Size="Size.Small" aria-hidden="true" />@Language["SignOut"]</button>
             </div>
         </aside>
-        <main class="application-main">@Body</main>
+        <main class="application-main">
+            @if (Setup.IsLoading)
+            {
+                <p role="status">@Language["Loading"]</p>
+            }
+            else if (Setup.NeedsPasswordSetup)
+            {
+                <div class="account-sections"><ForcePasswordSetup /></div>
+            }
+            else if (Setup.NeedsTwoFactorSetup)
+            {
+                <div class="account-sections"><ForceTwoFactorSetup /></div>
+            }
+            else
+            {
+                @Body
+            }
+        </main>
     </div>
 }
 else
@@ -74,15 +93,31 @@ else
     {
         Session.Changed += OnSessionChanged;
         Language.Changed += OnLanguageChanged;
+        Setup.Changed += OnSetupChanged;
     }
 
-    private void OnSessionChanged() => _ = InvokeAsync(StateHasChanged);
+    protected override async Task OnInitializedAsync()
+    {
+        if (Session.IsAuthenticated)
+            await Setup.EnsureLoadedAsync();
+    }
+
+    private void OnSessionChanged() => _ = InvokeAsync(async () =>
+    {
+        Setup.Reset();
+        if (Session.IsAuthenticated)
+            await Setup.EnsureLoadedAsync();
+        StateHasChanged();
+    });
+
+    private void OnSetupChanged() => _ = InvokeAsync(StateHasChanged);
     private void OnLanguageChanged() => _ = InvokeAsync(StateHasChanged);
 
     public void Dispose()
     {
         Session.Changed -= OnSessionChanged;
         Language.Changed -= OnLanguageChanged;
+        Setup.Changed -= OnSetupChanged;
     }
 
     private void SignOut()

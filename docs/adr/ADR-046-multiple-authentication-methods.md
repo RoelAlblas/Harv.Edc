@@ -13,14 +13,21 @@ organization's security policy decides which methods are acceptable.
 
 ## Decision
 
-Three authentication methods exist, controlled by **cumulative global toggles**
-in Settings (`AuthMethodLoginLink`, `AuthMethodPassword`, `AuthMethodTwoFactor`
-in `ISettingsStore`):
+Three authentication **levels** exist, controlled by global toggles in Settings
+(`AuthMethodLoginLink`, `AuthMethodPassword`, `AuthMethodTwoFactor` in
+`ISettingsStore`):
 
-- Password sign-in requires the login-link method to also be enabled.
-- Two-factor sign-in requires all three methods enabled.
-- Disabling cascades upward; the cascade is enforced server-side in
-  `UpdateAuthMethodsHandler`, so clients cannot create inconsistent states.
+- The e-mail login link is **always enabled** — its toggle is disabled in the
+  UI. It is the base level and the only way to bootstrap a password
+  (forgot-password flow).
+- Password sign-in extends the link level; two-factor extends password.
+- Enabling cascades downward, disabling cascades upward; enforced server-side
+  in `UpdateAuthMethodsHandler`, so clients cannot create inconsistent states.
+
+The sign-in page shows exactly one form chosen by these settings: password +
+forgot-password when `AuthMethodPassword` is on, otherwise the e-mail link
+form. The link endpoint stays reachable on higher levels (it is the recovery
+path when a user loses their password or authenticator).
 
 Passwords are stored as PBKDF2-SHA256 hashes (`Pbkdf2PasswordHasher`, 210k
 iterations) and must satisfy `PasswordPolicy` in Contracts (shared with the

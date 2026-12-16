@@ -8,6 +8,7 @@
 @inject IJSRuntime JS
 @using Harv.Edc.Contracts
 @using Harv.Edc.Clients.Blazor.Authentication
+@using Harv.Edc.Clients.Blazor.Components
 
 <PageTitle>@Language["MyAccount"] - @Branding.CompanyName</PageTitle>
 
@@ -34,6 +35,7 @@ else
         }
         else
         {
+            <div class="account-sections">
             @if (_methods is { Password: true })
             {
                 <div class="settings-section">
@@ -43,11 +45,10 @@ else
                         <label for="current-password">@Language["CurrentPassword"]</label>
                         <input id="current-password" type="password" @bind="_currentPassword" autocomplete="current-password" disabled="@_busy" />
                     }
-                    <label for="new-password">@Language["NewPassword"]</label>
-                    <input id="new-password" type="password" @bind="_newPassword" autocomplete="new-password" disabled="@_busy" />
+                    <div class="field-label"><label for="new-password">@Language["NewPassword"]</label><FieldHelp Id="new-password-hint" Label="@string.Format(Language["FieldHelpLabel"], Language["NewPassword"])" Text="@Language["PasswordPolicyHint"]" /></div>
+                    <input id="new-password" type="password" @bind="_newPassword" autocomplete="new-password" aria-describedby="new-password-hint" disabled="@_busy" />
                     <label for="confirm-password">@Language["ConfirmPassword"]</label>
                     <input id="confirm-password" type="password" @bind="_confirmPassword" autocomplete="new-password" disabled="@_busy" />
-                    <p>@Language["PasswordPolicyHint"]</p>
                     @if (_passwordError is not null) { <p role="alert" class="validation-message">@Language[_passwordError]</p> }
                     @if (_passwordSaved) { <p role="status">@Language["PasswordChanged"]</p> }
                     <button type="button" class="app-button app-button-primary" @onclick="ChangePasswordAsync" disabled="@_busy">
@@ -103,6 +104,7 @@ else
                     }
                 </div>
             }
+            </div>
         }
     </div>
 }
@@ -208,7 +210,12 @@ else
 
     private async Task ConfirmSetupAsync()
     {
-        if (string.IsNullOrWhiteSpace(_totpCode) || _busy) return;
+        if (string.IsNullOrWhiteSpace(_totpCode))
+        {
+            _twoFactorError = "TwoFactorCodeRequired";
+            return;
+        }
+        if (_busy) return;
         _twoFactorError = null;
         _busy = true;
         try
@@ -223,12 +230,21 @@ else
         }
         catch (HttpRequestException) { _twoFactorError = "ConnectionFailed"; }
         catch (TaskCanceledException) { _twoFactorError = "Timeout"; }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _twoFactorError = "AdministrationError";
+        }
         finally { _busy = false; }
     }
 
     private async Task DisableTwoFactorAsync()
     {
-        if (string.IsNullOrWhiteSpace(_totpCode) || _busy) return;
+        if (string.IsNullOrWhiteSpace(_totpCode))
+        {
+            _twoFactorError = "TwoFactorCodeRequired";
+            return;
+        }
+        if (_busy) return;
         _twoFactorError = null;
         _busy = true;
         try
@@ -245,6 +261,10 @@ else
         }
         catch (HttpRequestException) { _twoFactorError = "ConnectionFailed"; }
         catch (TaskCanceledException) { _twoFactorError = "Timeout"; }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _twoFactorError = "AdministrationError";
+        }
         finally { _busy = false; }
     }
 

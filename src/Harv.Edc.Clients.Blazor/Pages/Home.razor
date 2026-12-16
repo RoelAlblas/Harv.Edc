@@ -20,7 +20,10 @@ else
             <LanguageSelector OnChanged="StateHasChanged" />
             <CompanyBrand />
             <h1 id="login-heading">@Language["SignIn"]</h1>
-            <p>@Language["SignInDescription"]</p>
+            @if (_challengeId is null && _methods is not null)
+            {
+                <p>@Language[_methods.Password ? "SignInPasswordDescription" : "SignInDescription"]</p>
+            }
 
             @if (_methods is null)
             {
@@ -38,6 +41,7 @@ else
                             @Language["Verify"]
                         </button>
                     </form>
+                    <button type="button" class="login-back" @onclick="BackToSignIn">@Language["BackToSignIn"]</button>
                 }
                 else
                 {
@@ -46,26 +50,21 @@ else
                         <form class="login-form" @onsubmit="PasswordSignInAsync" @onsubmit:preventDefault novalidate>
                             <input id="username" class="login-input" type="text" @bind="_username" autocomplete="username" placeholder="@Language["UsernameOrEmail"]" aria-label="@Language["UsernameOrEmail"]" />
                             <input id="password" class="login-input" type="password" @bind="_password" autocomplete="current-password" placeholder="@Language["Password"]" aria-label="@Language["Password"]" />
+                            @if (_validationError is not null)
+                            {
+                                <span class="validation-message" role="alert">@Language[_validationError]</span>
+                            }
                             <button class="app-button app-button-login login-button" type="submit" disabled="@_isSending">
                                 <MudIcon Icon="@Icons.Material.Filled.Login" Size="Size.Small" aria-hidden="true" />
                                 @Language[_isSending ? "SigningIn" : "SignIn"]
                             </button>
+                            <a class="app-button app-button-secondary" href="/forgot-password">
+                                <MudIcon Icon="@Icons.Material.Filled.LockReset" Size="Size.Small" aria-hidden="true" />
+                                @Language["ForgotPassword"]
+                            </a>
                         </form>
-                        <button type="button" class="app-button app-button-secondary" @onclick="ToggleForgotPassword">
-                            <MudIcon Icon="@Icons.Material.Filled.LockReset" Size="Size.Small" aria-hidden="true" />
-                            @Language["ForgotPassword"]
-                        </button>
-                        @if (_forgotPassword)
-                        {
-                            <form class="login-form" @onsubmit="RequestPasswordResetAsync" @onsubmit:preventDefault novalidate>
-                                <input id="reset-email" class="login-input" type="email" @bind="_email" autocomplete="email" placeholder="@Language["Email"]" aria-label="@Language["Email"]" />
-                                <button class="app-button app-button-secondary" type="submit" disabled="@_isSending">
-                                    @Language["SendResetLink"]
-                                </button>
-                            </form>
-                        }
                     }
-                    @if (_methods.LoginLink)
+                    else
                     {
                         <form class="login-form" @onsubmit="RequestLoginLinkAsync" @onsubmit:preventDefault novalidate>
                             <input id="email" class="login-input" type="email" @bind="_email" autocomplete="email" placeholder="@Language["Email"]" aria-label="@Language["Email"]" aria-invalid="@(_validationError is not null)" aria-describedby="email-error" />
@@ -123,7 +122,6 @@ else
     private Guid? _challengeId;
     private string? _validationError;
     private bool _isSending;
-    private bool _forgotPassword;
     private string? _message;
     private string? _error;
 
@@ -137,7 +135,7 @@ else
         }
     }
 
-    private void ToggleForgotPassword() => _forgotPassword = !_forgotPassword;
+    private void BackToSignIn() { _challengeId = null; _totpCode = null; _error = null; _message = null; }
 
     private async Task PasswordSignInAsync()
     {
@@ -187,26 +185,6 @@ else
         catch (HttpRequestException) { _error = "ConnectionFailed"; }
         catch (TaskCanceledException) { _error = "Timeout"; }
         catch (InvalidOperationException) { _error = "SendFailed"; }
-        finally { _isSending = false; }
-    }
-
-    private async Task RequestPasswordResetAsync()
-    {
-        _validationError = string.IsNullOrWhiteSpace(_email) ? "EmailRequired" :
-            !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(_email) ? "EmailInvalid" : null;
-        if (_validationError is not null || _isSending)
-            return;
-
-        _isSending = true;
-        _message = null;
-        _error = null;
-        try
-        {
-            _message = await Auth.RequestPasswordResetAsync(_email!) ? "CheckEmail" : "SendFailed";
-            _forgotPassword = false;
-        }
-        catch (HttpRequestException) { _error = "ConnectionFailed"; }
-        catch (TaskCanceledException) { _error = "Timeout"; }
         finally { _isSending = false; }
     }
 
