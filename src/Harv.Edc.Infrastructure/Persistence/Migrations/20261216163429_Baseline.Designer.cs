@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Harv.Edc.Infrastructure.Persistence.Migrations;
 
 [DbContext(typeof(EdcDbContext))]
-[Migration("20261216152330_SeedRolesAndPermissions")]
-partial class _20261216152330_SeedRolesAndPermissions
+[Migration("20261216163429_Baseline")]
+partial class _20261216163429_Baseline
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
