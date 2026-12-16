@@ -344,6 +344,7 @@ public sealed class SiteLanguage(IJSRuntime js)
             ["ReturnToStepInvalid"] = ("Return to step must point to an earlier step.", "Terug naar stap moet naar een eerdere stap verwijzen."),
             ["ReturnToStepLabel"] = ("Return to step", "Terug naar stap"),
             ["RouteRequired"] = ("Select an approval route.", "Selecteer een goedkeuringsroute."),
+            ["ProjectRequired"] = ("A project is required to create an approval route.", "Een project is vereist om een goedkeuringsroute aan te maken."),
             ["Steps"] = ("Steps", "Stappen"),
             ["Step"] = ("Step", "Stap"),
             ["AddStep"] = ("Add step", "Stap toevoegen"),

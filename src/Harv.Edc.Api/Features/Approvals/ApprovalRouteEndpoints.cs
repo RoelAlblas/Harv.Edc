@@ -21,6 +21,7 @@ public static class ApprovalRouteEndpoints
         projectRoutes.MapDelete("/{routeId:guid}", Delete).RequireAuthorization("projects.update");
 
         routes.MapGet("/", ListAll).RequireAuthorization("projects.view");
+        routes.MapGet("/{routeId:guid}", GetById).RequireAuthorization("projects.view");
     }
 
     private static async Task<IResult> List(
@@ -54,6 +55,12 @@ public static class ApprovalRouteEndpoints
         IRequestHandler<GetApprovalRouteInput, Result<ApprovalRouteResult>> handler,
         CancellationToken cancellationToken) =>
         (await handler.HandleAsync(new GetApprovalRouteInput(routeId, projectId), cancellationToken)).ToOk();
+
+    private static async Task<IResult> GetById(
+        Guid routeId,
+        IRequestHandler<GetApprovalRouteInput, Result<ApprovalRouteResult>> handler,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(new GetApprovalRouteInput(routeId), cancellationToken)).ToOk();
 
     private static async Task<IResult> Update(
         Guid projectId,

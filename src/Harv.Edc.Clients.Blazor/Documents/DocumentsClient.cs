@@ -10,7 +10,7 @@ namespace Harv.Edc.Clients.Blazor.Documents;
 public sealed record RevisionRow(Guid Id, string RevisionNumber, string Status, DateTimeOffset CreatedDate, DateTimeOffset? ReleasedDate, Guid? OwnerId, string? OwnerDisplayName);
 public sealed record DocumentRow(Guid Id, string DocumentNumber, string Title, string Classification, string Origin, Guid ProjectId, string ProjectNumber, string ProjectName, int RevisionCount, Guid? OwnerId = null, string? OwnerDisplayName = null, Guid? OwnerUserId = null, IReadOnlyList<RevisionRow> Revisions = null!, string Status = "Active", DateTimeOffset? NextReviewDate = null, int? RetentionDays = null, Guid? ApprovalRouteId = null);
 public sealed record DocumentPage(IReadOnlyList<DocumentRow> Documents, int TotalCount);
-public sealed record DocumentQuery(int Page, int PageSize, Guid? ProjectId = null, string? Search = null, string? SortBy = null, bool Descending = false, Guid? OwnerId = null);
+public sealed record DocumentQuery(int Page, int PageSize, Guid? ProjectId = null, string? Search = null, string? SortBy = null, bool Descending = false, Guid? OwnerId = null, Guid? ApprovalRouteId = null);
 public sealed record DocumentRequest(string? DocumentNumber, string? Title, string? Classification, Guid ProjectId, Guid? OwnerId = null, string? Origin = null);
 public sealed record DocumentPatchRequest(string? DocumentNumber, string? Title, string? Classification, Guid? ProjectId = null, Guid? OwnerId = null, string? Origin = null, DateTimeOffset? NextReviewDate = null, bool ClearNextReviewDate = false, int? RetentionDays = null, Guid? ApprovalRouteId = null, bool ClearApprovalRoute = false);
 public sealed record DocumentStatusTransitionRequest(string? Reason);
@@ -26,6 +26,8 @@ public sealed class DocumentsClient(HttpClient http)
             parameters.Add("projectId=" + projectId);
         if (query.OwnerId is { } ownerId)
             parameters.Add("ownerId=" + ownerId);
+        if (query.ApprovalRouteId is { } approvalRouteId)
+            parameters.Add("approvalRouteId=" + approvalRouteId);
         var queryString = parameters.Count == 0 ? "" : "?" + string.Join("&", parameters);
         var result = await GetAsync("api/documents" + queryString, Json.ListDocumentsResult, cancellationToken);
         if (result.Documents is null)

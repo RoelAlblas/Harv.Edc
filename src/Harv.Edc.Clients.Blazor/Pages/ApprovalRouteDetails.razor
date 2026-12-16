@@ -1,14 +1,19 @@
-@page "/projects/{ProjectId:guid}/approval-routes/new"
-@page "/projects/{ProjectId:guid}/approval-routes/{RouteId:guid}"
+@page "/approval-routes/new"
+@page "/approval-routes/{RouteId:guid}"
 @implements IDisposable
 @inject Harv.Edc.Clients.Blazor.Approvals.ApprovalsClient Client
 @inject Harv.Edc.Clients.Blazor.Employees.EmployeesClient EmployeesClient
+@inject Harv.Edc.Clients.Blazor.Projects.ProjectsClient ProjectsClient
+@inject Harv.Edc.Clients.Blazor.Documents.DocumentsClient DocumentsClient
 @inject Harv.Edc.Clients.Blazor.Authentication.LoginSession Session
 @inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
 @inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
 @inject NavigationManager Navigation
 @using Harv.Edc.Clients.Blazor.Approvals
+@using Harv.Edc.Clients.Blazor.Components
+@using Harv.Edc.Clients.Blazor.Documents
 @using Harv.Edc.Clients.Blazor.Employees
+@using Harv.Edc.Clients.Blazor.Projects
 @using Harv.Edc.Contracts.Approvals
 
 <PageTitle>@Language["ApprovalRouteDetails"] - @Branding.CompanyName</PageTitle>
@@ -36,6 +41,8 @@ else
         }
         else
         {
+            <div class="project-details-layout">
+            <div class="project-details-main">
             <MudPaper Class="pa-5" Elevation="1">
                 <h1 class="administration-title"><MudIcon Icon="@Icons.Material.Filled.Route" Size="Size.Large" aria-hidden="true" /><span>@(_isNew ? Language["NewApprovalRoute"] : _name)</span></h1>
                 <MudTextField T="string" Label="@Language["Name"]" @bind-Value="_name" Disabled="@_busy" Required="true" />
@@ -135,13 +142,23 @@ else
                     }
                 }
             </MudPaper>
+            </div>
+            @if (!_isNew)
+            {
+                <div class="project-details-relations">
+                    <MudPaper Class="pa-2" Elevation="1">
+                        <RelationsMenu Relations="_relations" />
+                    </MudPaper>
+                </div>
+            }
+            </div>
         }
     </div>
 }
 
 @code {
-    [Parameter] public Guid ProjectId { get; set; }
     [Parameter] public Guid? RouteId { get; set; }
+    [SupplyParameterFromQuery] public Guid? ProjectId { get; set; }
 
     private sealed class AssigneeEdit
     {
@@ -160,9 +177,11 @@ else
     }
 
     private bool _isNew;
+    private Guid? _scopeProjectId;
     private string _name = "";
     private List<StepEdit> _steps = [];
     private IReadOnlyList<EmployeeRow> _employees = [];
+    private List<RelationsMenu.RelationDefinition> _relations = [];
 
     private string EmployeeLabel(Guid? id) =>
         _employees.FirstOrDefault(employee => employee.Id == id) is { } employee
@@ -195,14 +214,22 @@ else
         try
         {
             await LoadEmployeesAsync();
+            _relations = [];
+            _scopeProjectId = ProjectId;
             if (_isNew)
             {
+                if (ProjectId is null)
+                {
+                    _error = "ProjectRequired";
+                    return;
+                }
                 _name = "";
                 _steps = [new StepEdit()];
             }
             else
             {
-                var route = await Client.GetRouteAsync(ProjectId, RouteId!.Value);
+                var route = await Client.GetRouteAsync(RouteId!.Value);
+                _scopeProjectId = route.ScopeId;
                 _name = route.Name;
                 _steps = route.Steps.Select(step => new StepEdit
                 {
@@ -213,6 +240,7 @@ else
                     ReturnToStepOrder = step.ReturnToStepOrder ?? 1,
                     Assignees = step.Assignees.Select(assignee => new AssigneeEdit { Kind = assignee.Kind, EmployeeId = assignee.EmployeeId }).ToList()
                 }).ToList();
+                await LoadRelationsAsync(route.ScopeId);
             }
             _formError = null;
             _confirmingDelete = false;
@@ -224,6 +252,52 @@ else
         finally
         {
             _loading = false;
+        }
+    }
+
+    private async Task LoadRelationsAsync(Guid projectId)
+    {
+        try
+        {
+            var project = await ProjectsClient.GetAsync(projectId);
+            _relations.Add(new RelationsMenu.RelationDefinition
+            {
+                Label = Language["Projects"],
+                Icon = Icons.Material.Filled.Folder,
+                Count = 1,
+                Items = [project],
+                Columns =
+                [
+                    new() { Title = "", Value = _ => "", Link = _ => $"/projects/{project.Id}" },
+                    new() { Title = Language["ProjectNumber"], Value = _ => project.ProjectNumber },
+                    new() { Title = Language["Name"], Value = _ => project.Name }
+                ]
+            });
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException) { }
+
+        if (Session.HasPermission("documents.view"))
+        {
+            try
+            {
+                var page = await DocumentsClient.LoadPageAsync(new DocumentQuery(1, 1000, ApprovalRouteId: RouteId));
+                var documents = page.Documents.ToList();
+                _relations.Add(new RelationsMenu.RelationDefinition
+                {
+                    Label = Language["Documents"],
+                    Icon = Icons.Material.Filled.Description,
+                    Count = documents.Count,
+                    Items = documents.Cast<object>().ToList(),
+                    Columns =
+                    [
+                        new() { Title = "", Value = _ => "", Link = item => $"/documents/{((DocumentRow)item).Id}" },
+                        new() { Title = Language["DocumentNumber"], Value = item => ((DocumentRow)item).DocumentNumber },
+                        new() { Title = Language["Title"], Value = item => ((DocumentRow)item).Title },
+                        new() { Title = Language["Classification"], Value = item => ((DocumentRow)item).Classification }
+                    ]
+                });
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException) { }
         }
     }
 
@@ -274,12 +348,12 @@ else
                 step.Assignees.Select(assignee => new ApprovalAssigneeRequest(assignee.Kind, assignee.Kind == "Employee" ? assignee.EmployeeId : null)).ToList())).ToList());
             if (_isNew)
             {
-                var created = await Client.CreateRouteAsync(ProjectId, request);
-                Navigation.NavigateTo($"/projects/{ProjectId}/approval-routes/{created.Id}");
+                var created = await Client.CreateRouteAsync(_scopeProjectId!.Value, request);
+                Navigation.NavigateTo($"/approval-routes/{created.Id}");
             }
             else
             {
-                await Client.UpdateRouteAsync(ProjectId, RouteId!.Value, request);
+                await Client.UpdateRouteAsync(_scopeProjectId!.Value, RouteId!.Value, request);
                 await LoadAsync();
             }
         }
@@ -299,7 +373,7 @@ else
         _busy = true;
         try
         {
-            await Client.DeleteRouteAsync(ProjectId, RouteId!.Value);
+            await Client.DeleteRouteAsync(_scopeProjectId!.Value, RouteId!.Value);
             Navigation.NavigateTo("/approval-routes");
         }
         catch (Exception exception) when (exception is not OperationCanceledException)

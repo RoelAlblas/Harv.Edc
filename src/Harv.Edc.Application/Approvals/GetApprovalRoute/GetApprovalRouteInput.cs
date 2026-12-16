@@ -4,4 +4,4 @@ using Harv.Edc.Contracts.Approvals;
 
 namespace Harv.Edc.Application.Approvals;
 
-public sealed record GetApprovalRouteInput(Guid RouteId, Guid ProjectId) : IRequest<Result<ApprovalRouteResult>>;
+public sealed record GetApprovalRouteInput(Guid RouteId, Guid? ProjectId = null) : IRequest<Result<ApprovalRouteResult>>;

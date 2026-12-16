@@ -70,7 +70,7 @@ else
                             <dd>
                                 @if (_document.ApprovalRouteId is { } routeId && _routes.FirstOrDefault(route => route.Id == routeId) is { } route)
                                 {
-                                    <a href="/projects/@_document.ProjectId/approval-routes/@route.Id" class="relation-details-link">
+                                    <a href="/approval-routes/@route.Id" class="relation-details-link">
                                         @route.Name
                                         <MudIcon Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" aria-hidden="true" />
                                     </a>

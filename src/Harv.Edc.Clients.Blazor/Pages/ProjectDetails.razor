@@ -141,7 +141,7 @@ else
                     Items = _routes.Cast<object>().ToList(),
                     Columns =
                     [
-                        new() { Title = "", Value = _ => "", Link = item => $"/projects/{Id}/approval-routes/{((ApprovalRouteResult)item).Id}" },
+                        new() { Title = "", Value = _ => "", Link = item => $"/approval-routes/{((ApprovalRouteResult)item).Id}" },
                         new() { Title = Language["Name"], Value = item => ((ApprovalRouteResult)item).Name },
                         new() { Title = Language["Steps"], Value = item => ((ApprovalRouteResult)item).Steps.Count.ToString() }
                     ]

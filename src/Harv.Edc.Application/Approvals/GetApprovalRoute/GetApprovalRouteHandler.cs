@@ -19,7 +19,8 @@ public sealed class GetApprovalRouteHandler(
         ResultExceptionBoundary.ExecuteAsync<ApprovalRouteResult>(async () =>
         {
             var route = await repositoryRoutes.GetByIdAsync(input.RouteId, cancellationToken);
-            if (route is null || route.ScopeType != ApprovalRouteScopeType.Project || route.ScopeId != input.ProjectId)
+            if (route is null || route.ScopeType != ApprovalRouteScopeType.Project ||
+                (input.ProjectId is { } projectId && route.ScopeId != projectId))
                 return Result<ApprovalRouteResult>.NotFound();
 
             var employees = await EmployeeLookup.FindByIdsAsync(repositoryEmployees,

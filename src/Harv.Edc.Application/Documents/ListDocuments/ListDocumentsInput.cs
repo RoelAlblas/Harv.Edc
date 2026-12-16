@@ -4,4 +4,4 @@ using Harv.Edc.Contracts.Documents;
 
 namespace Harv.Edc.Application.Documents;
 
-public sealed record ListDocumentsInput(Guid? ProjectId = null, Guid? OwnerId = null) : IRequest<Result<ListDocumentsResult>>;
+public sealed record ListDocumentsInput(Guid? ProjectId = null, Guid? OwnerId = null, Guid? ApprovalRouteId = null) : IRequest<Result<ListDocumentsResult>>;

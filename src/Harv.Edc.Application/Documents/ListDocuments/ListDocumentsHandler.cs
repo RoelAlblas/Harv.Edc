@@ -22,6 +22,8 @@ public sealed class ListDocumentsHandler(
             specification = new DocumentByProjectSpecification(input.ProjectId.Value);
         if (input.OwnerId is { } ownerId)
             specification = specification?.And(new DocumentsByOwnerSpecification(ownerId)) ?? new DocumentsByOwnerSpecification(ownerId);
+        if (input.ApprovalRouteId is { } routeId)
+            specification = specification?.And(new DocumentsByApprovalRouteSpecification(routeId)) ?? new DocumentsByApprovalRouteSpecification(routeId);
 
         var documents = specification is null
             ? await repositoryDocuments.GetAllAsync(cancellationToken)

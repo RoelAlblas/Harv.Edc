@@ -24,6 +24,13 @@ public sealed class ApprovalsClient(HttpClient http)
         return result.Routes;
     }
 
+    public async Task<ApprovalRouteResult> GetRouteAsync(Guid routeId, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.GetAsync($"api/approval-routes/{routeId}", cancellationToken);
+        if (!response.IsSuccessStatusCode) await AdministrationException.ThrowAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync(Json.ApprovalRouteResult, cancellationToken) ?? throw new JsonException("The API returned an empty response.");
+    }
+
     public async Task<ApprovalRouteResult> GetRouteAsync(Guid projectId, Guid routeId, CancellationToken cancellationToken = default)
     {
         using var response = await http.GetAsync($"api/projects/{projectId}/approval-routes/{routeId}", cancellationToken);

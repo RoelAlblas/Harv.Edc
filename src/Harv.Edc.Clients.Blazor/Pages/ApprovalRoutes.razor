@@ -59,7 +59,7 @@ else
                     <MudTh>@Language["Steps"]</MudTh>
                 </HeaderContent>
                 <RowTemplate>
-                    <MudTd><a href="/projects/@context.ScopeId/approval-routes/@context.Id" class="relation-details-link">@context.Name</a></MudTd>
+                    <MudTd><a href="/approval-routes/@context.Id" class="relation-details-link">@context.Name</a></MudTd>
                     <MudTd>@ProjectName(context.ScopeId)</MudTd>
                     <MudTd>@context.Steps.Count</MudTd>
                 </RowTemplate>
@@ -104,7 +104,7 @@ else
     private void CreateNew()
     {
         if (_selectedProjectId is { } projectId)
-            Navigation.NavigateTo($"/projects/{projectId}/approval-routes/new");
+            Navigation.NavigateTo($"/approval-routes/new?projectId={projectId}");
     }
 
     private async Task LoadAsync()
