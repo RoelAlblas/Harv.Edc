@@ -50,10 +50,10 @@ else
                         </dl>
                         @if (!_user.HasPassword)
                         {
-                            <MudAlert Severity="Severity.Info" Class="mt-4">
-                                @Language["ActivationPendingDescription"]
+                            <div class="field-label mt-4">
                                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.MarkEmailRead" OnClick="ResendActivationAsync" Disabled="_busy">@Language["SendActivation"]</MudButton>
-                            </MudAlert>
+                                <FieldHelp Id="send-activation-hint" Label="@string.Format(Language["FieldHelpLabel"], Language["SendActivation"])" Text="@Language["SendActivationHint"]" />
+                            </div>
                         }
                         @if (_activationMessage is not null) { <MudAlert Severity="Severity.Success" role="status" Class="mt-4">@Language[_activationMessage]</MudAlert> }
                         @if (_activationError is not null) { <MudAlert Severity="Severity.Error" role="alert" Class="mt-4">@Language[_activationError]</MudAlert> }

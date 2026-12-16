@@ -63,8 +63,9 @@ public sealed class SiteLanguage(IJSRuntime js)
             ["AccountActivation"] = ("Account activation", "Accountactivering"),
             ["Activated"] = ("Activated", "Geactiveerd"),
             ["ActivationPending"] = ("Awaiting activation", "Wacht op activering"),
-            ["ActivationPendingDescription"] = ("This user has not set a password yet and can only get in via the activation link sent by e-mail.", "Deze gebruiker heeft nog geen wachtwoord ingesteld en kan alleen binnenkomen via de activeringslink in de e-mail."),
+
             ["SendActivation"] = ("Send activation email", "Verstuur activeringsmail"),
+            ["SendActivationHint"] = ("Sends an e-mail with a one-time activation link. The user sets a password (and two-factor authentication when required) and can then sign in.", "Verstuurt een e-mail met een eenmalige activeringslink. De gebruiker stelt een wachtwoord (en indien vereist twee-factor-authenticatie) in en kan daarna aanmelden."),
             ["ActivationResent"] = ("The activation email has been sent.", "De activeringsmail is verzonden."),
             ["ActivationSendFailed"] = ("The activation email could not be sent.", "De activeringsmail kon niet worden verzonden."),
             ["ActivationNotPending"] = ("This user has already activated their account, or password sign-in is disabled.", "Deze gebruiker heeft het account al geactiveerd, of aanmelden met wachtwoord is uitgeschakeld."),
