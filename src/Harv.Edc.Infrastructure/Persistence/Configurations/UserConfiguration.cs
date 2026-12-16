@@ -18,7 +18,7 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(user => user.CreatedAtUtc).IsRequired();
         builder.Property(user => user.PasswordHash).HasMaxLength(256);
         builder.Property(user => user.PasswordChangedAtUtc);
-        builder.Property(user => user.TwoFactorSecret).HasMaxLength(64);
+        builder.Property(user => user.TwoFactorSecret).HasMaxLength(256);
         builder.Property(user => user.TwoFactorEnabled).IsRequired();
         builder.Property(user => user.FailedAccessCount).IsRequired();
         builder.Property(user => user.LockoutEndUtc);
