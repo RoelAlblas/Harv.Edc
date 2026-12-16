@@ -1,0 +1,12 @@
+using Harv.Edc.BuildingBlocks.Requests;
+using Harv.Edc.BuildingBlocks.Results;
+using Harv.Edc.Contracts.Approvals;
+using Harv.Edc.Domain.Approvals;
+
+namespace Harv.Edc.Application.Approvals;
+
+public sealed record CreateApprovalRouteInput(
+    Guid ProjectId,
+    string Name,
+    IReadOnlyList<ApprovalStepDefinition> Steps,
+    Guid ActorUserId) : IRequest<Result<ApprovalRouteResult>>;

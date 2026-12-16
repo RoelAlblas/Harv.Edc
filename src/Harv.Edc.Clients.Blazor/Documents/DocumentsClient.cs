@@ -8,11 +8,11 @@ using Harv.Edc.Contracts.Documents;
 namespace Harv.Edc.Clients.Blazor.Documents;
 
 public sealed record RevisionRow(Guid Id, string RevisionNumber, string Status, DateTimeOffset CreatedDate, DateTimeOffset? ReleasedDate, Guid? OwnerId, string? OwnerDisplayName);
-public sealed record DocumentRow(Guid Id, string DocumentNumber, string Title, string Classification, string Origin, Guid ProjectId, string ProjectNumber, string ProjectName, int RevisionCount, Guid? OwnerId = null, string? OwnerDisplayName = null, Guid? OwnerUserId = null, IReadOnlyList<RevisionRow> Revisions = null!, string Status = "Active", DateTimeOffset? NextReviewDate = null, int? RetentionDays = null);
+public sealed record DocumentRow(Guid Id, string DocumentNumber, string Title, string Classification, string Origin, Guid ProjectId, string ProjectNumber, string ProjectName, int RevisionCount, Guid? OwnerId = null, string? OwnerDisplayName = null, Guid? OwnerUserId = null, IReadOnlyList<RevisionRow> Revisions = null!, string Status = "Active", DateTimeOffset? NextReviewDate = null, int? RetentionDays = null, Guid? ApprovalRouteId = null);
 public sealed record DocumentPage(IReadOnlyList<DocumentRow> Documents, int TotalCount);
 public sealed record DocumentQuery(int Page, int PageSize, Guid? ProjectId = null, string? Search = null, string? SortBy = null, bool Descending = false, Guid? OwnerId = null);
 public sealed record DocumentRequest(string? DocumentNumber, string? Title, string? Classification, Guid ProjectId, Guid? OwnerId = null, string? Origin = null);
-public sealed record DocumentPatchRequest(string? DocumentNumber, string? Title, string? Classification, Guid? ProjectId = null, Guid? OwnerId = null, string? Origin = null, DateTimeOffset? NextReviewDate = null, bool ClearNextReviewDate = false, int? RetentionDays = null);
+public sealed record DocumentPatchRequest(string? DocumentNumber, string? Title, string? Classification, Guid? ProjectId = null, Guid? OwnerId = null, string? Origin = null, DateTimeOffset? NextReviewDate = null, bool ClearNextReviewDate = false, int? RetentionDays = null, Guid? ApprovalRouteId = null, bool ClearApprovalRoute = false);
 public sealed record DocumentStatusTransitionRequest(string? Reason);
 
 public sealed class DocumentsClient(HttpClient http)
@@ -30,7 +30,7 @@ public sealed class DocumentsClient(HttpClient http)
         var result = await GetAsync("api/documents" + queryString, Json.ListDocumentsResult, cancellationToken);
         if (result.Documents is null)
             throw new JsonException("The API response is missing its document list.");
-        var allDocuments = result.Documents.Select(x => new DocumentRow(x.Id, x.DocumentNumber, x.Title, x.Classification, x.Origin, x.ProjectId, x.ProjectNumber, x.ProjectName, x.RevisionCount, x.OwnerId, x.OwnerDisplayName, Status: x.Status, NextReviewDate: x.NextReviewDate, RetentionDays: x.RetentionDays)).ToList();
+        var allDocuments = result.Documents.Select(x => new DocumentRow(x.Id, x.DocumentNumber, x.Title, x.Classification, x.Origin, x.ProjectId, x.ProjectNumber, x.ProjectName, x.RevisionCount, x.OwnerId, x.OwnerDisplayName, Status: x.Status, NextReviewDate: x.NextReviewDate, RetentionDays: x.RetentionDays, ApprovalRouteId: x.ApprovalRouteId)).ToList();
 
         // Client-side pagination since API doesn't support it yet
         if (!string.IsNullOrWhiteSpace(query.Search))
@@ -72,7 +72,7 @@ public sealed class DocumentsClient(HttpClient http)
     private static DocumentRow ToRow(DocumentResult result) =>
         new(result.Id, result.DocumentNumber, result.Title, result.Classification, result.Origin, result.ProjectId, result.ProjectNumber, result.ProjectName, result.RevisionCount, result.OwnerId, result.OwnerDisplayName, result.OwnerUserId,
             result.Revisions?.Select(x => new RevisionRow(x.Id, x.RevisionNumber, x.Status, x.CreatedDate, x.ReleasedDate, x.OwnerId, x.OwnerDisplayName)).ToList() ?? [],
-            result.Status, result.NextReviewDate, result.RetentionDays);
+            result.Status, result.NextReviewDate, result.RetentionDays, result.ApprovalRouteId);
 
     public async Task<IReadOnlyList<string>> GetClassificationsAsync(CancellationToken cancellationToken = default)
     {

@@ -30,6 +30,11 @@ public sealed class ControlledDocumentConfiguration : IEntityTypeConfiguration<C
         builder.Property(document => document.NextReviewDate);
         builder.Property(document => document.RetentionDays);
 
+        builder.HasOne<Harv.Edc.Domain.Approvals.ApprovalRoute>()
+            .WithMany()
+            .HasForeignKey(document => document.ApprovalRouteId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasOne(document => document.Project)
             .WithMany()
             .HasForeignKey(document => document.ProjectId)

@@ -154,6 +154,33 @@ public sealed class ReviewTests
     }
 
     [Fact]
+    public void Conclude_CompletesWithPartialAcceptance()
+    {
+        var review = NewReview(ReviewerOne, ReviewerTwo);
+        review.SubmitDecision(ReviewerOne, ReviewDecision.Accepted);
+
+        review.Conclude(Starter);
+
+        Assert.Equal(ReviewStatus.Completed, review.Status);
+        Assert.NotNull(review.CompletedDate);
+        Assert.IsType<ReviewCompleted>(Assert.Single(review.DomainEvents, e => e is ReviewCompleted));
+    }
+
+    [Fact]
+    public void Conclude_RequiresAtLeastOneAcceptance() =>
+        Assert.Throws<DomainException>(() => NewReview(ReviewerOne).Conclude(Starter));
+
+    [Fact]
+    public void Conclude_BlocksOnOpenComments()
+    {
+        var review = NewReview(ReviewerOne, ReviewerTwo);
+        review.SubmitDecision(ReviewerOne, ReviewDecision.Accepted);
+        review.AddComment(ReviewerOne, "Still open.");
+
+        Assert.Throws<DomainException>(() => review.Conclude(Starter));
+    }
+
+    [Fact]
     public void CompletedReview_IsImmutable()
     {
         var review = NewReview(ReviewerOne);

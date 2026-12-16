@@ -47,6 +47,7 @@ public sealed class GetDocumentHandler(
                 .ToArray(),
             document.Status.ToString(),
             document.NextReviewDate,
-            document.RetentionDays));
+            document.RetentionDays,
+            document.ApprovalRouteId));
     }
 }

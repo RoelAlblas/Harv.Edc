@@ -11,8 +11,10 @@ public sealed record DocumentPatchRequest(
     string? Origin = null,
     DateTimeOffset? NextReviewDate = null,
     bool ClearNextReviewDate = false,
-    int? RetentionDays = null)
+    int? RetentionDays = null,
+    Guid? ApprovalRouteId = null,
+    bool ClearApprovalRoute = false)
 {
     public PatchDocumentInput ToPatchInput(Guid id, Guid? actorUserId = null) =>
-        new(id, DocumentNumber, Title, Classification, ProjectId, OwnerId, actorUserId, Origin, NextReviewDate, ClearNextReviewDate, RetentionDays);
+        new(id, DocumentNumber, Title, Classification, ProjectId, OwnerId, actorUserId, Origin, NextReviewDate, ClearNextReviewDate, RetentionDays, ApprovalRouteId, ClearApprovalRoute);
 }

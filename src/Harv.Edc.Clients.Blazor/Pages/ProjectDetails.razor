@@ -2,12 +2,14 @@
 @implements IDisposable
 @inject Harv.Edc.Clients.Blazor.Projects.ProjectsClient Client
 @inject Harv.Edc.Clients.Blazor.Documents.DocumentsClient DocumentsClient
+@inject Harv.Edc.Clients.Blazor.Approvals.ApprovalsClient ApprovalsClient
 @inject Harv.Edc.Clients.Blazor.Authentication.LoginSession Session
 @inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
 @inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
 @using Harv.Edc.Clients.Blazor.Projects
 @using Harv.Edc.Clients.Blazor.Documents
 @using Harv.Edc.Clients.Blazor.Components
+@using Harv.Edc.Contracts.Approvals
 
 <PageTitle>@Language["ProjectDetails"] - @Branding.CompanyName</PageTitle>
 
@@ -78,6 +80,7 @@ else
 
     private ProjectRow? _project;
     private List<DocumentRow> _documents = [];
+    private List<ApprovalRouteResult> _routes = [];
     private List<RelationsMenu.RelationDefinition> _relations = [];
     private string? _error;
     private bool _loading = true;
@@ -126,6 +129,25 @@ else
                     ]
                 });
             }
+            _routes = [];
+            try
+            {
+                _routes = (await ApprovalsClient.ListRoutesAsync(Id)).ToList();
+                _relations.Add(new RelationsMenu.RelationDefinition
+                {
+                    Label = Language["ApprovalRoutes"],
+                    Icon = Icons.Material.Filled.Route,
+                    Count = _routes.Count,
+                    Items = _routes.Cast<object>().ToList(),
+                    Columns =
+                    [
+                        new() { Title = "", Value = _ => "", Link = item => $"/projects/{Id}/approval-routes/{((ApprovalRouteResult)item).Id}" },
+                        new() { Title = Language["Name"], Value = item => ((ApprovalRouteResult)item).Name },
+                        new() { Title = Language["Steps"], Value = item => ((ApprovalRouteResult)item).Steps.Count.ToString() }
+                    ]
+                });
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException) { }
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

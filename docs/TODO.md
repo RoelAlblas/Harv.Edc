@@ -30,6 +30,9 @@ Nice-to-have (organisatie kan dit ook procedureel afdekken):
 - [ ] **P3** "Uncontrolled copy"-watermark op downloads/prints van controlled documents. (Afhankelijk van de fysieke bestandsopslag.)
 - [x] **P3** Periodieke review-datum op documenten (herbeoordelingscyclus) via `NextReviewDate`.
 - [x] **P2** Besluiten over Approval Workflow (BR-005/BR-007): losse approval-stappen na de review implementeren, óf documentatie bijwerken naar "review = approval".
+- [x] **P2** Approval Routes + Workflows implementeren (ADR-055): `ApprovalRoute`-templates per project (meerdere toegestaan), toewijzing op `ControlledDocument`, sequentiële `ApprovalWorkflow` per revisie die stappen als `Review` materialiseert, quorum per stap (All/Any), reject-acties (ReturnToDraft/RestartWorkflow/ReturnToStep/Terminate via `Revision.Cancel` vanuit InReview), routebeheer-UI in het rechtermenu van het project + algemeen `/approval-routes`-overzicht.
+- [ ] **P3** Approval Route ook per groep documenten kunnen toewijzen (nu: per document).
+- [ ] **P3** Visueel overzicht (SVG): project → documenten → toegewezen route → workflow-voortgang, als "wat moet er nog gebeuren"-weergave.
 - [x] **P3** `ReplacesRevisionId` op `Revision` voor een expliciete supersedes-relatie; `ReleaseRevision` koppelt de nieuwe revisie aan de vorige released revisie (met `ObsoletedDate` op de vervallen revisie).
 - [x] **P3** `Classification` omgezet naar een gecontroleerde lijst (`DocumentClassifications`, endpoint `/api/documents/classifications`, dropdown in de UI).
 - [x] **P3** Due date op `Review` (`DueDate` bij aanmaken); reminders/escalatie koppelen later aan de Notifications-context.

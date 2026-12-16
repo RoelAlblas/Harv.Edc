@@ -2,6 +2,8 @@
 @implements IDisposable
 @inject Harv.Edc.Clients.Blazor.Revisions.RevisionsClient Client
 @inject Harv.Edc.Clients.Blazor.Reviews.ReviewsClient ReviewsClient
+@inject Harv.Edc.Clients.Blazor.Approvals.ApprovalsClient ApprovalsClient
+@inject Harv.Edc.Clients.Blazor.Documents.DocumentsClient DocumentsClient
 @inject Harv.Edc.Clients.Blazor.Distributions.DistributionsClient DistributionsClient
 @inject Harv.Edc.Clients.Blazor.Audit.AuditClient AuditClient
 @inject Harv.Edc.Clients.Blazor.Employees.EmployeesClient EmployeesClient
@@ -11,11 +13,13 @@
 @inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
 @inject NavigationManager Navigation
 @using Harv.Edc.Clients.Blazor.Components
+@using Harv.Edc.Clients.Blazor.Approvals
 @using Harv.Edc.Clients.Blazor.Audit
 @using Harv.Edc.Clients.Blazor.Employees
 @using Harv.Edc.Clients.Blazor.Revisions
 @using Harv.Edc.Contracts.Distributions
 @using Harv.Edc.Contracts.Reviews
+@using Harv.Edc.Contracts.Approvals
 
 <PageTitle>@Language["RevisionDetails"] - @Branding.CompanyName</PageTitle>
 
@@ -306,6 +310,93 @@ else
                         <MudAlert Severity="Severity.Error" role="alert" Class="mt-3">@Language[_reviewsActionError]</MudAlert>
                     }
                 </MudPaper>
+
+                <MudPaper Class="pa-5 mt-5" Elevation="1">
+                    <h2 class="administration-title"><MudIcon Icon="@Icons.Material.Filled.Route" Size="Size.Large" aria-hidden="true" /><span>@Language["ApprovalWorkflows"]</span></h2>
+                    @if (_canManageReviews && _revision.Status == "Draft" && _workflows is not null && _workflows.Count == 0)
+                    {
+                        @if (!_startingWorkflow)
+                        {
+                            <MudButton Variant="Variant.Outlined" Color="Color.Secondary" Size="Size.Small" Disabled="@_busy" OnClick="BeginStartWorkflowAsync">@Language["StartApprovalWorkflow"]</MudButton>
+                        }
+                        else
+                        {
+                            <MudPaper Class="pa-4 mb-4" Elevation="0" Outlined="true">
+                                <h3>@Language["StartApprovalWorkflow"]</h3>
+                                @if (_workflowRoutesError is not null)
+                                {
+                                    <MudAlert Severity="Severity.Error" role="alert" Class="mb-3">@Language[_workflowRoutesError] <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" OnClick="LoadWorkflowRoutesAsync">@Language["Retry"]</MudButton></MudAlert>
+                                }
+                                else
+                                {
+                                    <MudSelect T="Guid?" Label="@Language["ApprovalRoute"]" @bind-Value="_workflowRouteId" Disabled="@_busy" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter">
+                                        @foreach (var route in _workflowRoutes)
+                                        {
+                                            <MudSelectItem T="Guid?" Value="@((Guid?)route.Id)">@route.Name (@route.Steps.Count @Language["Steps"])</MudSelectItem>
+                                        }
+                                    </MudSelect>
+                                    <MudDatePicker Label="@Language["ReviewDueDate"]" @bind-Date="_workflowDueDate" Clearable="true" Disabled="@_busy" Class="mt-2" />
+                                    @if (_formError is not null)
+                                    {
+                                        <MudAlert Severity="Severity.Warning" role="alert" Class="mt-3">@Language[_formError]</MudAlert>
+                                    }
+                                    <div class="mt-3">
+                                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@_busy" OnClick="StartWorkflowAsync">@Language["StartApprovalWorkflow"]</MudButton>
+                                        <MudButton Variant="Variant.Text" Color="Color.Primary" Disabled="@_busy" OnClick="() => _startingWorkflow = false">@Language["Cancel"]</MudButton>
+                                    </div>
+                                }
+                            </MudPaper>
+                        }
+                    }
+                    @if (_workflowsError is not null)
+                    {
+                        <MudAlert Severity="Severity.Error" role="alert" Class="mb-3">@Language[_workflowsError] <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" OnClick="LoadWorkflowsAsync">@Language["Retry"]</MudButton></MudAlert>
+                    }
+                    else if (_workflows is null)
+                    {
+                        <span role="status">@Language["Loading"]</span>
+                    }
+                    else if (_workflows.Count == 0)
+                    {
+                        <p>@Language["NoWorkflows"]</p>
+                    }
+                    else
+                    {
+                        @foreach (var workflow in _workflows)
+                        {
+                            <MudPaper Class="pa-4 mb-4" Elevation="0" Outlined="true">
+                                <div class="d-flex align-center gap-3 mb-2">
+                                    <h3 class="mb-0">@(workflow.RouteName ?? Language["ApprovalWorkflow"])</h3>
+                                    <MudChip T="string" Color="@StatusColor(workflow.Status)" Size="Size.Small">@Language[$"WorkflowStatus_{workflow.Status}"]</MudChip>
+                                </div>
+                                <dl class="project-details">
+                                    <dt>@Language["StartedBy"]</dt><dd>@workflow.StartedByName — @workflow.StartedDate.LocalDateTime.ToString("g")</dd>
+                                    @if (workflow.CompletedDate is { } workflowCompleted)
+                                    {
+                                        <dt>@Language["CompletedAt"]</dt><dd>@workflowCompleted.LocalDateTime.ToString("g")</dd>
+                                    }
+                                </dl>
+                                <MudSimpleTable Dense="true" Class="mb-3">
+                                    <thead>
+                                        <tr><th>#</th><th>@Language["StepName"]</th><th>@Language["StepKind"]</th><th>@Language["Status"]</th><th>@Language["Assignees"]</th></tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var step in workflow.Steps)
+                                        {
+                                            <tr>
+                                                <td>@step.Order</td>
+                                                <td>@step.Name</td>
+                                                <td>@Language[$"StepKind_{step.Kind}"]</td>
+                                                <td><MudChip T="string" Color="@StatusColor(step.Status)" Size="Size.Small">@Language[$"StepStatus_{step.Status}"]</MudChip></td>
+                                                <td>@string.Join(", ", step.Assignees.Select(assignee => assignee.EmployeeName ?? "—"))</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </MudSimpleTable>
+                            </MudPaper>
+                        }
+                    }
+                </MudPaper>
             }
 
             @if (_canViewDistributions)
@@ -435,6 +526,12 @@ else
     private RevisionListRow? _revision;
     private List<RelationsMenu.RelationDefinition> _relations = [];
     private IReadOnlyList<ReviewResult>? _reviews;
+    private IReadOnlyList<ApprovalWorkflowResult>? _workflows;
+    private IReadOnlyList<ApprovalRouteResult> _workflowRoutes = [];
+    private Guid? _workflowRouteId;
+    private DateTime? _workflowDueDate;
+    private bool _startingWorkflow;
+    private string? _workflowsError, _workflowRoutesError;
     private string? _error;
     private bool _loading = true;
     private bool _disposed;
@@ -503,12 +600,14 @@ else
             if (_canViewReviews || _canManageReviews)
             {
                 await LoadReviewsAsync();
+                await LoadWorkflowsAsync();
             }
             if (_canViewDistributions)
             {
                 await LoadDistributionsAsync();
             }
             _startingReview = false;
+            _startingWorkflow = false;
             _distributing = false;
             _pendingTransition = null;
             _reviewsActionError = null;
@@ -564,6 +663,62 @@ else
             _reviews = null;
             _reviewsError = "ReviewLoadFailed";
         }
+    }
+
+    private async Task LoadWorkflowsAsync()
+    {
+        if (_revision is null) return;
+        _workflowsError = null;
+        try
+        {
+            _workflows = await ApprovalsClient.ListWorkflowsAsync(_revision.DocumentId, _revision.Id);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _workflows = null;
+            _workflowsError = "WorkflowLoadFailed";
+        }
+    }
+
+    private async Task BeginStartWorkflowAsync()
+    {
+        _startingWorkflow = true;
+        _workflowRouteId = null;
+        _workflowDueDate = null;
+        _formError = null;
+        await LoadWorkflowRoutesAsync();
+    }
+
+    private async Task LoadWorkflowRoutesAsync()
+    {
+        if (_revision is null) return;
+        _workflowRoutesError = null;
+        try
+        {
+            var document = await DocumentsClient.GetAsync(_revision.DocumentId);
+            _workflowRoutes = await ApprovalsClient.ListRoutesAsync(document.ProjectId);
+            _workflowRouteId = document.ApprovalRouteId is { } routeId && _workflowRoutes.Any(route => route.Id == routeId) ? routeId : null;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _workflowRoutes = [];
+            _workflowRoutesError = "ApprovalRouteLoadFailed";
+        }
+    }
+
+    private async Task StartWorkflowAsync()
+    {
+        if (_revision is null || _workflowRouteId is null)
+        {
+            _formError = "RouteRequired";
+            return;
+        }
+        await RunActionAsync(async () =>
+        {
+            await ApprovalsClient.StartWorkflowAsync(_revision.DocumentId, _revision.Id,
+                new StartWorkflowRequest(_workflowRouteId, DueDate: _workflowDueDate is { } due ? new DateTimeOffset(due) : null));
+            _startingWorkflow = false;
+        });
     }
 
     private async Task BeginStartReviewAsync()

@@ -16,16 +16,247 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216103815_WidenTwoFactorSecret";
+    public override string LastMigrationId => "20261216142249_AddApprovalRoutesAndWorkflows";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
-            .HasAnnotation("ProductVersion", "11.0.1")
+            .HasAnnotation("ProductVersion", "11.0.0")
             .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+
+        modelBuilder.Entity("Harv.Edc.Domain.Approvals.ApprovalRoute", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<Guid>("ScopeId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("ScopeType")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ScopeType", "ScopeId")
+                    .HasDatabaseName("IX_ApprovalRoutes_Scope");
+
+                b.ToTable("ApprovalRoutes");
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Approvals.ApprovalRouteAssignee", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid?>("EmployeeId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.Property<Guid>("StepId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("EmployeeId");
+
+                b.HasIndex("StepId");
+
+                b.ToTable("ApprovalRouteAssignees");
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Approvals.ApprovalRouteStep", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("CompletionRule")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("OnRejection")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.Property<int>("Order")
+                    .HasColumnType("int");
+
+                b.Property<int?>("ReturnToStepOrder")
+                    .HasColumnType("int");
+
+                b.Property<Guid>("RouteId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("RouteId", "Order")
+                    .IsUnique()
+                    .HasDatabaseName("UX_ApprovalRouteSteps_RouteId_Order");
+
+                b.ToTable("ApprovalRouteSteps");
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Approvals.ApprovalWorkflow", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset?>("CompletedDate")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<Guid?>("RouteId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<Guid>("StartedById")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("StartedDate")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.Property<Guid>("SubjectId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("SubjectType")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("RouteId");
+
+                b.HasIndex("StartedById");
+
+                b.HasIndex("SubjectType", "SubjectId")
+                    .IsUnique()
+                    .HasDatabaseName("UX_ApprovalWorkflows_ActiveSubject")
+                    .HasFilter("[Status] = 'InProgress'");
+
+                b.ToTable("ApprovalWorkflows");
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Approvals.ApprovalWorkflowAssignee", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("EmployeeId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("StepId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("EmployeeId");
+
+                b.HasIndex("StepId", "EmployeeId")
+                    .IsUnique()
+                    .HasDatabaseName("UX_ApprovalWorkflowAssignees_StepId_EmployeeId");
+
+                b.ToTable("ApprovalWorkflowAssignees");
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Approvals.ApprovalWorkflowStep", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("CompletionRule")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("OnRejection")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.Property<int>("Order")
+                    .HasColumnType("int");
+
+                b.Property<int?>("ReturnToStepOrder")
+                    .HasColumnType("int");
+
+                b.Property<Guid?>("ReviewId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.Property<Guid>("WorkflowId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ReviewId");
+
+                b.HasIndex("WorkflowId", "Order")
+                    .IsUnique()
+                    .HasDatabaseName("UX_ApprovalWorkflowSteps_WorkflowId_Order");
+
+                b.ToTable("ApprovalWorkflowSteps");
+            });
 
         modelBuilder.Entity("Harv.Edc.Domain.Authorization.Permission", b =>
             {
@@ -329,6 +560,9 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uniqueidentifier");
 
+                b.Property<Guid?>("ApprovalRouteId")
+                    .HasColumnType("uniqueidentifier");
+
                 b.Property<string>("Classification")
                     .IsRequired()
                     .HasMaxLength(100)
@@ -373,6 +607,8 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("nvarchar(max)");
 
                 b.HasKey("Id");
+
+                b.HasIndex("ApprovalRouteId");
 
                 b.HasIndex("DocumentNumber")
                     .IsUnique()
@@ -864,6 +1100,72 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Settings");
             });
 
+        modelBuilder.Entity("Harv.Edc.Domain.Approvals.ApprovalRouteAssignee", b =>
+            {
+                b.HasOne("Harv.Edc.Domain.Employees.Employee", null)
+                    .WithMany()
+                    .HasForeignKey("EmployeeId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("Harv.Edc.Domain.Approvals.ApprovalRouteStep", null)
+                    .WithMany("Assignees")
+                    .HasForeignKey("StepId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Approvals.ApprovalRouteStep", b =>
+            {
+                b.HasOne("Harv.Edc.Domain.Approvals.ApprovalRoute", null)
+                    .WithMany("Steps")
+                    .HasForeignKey("RouteId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Approvals.ApprovalWorkflow", b =>
+            {
+                b.HasOne("Harv.Edc.Domain.Approvals.ApprovalRoute", null)
+                    .WithMany()
+                    .HasForeignKey("RouteId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("Harv.Edc.Domain.Employees.Employee", null)
+                    .WithMany()
+                    .HasForeignKey("StartedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Approvals.ApprovalWorkflowAssignee", b =>
+            {
+                b.HasOne("Harv.Edc.Domain.Employees.Employee", null)
+                    .WithMany()
+                    .HasForeignKey("EmployeeId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Harv.Edc.Domain.Approvals.ApprovalWorkflowStep", null)
+                    .WithMany("Assignees")
+                    .HasForeignKey("StepId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Approvals.ApprovalWorkflowStep", b =>
+            {
+                b.HasOne("Harv.Edc.Domain.Reviews.Review", null)
+                    .WithMany()
+                    .HasForeignKey("ReviewId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("Harv.Edc.Domain.Approvals.ApprovalWorkflow", null)
+                    .WithMany("Steps")
+                    .HasForeignKey("WorkflowId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("Harv.Edc.Domain.Authorization.RolePermission", b =>
             {
                 b.HasOne("Harv.Edc.Domain.Authorization.Permission", null)
@@ -936,6 +1238,11 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Harv.Edc.Domain.Documents.ControlledDocument", b =>
             {
+                b.HasOne("Harv.Edc.Domain.Approvals.ApprovalRoute", null)
+                    .WithMany()
+                    .HasForeignKey("ApprovalRouteId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 b.HasOne("Harv.Edc.Domain.Employees.Employee", "Owner")
                     .WithMany()
                     .HasForeignKey("OwnerId")
@@ -1082,6 +1389,26 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Approvals.ApprovalRoute", b =>
+            {
+                b.Navigation("Steps");
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Approvals.ApprovalRouteStep", b =>
+            {
+                b.Navigation("Assignees");
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Approvals.ApprovalWorkflow", b =>
+            {
+                b.Navigation("Steps");
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Approvals.ApprovalWorkflowStep", b =>
+            {
+                b.Navigation("Assignees");
             });
 
         modelBuilder.Entity("Harv.Edc.Domain.Distributions.Distribution", b =>

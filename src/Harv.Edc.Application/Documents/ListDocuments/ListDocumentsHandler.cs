@@ -46,7 +46,8 @@ public sealed class ListDocumentsHandler(
             d.OwnerId is { } id && ownerNames.TryGetValue(id, out var name) ? name : null,
             d.Status.ToString(),
             d.NextReviewDate,
-            d.RetentionDays)).ToArray();
+            d.RetentionDays,
+            d.ApprovalRouteId)).ToArray();
 
         return Result<ListDocumentsResult>.Ok(new ListDocumentsResult(results));
     }

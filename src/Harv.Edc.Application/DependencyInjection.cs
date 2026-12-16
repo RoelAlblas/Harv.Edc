@@ -2,6 +2,7 @@ using System.Reflection;
 using FluentValidation;
 using Harv.Edc.BuildingBlocks;
 using Harv.Edc.Application.Abstractions;
+using Harv.Edc.Application.Approvals;
 using Harv.Edc.Application.Auth;
 using Harv.Edc.Application.Authorization;
 using Harv.Edc.Application.Distributions;
@@ -39,6 +40,10 @@ public static class DependencyInjection
         services.AddScoped<IValidator<CreateDocumentInput>, CreateDocumentInputValidator>();
         services.AddScoped<IValidator<PatchDocumentInput>, PatchDocumentInputValidator>();
         services.AddScoped<IValidator<StartReviewInput>, StartReviewInputValidator>();
+        services.AddScoped<IApprovalSubject, RevisionApprovalSubject>();
+        services.AddScoped<IValidator<CreateApprovalRouteInput>, CreateApprovalRouteInputValidator>();
+        services.AddScoped<IValidator<UpdateApprovalRouteInput>, UpdateApprovalRouteInputValidator>();
+        services.AddScoped<IValidator<StartApprovalWorkflowInput>, StartApprovalWorkflowInputValidator>();
         services.AddScoped<IValidator<AddReviewCommentInput>, AddReviewCommentInputValidator>();
         services.AddScoped<IValidator<CloseReviewCommentInput>, CloseReviewCommentInputValidator>();
         services.AddScoped<IValidator<SubmitReviewDecisionInput>, SubmitReviewDecisionInputValidator>();

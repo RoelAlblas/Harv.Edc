@@ -1,11 +1,13 @@
 @page "/documents/{Id:guid}"
 @implements IDisposable
 @inject Harv.Edc.Clients.Blazor.Documents.DocumentsClient Client
+@inject Harv.Edc.Clients.Blazor.Approvals.ApprovalsClient ApprovalsClient
 @inject Harv.Edc.Clients.Blazor.Authentication.LoginSession Session
 @inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
 @inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
 @using Harv.Edc.Clients.Blazor.Components
 @using Harv.Edc.Clients.Blazor.Documents
+@using Harv.Edc.Contracts.Approvals
 
 <PageTitle>@Language["DocumentDetails"] - @Branding.CompanyName</PageTitle>
 
@@ -64,7 +66,34 @@ else
                                 }
                             </dd>
                             <dt>@Language["RevisionCount"]</dt><dd>@_document.RevisionCount</dd>
+                            <dt>@Language["ApprovalRoute"]</dt>
+                            <dd>
+                                @if (_document.ApprovalRouteId is { } routeId && _routes.FirstOrDefault(route => route.Id == routeId) is { } route)
+                                {
+                                    <a href="/projects/@_document.ProjectId/approval-routes/@route.Id" class="relation-details-link">
+                                        @route.Name
+                                        <MudIcon Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" aria-hidden="true" />
+                                    </a>
+                                }
+                                else
+                                {
+                                    @Language["NoApprovalRoute"]
+                                }
+                            </dd>
                         </dl>
+                        @if (Session.HasPermission("documents.update") && _routes.Count > 0)
+                        {
+                            <div class="d-flex align-end gap-2 mt-3">
+                                <MudSelect T="Guid?" Label="@Language["ApprovalRoute"]" @bind-Value="_selectedRouteId" Disabled="@_busy" Clearable="true" Dense="true" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter">
+                                    @foreach (var projectRoute in _routes)
+                                    {
+                                        <MudSelectItem T="Guid?" Value="@((Guid?)projectRoute.Id)">@projectRoute.Name</MudSelectItem>
+                                    }
+                                </MudSelect>
+                                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" Disabled="@(_busy || _selectedRouteId == _document.ApprovalRouteId)" OnClick="SaveRouteAsync">@Language["Save"]</MudButton>
+                            </div>
+                            @if (_routeError is not null) { <MudAlert Severity="Severity.Error" role="alert" Class="mt-2">@Language[_routeError]</MudAlert> }
+                        }
                         @if (Session.HasPermission("documents.update"))
                         {
                             @if (_transitionError is not null) { <MudAlert Severity="Severity.Error" role="alert" Class="mb-3">@Language[_transitionError]</MudAlert> }
@@ -104,6 +133,9 @@ else
 
     private DocumentRow? _document;
     private List<RelationsMenu.RelationDefinition> _relations = [];
+    private List<ApprovalRouteResult> _routes = [];
+    private Guid? _selectedRouteId;
+    private string? _routeError;
     private string? _error, _transitionError, _confirmingTransition, _transitionReason;
     private bool _loading = true;
     private bool _busy, _disposed;
@@ -130,6 +162,10 @@ else
         try
         {
             _document = await Client.GetAsync(Id);
+            _routes = [];
+            try { _routes = (await ApprovalsClient.ListRoutesAsync(_document.ProjectId)).ToList(); }
+            catch (Exception exception) when (exception is not OperationCanceledException) { }
+            _selectedRouteId = _document.ApprovalRouteId;
             _relations =
             [
                 new RelationsMenu.RelationDefinition
@@ -157,6 +193,27 @@ else
         finally
         {
             _loading = false;
+        }
+    }
+
+    private async Task SaveRouteAsync()
+    {
+        if (_busy || _document is null || _selectedRouteId == _document.ApprovalRouteId) return;
+        _busy = true;
+        _routeError = null;
+        try
+        {
+            await Client.UpdateAsync(_document.Id, new DocumentPatchRequest(null, null, null,
+                ApprovalRouteId: _selectedRouteId, ClearApprovalRoute: _selectedRouteId is null));
+            await LoadAsync();
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _routeError = "DocumentTransitionFailed";
+        }
+        finally
+        {
+            _busy = false;
         }
     }
 

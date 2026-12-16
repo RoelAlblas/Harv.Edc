@@ -45,6 +45,7 @@
                 @if (Session.HasPermission("projects.view"))
                 {
                     <NavLink href="/projects"><MudIcon Icon="@Icons.Material.Filled.Folder" Size="Size.Small" aria-hidden="true" /><span>@Language["Projects"]</span></NavLink>
+                    <NavLink href="/approval-routes"><MudIcon Icon="@Icons.Material.Filled.Route" Size="Size.Small" aria-hidden="true" /><span>@Language["ApprovalRoutes"]</span></NavLink>
                 }
                 @if (Session.HasPermission("documents.view"))
                 {

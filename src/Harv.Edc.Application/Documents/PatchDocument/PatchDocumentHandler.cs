@@ -4,6 +4,7 @@ using Harv.Edc.Application.Employees;
 using Harv.Edc.BuildingBlocks.Requests;
 using Harv.Edc.BuildingBlocks.Results;
 using Harv.Edc.Contracts.Documents;
+using Harv.Edc.Domain.Approvals;
 using Harv.Edc.Domain.Documents;
 using Harv.Edc.Domain.Employees;
 using Harv.Edc.Domain.Projects;
@@ -13,6 +14,7 @@ namespace Harv.Edc.Application.Documents;
 public sealed class PatchDocumentHandler(
     IRepository<ControlledDocument> repositoryDocuments,
     IRepository<Project> repositoryProjects,
+    IRepository<ApprovalRoute> repositoryRoutes,
     IRepository<Employee> repositoryEmployees,
     IUnitOfWork unitOfWork,
     IValidator<PatchDocumentInput> validator)
@@ -46,11 +48,20 @@ public sealed class PatchDocumentHandler(
                     return Result<DocumentResult>.NotFound();
             }
 
+            if (input.ApprovalRouteId is { } routeId)
+            {
+                var route = await repositoryRoutes.GetByIdAsync(routeId, cancellationToken);
+                if (route is null)
+                    return Result<DocumentResult>.NotFound();
+                if (route.ScopeType != ApprovalRouteScopeType.Project || route.ScopeId != document.ProjectId)
+                    return new Error.DomainRuleViolation("The approval route does not belong to the document's project.");
+            }
+
             Employee? actor = null;
             if (input.ActorUserId is { } actorUserId)
                 actor = await EmployeeLookup.FindByUserAsync(repositoryEmployees, actorUserId, cancellationToken);
             document.Patch(input.DocumentNumber, input.Title, input.Classification, project, owner, actor?.Id, input.Origin,
-                input.NextReviewDate, input.ClearNextReviewDate, input.RetentionDays);
+                input.NextReviewDate, input.ClearNextReviewDate, input.RetentionDays, input.ApprovalRouteId, input.ClearApprovalRoute);
             await repositoryDocuments.UpdateAsync(document, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -81,6 +92,7 @@ public sealed class PatchDocumentHandler(
                     .ToArray(),
                 document.Status.ToString(),
                 document.NextReviewDate,
-                document.RetentionDays));
+                document.RetentionDays,
+                document.ApprovalRouteId));
         });
 }

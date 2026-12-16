@@ -15,4 +15,6 @@ public sealed record PatchDocumentInput(
     string? Origin = null,
     DateTimeOffset? NextReviewDate = null,
     bool ClearNextReviewDate = false,
-    int? RetentionDays = null) : IRequest<Result<DocumentResult>>;
+    int? RetentionDays = null,
+    Guid? ApprovalRouteId = null,
+    bool ClearApprovalRoute = false) : IRequest<Result<DocumentResult>>;

@@ -13,6 +13,7 @@ public sealed class ControlledDocument : AggregateRoot
     public DocumentStatus Status { get; private set; }
     public DateTimeOffset? NextReviewDate { get; private set; }
     public int? RetentionDays { get; private set; }
+    public Guid? ApprovalRouteId { get; private set; }
     public Project Project { get; private set; } = null!;
     public Guid ProjectId { get; private set; }
     public Employee? Owner { get; private set; }
@@ -71,9 +72,9 @@ public sealed class ControlledDocument : AggregateRoot
     }
 
     public void Patch(string? documentNumber, string? title, string? classification, Project? project = null, Employee? owner = null, Guid? actorEmployeeId = null, string? origin = null,
-        DateTimeOffset? nextReviewDate = null, bool clearNextReviewDate = false, int? retentionDays = null)
+        DateTimeOffset? nextReviewDate = null, bool clearNextReviewDate = false, int? retentionDays = null, Guid? approvalRouteId = null, bool clearApprovalRoute = false)
     {
-        var previous = (DocumentNumber, Title, Classification, Origin, ProjectId, OwnerId, NextReviewDate, RetentionDays);
+        var previous = (DocumentNumber, Title, Classification, Origin, ProjectId, OwnerId, NextReviewDate, RetentionDays, ApprovalRouteId);
         if (documentNumber is not null)
             DocumentNumber = Required(documentNumber, "Document number");
         if (title is not null)
@@ -88,6 +89,10 @@ public sealed class ControlledDocument : AggregateRoot
             NextReviewDate = reviewDate;
         if (retentionDays is { } days)
             RetentionDays = days <= 0 ? null : days;
+        if (clearApprovalRoute)
+            ApprovalRouteId = null;
+        else if (approvalRouteId is { } routeId)
+            ApprovalRouteId = routeId;
         if (project is not null)
         {
             Project = project;
@@ -98,10 +103,10 @@ public sealed class ControlledDocument : AggregateRoot
             Owner = owner;
             OwnerId = owner.Id;
         }
-        if (previous != (DocumentNumber, Title, Classification, Origin, ProjectId, OwnerId, NextReviewDate, RetentionDays))
+        if (previous != (DocumentNumber, Title, Classification, Origin, ProjectId, OwnerId, NextReviewDate, RetentionDays, ApprovalRouteId))
             RaiseDomainEvent(new DocumentUpdated(Id, actorEmployeeId,
-                DocumentNumber, Title, Classification, Origin, ProjectId, OwnerId, NextReviewDate, RetentionDays,
-                previous.DocumentNumber, previous.Title, previous.Classification, previous.Origin, previous.ProjectId, previous.OwnerId, previous.NextReviewDate, previous.RetentionDays));
+                DocumentNumber, Title, Classification, Origin, ProjectId, OwnerId, NextReviewDate, RetentionDays, ApprovalRouteId,
+                previous.DocumentNumber, previous.Title, previous.Classification, previous.Origin, previous.ProjectId, previous.OwnerId, previous.NextReviewDate, previous.RetentionDays, previous.ApprovalRouteId));
     }
 
     public void Withdraw(string? reason, Guid? actorEmployeeId = null)

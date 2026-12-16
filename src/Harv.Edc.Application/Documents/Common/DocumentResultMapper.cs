@@ -28,7 +28,8 @@ internal static class DocumentResultMapper
                 .ToArray(),
             document.Status.ToString(),
             document.NextReviewDate,
-            document.RetentionDays);
+            document.RetentionDays,
+            document.ApprovalRouteId);
 
     public static IEnumerable<Guid> EmployeeIds(ControlledDocument document) =>
         document.Revisions.Select(revision => revision.OwnerId)

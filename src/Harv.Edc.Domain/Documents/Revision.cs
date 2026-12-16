@@ -168,8 +168,8 @@ public sealed class Revision : AggregateRoot
 
     public void Cancel(string reason, Guid? actorEmployeeId = null)
     {
-        if (Status != RevisionStatus.Draft)
-            throw new DomainException("Cannot cancel revision: must be in draft.");
+        if (Status is not (RevisionStatus.Draft or RevisionStatus.InReview))
+            throw new DomainException("Cannot cancel revision: must be in draft or in review.");
 
         var reasonText = RequiredReason(reason, "cancel");
         TransitionTo(RevisionStatus.Cancelled, actorEmployeeId, reasonText);

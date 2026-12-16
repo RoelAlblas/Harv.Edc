@@ -13,6 +13,7 @@ public sealed record DocumentUpdated(
     Guid? OwnerId,
     DateTimeOffset? NextReviewDate,
     int? RetentionDays,
+    Guid? ApprovalRouteId,
     string PreviousDocumentNumber,
     string PreviousTitle,
     string PreviousClassification,
@@ -20,7 +21,8 @@ public sealed record DocumentUpdated(
     Guid PreviousProjectId,
     Guid? PreviousOwnerId,
     DateTimeOffset? PreviousNextReviewDate,
-    int? PreviousRetentionDays) : IAuditedActorEvent
+    int? PreviousRetentionDays,
+    Guid? PreviousApprovalRouteId) : IAuditedActorEvent
 {
     Guid IAuditedEvent.SubjectId => DocumentId;
 }

@@ -10,4 +10,5 @@ public sealed record SubmitReviewDecisionInput(
     Guid RevisionId,
     Guid ReviewId,
     ReviewDecision Decision,
-    Guid ActorUserId) : IRequest<Result<ReviewResult>>;
+    Guid ActorUserId,
+    string? Reason = null) : IRequest<Result<ReviewResult>>;

@@ -5,5 +5,7 @@ public enum SignatureMeaning
     Release,
     ReviewAcceptance,
     ReviewRejection,
+    ApprovalAcceptance,
+    ApprovalRejection,
     ReceiptConfirmation
 }

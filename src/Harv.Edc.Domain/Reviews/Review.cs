@@ -82,6 +82,19 @@ public sealed class Review : AggregateRoot
         EvaluateCompletion(employeeId);
     }
 
+    public void Conclude(Guid actorEmployeeId)
+    {
+        EnsureInProgress();
+        if (Reviewers.All(reviewer => reviewer.Decision != ReviewDecision.Accepted))
+            throw new DomainException("Cannot conclude a review before at least one reviewer accepted.");
+        if (Comments.Any(comment => comment.Status == ReviewCommentStatus.Open))
+            throw new DomainException("Cannot conclude a review with open comments.");
+
+        Status = ReviewStatus.Completed;
+        CompletedDate = DateTimeOffset.UtcNow;
+        RaiseDomainEvent(new ReviewCompleted(Id, RevisionId, actorEmployeeId));
+    }
+
     private void EvaluateCompletion(Guid? actorEmployeeId)
     {
         if (Status != ReviewStatus.InProgress)

@@ -1,3 +1,4 @@
+using Harv.Edc.Domain.Approvals;
 using Harv.Edc.Domain.Common;
 using Harv.Edc.Domain.Distributions;
 using Harv.Edc.Domain.Employees;
@@ -27,6 +28,8 @@ public sealed class EdcDbContext(DbContextOptions<EdcDbContext> options) : DbCon
     public DbSet<ControlledDocument> ControlledDocuments => Set<ControlledDocument>();
     public DbSet<Revision> Revisions => Set<Revision>();
     public DbSet<Review> Reviews => Set<Review>();
+    public DbSet<ApprovalRoute> ApprovalRoutes => Set<ApprovalRoute>();
+    public DbSet<ApprovalWorkflow> ApprovalWorkflows => Set<ApprovalWorkflow>();
     public DbSet<Distribution> Distributions => Set<Distribution>();
     public DbSet<AuditRecord> AuditRecords => Set<AuditRecord>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();

@@ -200,6 +200,23 @@ public sealed class RevisionDetailTests
     }
 
     [Fact]
+    public void Cancel_FromInReview_SetsCancelled()
+    {
+        var document = NewDocument();
+        var revision = document.AddRevision("B", "files/b");
+        revision.StartReview();
+
+        revision.Cancel("terminated by approval workflow");
+
+        Assert.Equal(RevisionStatus.Cancelled, revision.Status);
+        Assert.Equal("terminated by approval workflow", revision.CancelledReason);
+        var statusChanged = Assert.IsType<RevisionStatusChanged>(
+            revision.DomainEvents.Last(e => e is RevisionStatusChanged));
+        Assert.Equal(RevisionStatus.InReview, statusChanged.FromStatus);
+        Assert.Equal(RevisionStatus.Cancelled, statusChanged.ToStatus);
+    }
+
+    [Fact]
     public void Cancel_StoresCancelledReason()
     {
         var document = NewDocument();

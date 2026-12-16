@@ -26,7 +26,8 @@ public sealed record DocumentResult(
     IReadOnlyList<RevisionItem> Revisions,
     string Status,
     DateTimeOffset? NextReviewDate,
-    int? RetentionDays);
+    int? RetentionDays,
+    Guid? ApprovalRouteId);
 public sealed record ListDocumentsResult(IReadOnlyList<ListDocumentsResult.Item> Documents)
 {
     public sealed record Item(
@@ -43,5 +44,6 @@ public sealed record ListDocumentsResult(IReadOnlyList<ListDocumentsResult.Item>
         string? OwnerDisplayName,
         string Status,
         DateTimeOffset? NextReviewDate,
-        int? RetentionDays);
+        int? RetentionDays,
+        Guid? ApprovalRouteId);
 }

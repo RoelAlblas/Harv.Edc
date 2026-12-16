@@ -114,10 +114,11 @@ Draft
 ### Description
 
 The Revision has been substantively approved and is ready for publication.
+When an Approval Route applies, `Approved` is reached only after every
+Approval Step of the running Approval Workflow completed (ADR-055).
 
 ### Allowed Actions
 
-- Start Approval Workflow
 - Release
 
 ### Not Allowed
@@ -126,7 +127,7 @@ The Revision has been substantively approved and is ready for publication.
 
 ### Exit Criteria
 
-All Approval Steps have been completed successfully.
+A release request is issued.
 
 ---
 
@@ -200,7 +201,7 @@ The Revision has been permanently archived.
 
 ### Trigger
 
-Review Started
+Review Started, or Approval Workflow Started (ADR-055)
 
 ### Preconditions
 
@@ -233,7 +234,22 @@ Review Rejected
 
 ### Reason
 
-Reviewers have substantive comments that must be addressed first.
+Reviewers have substantive comments that must be addressed first. Inside an
+Approval Workflow this transition only occurs when the rejected step's
+rejection action is `ReturnToDraft` (ADR-055).
+
+---
+
+## In Review → Cancelled
+
+### Trigger
+
+Approval Step Rejected with rejection action `Terminate`, or Cancellation Requested
+
+### Result
+
+The Revision and its audit trail are retained; no physical deletion takes
+place. Unlike `ReturnToDraft`, termination is definitive.
 
 ---
 
@@ -241,11 +257,12 @@ Reviewers have substantive comments that must be addressed first.
 
 ### Trigger
 
-Review Completed
+Review Completed, or the final step of an Approval Workflow completed (ADR-055)
 
 ### Preconditions
 
 - All required Reviews are complete
+- All required Approval Steps are complete
 - No Review Comments remain open
 
 ---
@@ -258,8 +275,6 @@ Release Requested
 
 ### Preconditions
 
-- The Approval Workflow is complete
-- No Approval Steps remain open
 - A file reference is present on the Revision (enforced by the domain)
 - A change reason is supplied and stored in the audit trail
 
@@ -359,7 +374,10 @@ Document
 
 ## BR-005
 
-An Approval Workflow can only be started for an Approved Revision.
+An Approval Workflow can only be started for a Draft Revision.
+
+Starting the workflow transitions the Revision to In Review; the workflow's
+ordered steps then orchestrate the path to Approved (ADR-055).
 
 ---
 
@@ -371,7 +389,7 @@ A Revision with open Review Comments cannot be approved.
 
 ## BR-007
 
-All required Approval Steps must be completed successfully before a Revision can be Released.
+All required Approval Steps must be completed successfully before a Revision can be Approved.
 
 ---
 

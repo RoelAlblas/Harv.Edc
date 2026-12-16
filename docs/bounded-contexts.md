@@ -179,8 +179,8 @@ Review Status
 
 # Approval Context
 
-> **Status:** not implemented. The review decision currently acts as approval;
-> see [ADR-045](adr/ADR-045-review-decision-acts-as-approval.md).
+> **Status:** implemented, see
+> [ADR-055](adr/ADR-055-approval-routes-and-sequential-workflows.md).
 
 ## Purpose
 
@@ -188,37 +188,42 @@ Provide formal approval of documents.
 
 ## Responsibilities
 
-- Approval workflows
+- Approval route templates (ordered sign-off sequences per project)
+- Approval workflows (per-revision instances that orchestrate reviews and approvals)
 - Approval steps
 - Decisions
 
 ## Aggregates
+
+### ApprovalRoute
+
+```text
+ApprovalRoute
+ ├─ ProjectId
+ ├─ Name
+ └─ Steps (ApprovalRouteStep: kind, completion rule, rejection action, assignees)
+```
 
 ### ApprovalWorkflow
 
 ```text
 ApprovalWorkflow
  ├─ RevisionId
- ├─ Steps
+ ├─ RouteId
+ ├─ Steps (ApprovalWorkflowStep: resolved assignees, status, active Review)
  └─ Status
-```
-
-### ApprovalStep
-
-```text
-ApprovalStep
- ├─ Approver
- ├─ DueDate
- └─ Decision
 ```
 
 ## Domain Events
 
 ```text
-ApprovalRequested
-ApprovalGranted
-ApprovalRejected
-ApprovalWithdrawn
+ApprovalRouteCreated
+ApprovalRouteUpdated
+ApprovalWorkflowStarted
+ApprovalWorkflowStepCompleted
+ApprovalWorkflowStepRejected
+ApprovalWorkflowCompleted
+ApprovalWorkflowRejected
 ```
 
 ## Owned Concepts
@@ -347,15 +352,16 @@ Document Management provides a Revision to the Review context.
 
 ---
 
-## Review -> Approval
+## Approval -> Review
 
 ```text
-ReviewCompleted
+ApprovalWorkflowStarted / StepActivated
     ↓
-Approval Requested
+ReviewStarted
 ```
 
-A Review must be completed successfully before Approval can proceed.
+Each active Approval Step materializes as a Review; the Approval context
+orchestrates the sequence of reviews and approvals (ADR-055).
 
 ---
 

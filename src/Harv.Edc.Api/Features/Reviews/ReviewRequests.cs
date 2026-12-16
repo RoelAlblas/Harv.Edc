@@ -22,8 +22,8 @@ public sealed record CloseReviewCommentRequest(ReviewCommentStatus Status)
         new(documentId, revisionId, reviewId, commentId, Status, actorUserId);
 }
 
-public sealed record SubmitReviewDecisionRequest(ReviewDecision Decision)
+public sealed record SubmitReviewDecisionRequest(ReviewDecision Decision, string? Reason = null)
 {
     public SubmitReviewDecisionInput ToInput(Guid documentId, Guid revisionId, Guid reviewId, Guid actorUserId) =>
-        new(documentId, revisionId, reviewId, Decision, actorUserId);
+        new(documentId, revisionId, reviewId, Decision, actorUserId, Reason);
 }

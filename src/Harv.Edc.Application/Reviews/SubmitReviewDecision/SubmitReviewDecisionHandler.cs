@@ -1,19 +1,23 @@
 using FluentValidation;
 using Harv.Edc.Application.Abstractions;
+using Harv.Edc.Application.Approvals;
 using Harv.Edc.Application.Employees;
 using Harv.Edc.BuildingBlocks.Requests;
 using Harv.Edc.BuildingBlocks.Results;
 using Harv.Edc.Contracts.Reviews;
+using Harv.Edc.Domain.Approvals;
 using Harv.Edc.Domain.Compliance;
 using Harv.Edc.Domain.Documents;
 using Harv.Edc.Domain.Employees;
 using Harv.Edc.Domain.Reviews;
+using Harv.Edc.Domain.Specifications;
 
 namespace Harv.Edc.Application.Reviews;
 
 public sealed class SubmitReviewDecisionHandler(
     IRepository<ControlledDocument> repositoryDocuments,
     IRepository<Review> repositoryReviews,
+    IRepository<ApprovalWorkflow> repositoryWorkflows,
     IRepository<Employee> repositoryEmployees,
     IUnitOfWork unitOfWork,
     IValidator<SubmitReviewDecisionInput> validator)
@@ -35,13 +39,62 @@ public sealed class SubmitReviewDecisionHandler(
                 return new Error.DomainRuleViolation("The current user is not linked to an employee.");
 
             graph.Review.SubmitDecision(actor.Id, input.Decision);
-            graph.Revision.Sign(actor.Id, input.Decision == ReviewDecision.Accepted
-                ? SignatureMeaning.ReviewAcceptance
-                : SignatureMeaning.ReviewRejection);
-            if (graph.Review.Status == ReviewStatus.Completed)
-                graph.Revision.Approve(actor.Id);
-            else if (graph.Review.Status == ReviewStatus.Rejected)
-                graph.Revision.Reject(actor.Id);
+
+            var workflowId = (await repositoryWorkflows.FindAsync(
+                new ApprovalWorkflowByReviewSpecification(graph.Review.Id), cancellationToken)).FirstOrDefault()?.Id;
+            var workflow = workflowId is { } id
+                ? await repositoryWorkflows.GetByIdAsync(id, cancellationToken)
+                : null;
+            var step = workflow?.StepForReview(graph.Review.Id);
+            var meaning = (step?.Kind ?? ApprovalStepKind.Review, input.Decision) switch
+            {
+                (ApprovalStepKind.Approval, ReviewDecision.Accepted) => SignatureMeaning.ApprovalAcceptance,
+                (ApprovalStepKind.Approval, _) => SignatureMeaning.ApprovalRejection,
+                (_, ReviewDecision.Accepted) => SignatureMeaning.ReviewAcceptance,
+                _ => SignatureMeaning.ReviewRejection
+            };
+            graph.Revision.Sign(actor.Id, meaning);
+
+            if (workflow is null || step is null)
+            {
+                if (graph.Review.Status == ReviewStatus.Completed)
+                    graph.Revision.Approve(actor.Id);
+                else if (graph.Review.Status == ReviewStatus.Rejected)
+                    graph.Revision.Reject(actor.Id);
+            }
+            else if (input.Decision == ReviewDecision.Rejected)
+            {
+                switch (workflow.AdvanceOnReviewRejected(graph.Review.Id, actor.Id))
+                {
+                    case ApprovalAdvancement.ReturnedToDraft:
+                        graph.Revision.Reject(actor.Id);
+                        break;
+                    case ApprovalAdvancement.Terminated:
+                        graph.Revision.Cancel(input.Reason ?? $"Rejected during approval step '{step.Name}'.", actor.Id);
+                        break;
+                    case ApprovalAdvancement.Restarted:
+                    case ApprovalAdvancement.ReturnedToStep:
+                        await repositoryReviews.AddAsync(ApprovalWorkflowSteps.CreateReview(workflow), cancellationToken);
+                        break;
+                }
+            }
+            else
+            {
+                if (graph.Review.Status == ReviewStatus.InProgress && step.CompletionRule == ApprovalCompletionRule.Any)
+                    graph.Review.Conclude(actor.Id);
+                if (graph.Review.Status == ReviewStatus.Completed)
+                {
+                    switch (workflow.AdvanceOnReviewCompleted(graph.Review.Id, actor.Id))
+                    {
+                        case ApprovalAdvancement.NextStepStarted:
+                            await repositoryReviews.AddAsync(ApprovalWorkflowSteps.CreateReview(workflow), cancellationToken);
+                            break;
+                        case ApprovalAdvancement.WorkflowCompleted:
+                            graph.Revision.Approve(actor.Id);
+                            break;
+                    }
+                }
+            }
 
             await unitOfWork.SaveChangesAsync(cancellationToken);
 

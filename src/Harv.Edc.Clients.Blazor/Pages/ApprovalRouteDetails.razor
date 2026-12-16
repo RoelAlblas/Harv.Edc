@@ -1,0 +1,292 @@
+@page "/projects/{ProjectId:guid}/approval-routes/new"
+@page "/projects/{ProjectId:guid}/approval-routes/{RouteId:guid}"
+@implements IDisposable
+@inject Harv.Edc.Clients.Blazor.Approvals.ApprovalsClient Client
+@inject Harv.Edc.Clients.Blazor.Employees.EmployeesClient EmployeesClient
+@inject Harv.Edc.Clients.Blazor.Authentication.LoginSession Session
+@inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
+@inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
+@inject NavigationManager Navigation
+@using Harv.Edc.Clients.Blazor.Approvals
+@using Harv.Edc.Clients.Blazor.Employees
+@using Harv.Edc.Contracts.Approvals
+
+<PageTitle>@Language["ApprovalRouteDetails"] - @Branding.CompanyName</PageTitle>
+
+@if (!Session.IsAuthenticated)
+{
+    <main class="login-page"><section class="login-content"><h1>@Language["SignIn"]</h1><p>@Language["SessionExpired"]</p><a href="/">@Language["RequestLink"]</a></section></main>
+}
+else if (!Session.HasPermission("projects.view"))
+{
+    <h1>@Language["AccessDenied"]</h1>
+    <p role="alert">@Language["Forbidden"]</p>
+}
+else
+{
+    <div class="administration-page">
+        <MudButton Href="/approval-routes" Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ArrowBack">@Language["BackToApprovalRoutes"]</MudButton>
+        @if (_loading)
+        {
+            <span role="status">@Language["Loading"]</span>
+        }
+        else if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" role="alert" Class="mb-4">@Language[_error] <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Refresh" OnClick="LoadAsync">@Language["Retry"]</MudButton></MudAlert>
+        }
+        else
+        {
+            <MudPaper Class="pa-5" Elevation="1">
+                <h1 class="administration-title"><MudIcon Icon="@Icons.Material.Filled.Route" Size="Size.Large" aria-hidden="true" /><span>@(_isNew ? Language["NewApprovalRoute"] : _name)</span></h1>
+                <MudTextField T="string" Label="@Language["Name"]" @bind-Value="_name" Disabled="@_busy" Required="true" />
+
+                <h2 class="mt-5">@Language["Steps"]</h2>
+                @foreach (var (step, index) in _steps.Select((step, index) => (step, index)))
+                {
+                    <MudPaper Class="pa-4 mb-4" Elevation="0" Outlined="true">
+                        <div class="d-flex align-center gap-2 mb-3">
+                            <h3 class="mb-0">@Language["Step"] @(index + 1)</h3>
+                            <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" Size="Size.Small" Disabled="@(_busy || index == 0)" OnClick="() => MoveStep(index, -1)" aria-label="@Language["MoveUp"]" />
+                            <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" Size="Size.Small" Disabled="@(_busy || index == _steps.Count - 1)" OnClick="() => MoveStep(index, 1)" aria-label="@Language["MoveDown"]" />
+                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" Disabled="@_busy" OnClick="() => _steps.RemoveAt(index)" aria-label="@Language["Delete"]" />
+                        </div>
+                        <MudTextField T="string" Label="@Language["StepName"]" @bind-Value="step.Name" Disabled="@_busy" />
+                        <div class="d-flex gap-3 mt-2" style="flex-wrap: wrap;">
+                            <MudSelect T="string" Label="@Language["StepKind"]" @bind-Value="step.Kind" Disabled="@_busy" Dense="true" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter">
+                                <MudSelectItem T="string" Value="@("Review")">@Language["StepKind_Review"]</MudSelectItem>
+                                <MudSelectItem T="string" Value="@("Approval")">@Language["StepKind_Approval"]</MudSelectItem>
+                            </MudSelect>
+                            <MudSelect T="string" Label="@Language["CompletionRule"]" @bind-Value="step.CompletionRule" Disabled="@_busy" Dense="true" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter">
+                                <MudSelectItem T="string" Value="@("All")">@Language["CompletionRule_All"]</MudSelectItem>
+                                <MudSelectItem T="string" Value="@("Any")">@Language["CompletionRule_Any"]</MudSelectItem>
+                            </MudSelect>
+                            <MudSelect T="string" Label="@Language["OnRejection"]" @bind-Value="step.OnRejection" Disabled="@_busy" Dense="true" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter">
+                                <MudSelectItem T="string" Value="@("ReturnToDraft")">@Language["RejectionAction_ReturnToDraft"]</MudSelectItem>
+                                <MudSelectItem T="string" Value="@("RestartWorkflow")">@Language["RejectionAction_RestartWorkflow"]</MudSelectItem>
+                                <MudSelectItem T="string" Value="@("ReturnToStep")">@Language["RejectionAction_ReturnToStep"]</MudSelectItem>
+                                <MudSelectItem T="string" Value="@("Terminate")">@Language["RejectionAction_Terminate"]</MudSelectItem>
+                            </MudSelect>
+                            @if (step.OnRejection == "ReturnToStep")
+                            {
+                                <MudSelect T="int" Label="@Language["ReturnToStepLabel"]" @bind-Value="step.ReturnToStepOrder" Disabled="@_busy" Dense="true" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter">
+                                    @for (var order = 1; order <= index; order++)
+                                    {
+                                        <MudSelectItem T="int" Value="order">@Language["Step"] @order</MudSelectItem>
+                                    }
+                                </MudSelect>
+                            }
+                        </div>
+
+                        <h4 class="mt-4">@Language["Assignees"]</h4>
+                        @foreach (var (assignee, assigneeIndex) in step.Assignees.Select((assignee, assigneeIndex) => (assignee, assigneeIndex)))
+                        {
+                            <div class="d-flex align-end gap-2 mb-2">
+                                <MudSelect T="string" Label="@Language["AssigneeKind"]" @bind-Value="assignee.Kind" Disabled="@_busy" Dense="true" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter">
+                                    <MudSelectItem T="string" Value="@("Employee")">@Language["AssigneeKind_Employee"]</MudSelectItem>
+                                    <MudSelectItem T="string" Value="@("Initiator")">@Language["AssigneeKind_Initiator"]</MudSelectItem>
+                                    <MudSelectItem T="string" Value="@("DocumentOwner")">@Language["AssigneeKind_DocumentOwner"]</MudSelectItem>
+                                    <MudSelectItem T="string" Value="@("RevisionOwner")">@Language["AssigneeKind_RevisionOwner"]</MudSelectItem>
+                                </MudSelect>
+                                @if (assignee.Kind == "Employee")
+                                {
+                                    <MudSelect T="Guid?" Label="@Language["Employee"]" @bind-Value="assignee.EmployeeId" Disabled="@_busy" Dense="true" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter">
+                                        @foreach (var employee in _employees)
+                                        {
+                                            <MudSelectItem T="Guid?" Value="@((Guid?)employee.Id)">@employee.Name (@employee.EmployeeNumber)</MudSelectItem>
+                                        }
+                                    </MudSelect>
+                                }
+                                <MudIconButton Icon="@Icons.Material.Filled.RemoveCircle" Size="Size.Small" Color="Color.Error" Disabled="@_busy" OnClick="() => step.Assignees.RemoveAt(assigneeIndex)" aria-label="@Language["Delete"]" />
+                            </div>
+                        }
+                        <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" Disabled="@_busy" OnClick="() => step.Assignees.Add(new AssigneeEdit())">@Language["AddAssignee"]</MudButton>
+                    </MudPaper>
+                }
+                <MudButton Variant="Variant.Outlined" Color="Color.Secondary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" Disabled="@_busy" OnClick="() => _steps.Add(new StepEdit())">@Language["AddStep"]</MudButton>
+
+                @if (_formError is not null)
+                {
+                    <MudAlert Severity="Severity.Warning" role="alert" Class="mt-3">@Language[_formError]</MudAlert>
+                }
+                @if (Session.HasPermission("projects.update"))
+                {
+                    <div class="d-flex gap-2 mt-4">
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@_busy" OnClick="SaveAsync">@Language["Save"]</MudButton>
+                        @if (!_isNew)
+                        {
+                            @if (_confirmingDelete)
+                            {
+                                <MudButton Variant="Variant.Filled" Color="Color.Error" Disabled="@_busy" OnClick="DeleteAsync">@Language["ConfirmDelete"]</MudButton>
+                                <MudButton Variant="Variant.Text" Color="Color.Primary" Disabled="@_busy" OnClick="() => _confirmingDelete = false">@Language["Cancel"]</MudButton>
+                            }
+                            else
+                            {
+                                <MudButton Variant="Variant.Outlined" Color="Color.Error" Disabled="@_busy" OnClick="() => _confirmingDelete = true">@Language["Delete"]</MudButton>
+                            }
+                        }
+                    </div>
+                    @if (_confirmingDelete)
+                    {
+                        <MudAlert Severity="Severity.Warning" Class="mt-2">@Language["DeleteApprovalRouteNotice"]</MudAlert>
+                    }
+                }
+            </MudPaper>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public Guid ProjectId { get; set; }
+    [Parameter] public Guid? RouteId { get; set; }
+
+    private sealed class AssigneeEdit
+    {
+        public string Kind = "Employee";
+        public Guid? EmployeeId;
+    }
+
+    private sealed class StepEdit
+    {
+        public string Name = "";
+        public string Kind = "Review";
+        public string CompletionRule = "All";
+        public string OnRejection = "ReturnToDraft";
+        public int ReturnToStepOrder = 1;
+        public List<AssigneeEdit> Assignees = [new AssigneeEdit()];
+    }
+
+    private bool _isNew;
+    private string _name = "";
+    private List<StepEdit> _steps = [];
+    private IReadOnlyList<EmployeeRow> _employees = [];
+    private string? _error, _formError;
+    private bool _loading = true, _busy, _disposed, _confirmingDelete;
+
+    protected override void OnInitialized() => Language.Changed += OnLanguageChanged;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Session.IsAuthenticated && Session.HasPermission("projects.view")) await LoadAsync();
+    }
+
+    private void OnLanguageChanged() => _ = InvokeAsync(() => { if (!_disposed) StateHasChanged(); });
+
+    public void Dispose()
+    {
+        _disposed = true;
+        Language.Changed -= OnLanguageChanged;
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        _isNew = RouteId is null;
+        try
+        {
+            try { _employees = (await EmployeesClient.LookupAsync()).ToList(); }
+            catch (Exception exception) when (exception is not OperationCanceledException) { _employees = []; }
+            if (_isNew)
+            {
+                _name = "";
+                _steps = [new StepEdit()];
+            }
+            else
+            {
+                var route = await Client.GetRouteAsync(ProjectId, RouteId!.Value);
+                _name = route.Name;
+                _steps = route.Steps.Select(step => new StepEdit
+                {
+                    Name = step.Name,
+                    Kind = step.Kind,
+                    CompletionRule = step.CompletionRule,
+                    OnRejection = step.OnRejection,
+                    ReturnToStepOrder = step.ReturnToStepOrder ?? 1,
+                    Assignees = step.Assignees.Select(assignee => new AssigneeEdit { Kind = assignee.Kind, EmployeeId = assignee.EmployeeId }).ToList()
+                }).ToList();
+            }
+            _formError = null;
+            _confirmingDelete = false;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _error = "ApprovalRouteLoadFailed";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void MoveStep(int index, int direction)
+    {
+        var target = index + direction;
+        if (target < 0 || target >= _steps.Count) return;
+        (_steps[index], _steps[target]) = (_steps[target], _steps[index]);
+    }
+
+    private bool Validate()
+    {
+        if (string.IsNullOrWhiteSpace(_name)) { _formError = "RouteNameRequired"; return false; }
+        if (_steps.Count == 0) { _formError = "RouteStepsRequired"; return false; }
+        foreach (var (step, index) in _steps.Select((step, index) => (step, index)))
+        {
+            if (string.IsNullOrWhiteSpace(step.Name)) { _formError = "StepNameRequired"; return false; }
+            if (step.Assignees.Count == 0 || step.Assignees.Any(a => a.Kind == "Employee" && a.EmployeeId is null)) { _formError = "AssigneeRequired"; return false; }
+            if (step.OnRejection == "ReturnToStep" && (step.ReturnToStepOrder < 1 || step.ReturnToStepOrder > index)) { _formError = "ReturnToStepInvalid"; return false; }
+        }
+        _formError = null;
+        return true;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_busy || !Validate()) return;
+        _busy = true;
+        try
+        {
+            var request = new ApprovalRouteRequest(_name, _steps.Select(step => new ApprovalStepRequest(
+                step.Name, step.Kind, step.CompletionRule, step.OnRejection,
+                step.OnRejection == "ReturnToStep" ? step.ReturnToStepOrder : null,
+                step.Assignees.Select(assignee => new ApprovalAssigneeRequest(assignee.Kind, assignee.Kind == "Employee" ? assignee.EmployeeId : null)).ToList())).ToList());
+            if (_isNew)
+            {
+                var created = await Client.CreateRouteAsync(ProjectId, request);
+                Navigation.NavigateTo($"/projects/{ProjectId}/approval-routes/{created.Id}");
+            }
+            else
+            {
+                await Client.UpdateRouteAsync(ProjectId, RouteId!.Value, request);
+                await LoadAsync();
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _formError = "ApprovalRouteSaveFailed";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_busy || _isNew) return;
+        _busy = true;
+        try
+        {
+            await Client.DeleteRouteAsync(ProjectId, RouteId!.Value);
+            Navigation.NavigateTo("/approval-routes");
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _formError = "ApprovalRouteDeleteFailed";
+            _confirmingDelete = false;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

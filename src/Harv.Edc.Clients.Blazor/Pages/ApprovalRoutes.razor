@@ -1,0 +1,126 @@
+@page "/approval-routes"
+@implements IDisposable
+@inject Harv.Edc.Clients.Blazor.Approvals.ApprovalsClient Client
+@inject Harv.Edc.Clients.Blazor.Projects.ProjectsClient ProjectsClient
+@inject Harv.Edc.Clients.Blazor.Authentication.LoginSession Session
+@inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
+@inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
+@inject NavigationManager Navigation
+@using Harv.Edc.Clients.Blazor.Projects
+@using Harv.Edc.Contracts.Approvals
+
+<PageTitle>@Language["ApprovalRoutes"] - @Branding.CompanyName</PageTitle>
+
+@if (!Session.IsAuthenticated)
+{
+    <main class="login-page"><section class="login-content"><h1>@Language["SignIn"]</h1><p>@Language["SessionExpired"]</p><a href="/">@Language["RequestLink"]</a></section></main>
+}
+else if (!Session.HasPermission("projects.view"))
+{
+    <h1>@Language["AccessDenied"]</h1>
+    <p role="alert">@Language["Forbidden"]</p>
+}
+else
+{
+    <div class="administration-page">
+        <header class="administration-header">
+            <div><h1 @ref="_pageHeading" tabindex="-1" class="administration-title"><MudIcon Icon="@Icons.Material.Filled.Route" Size="Size.Large" aria-hidden="true" /><span>@Language["ApprovalRoutes"]</span></h1><p>@Language["ApprovalRoutesDescription"]</p></div>
+            @if (Session.HasPermission("projects.update"))
+            {
+                <div class="d-flex align-end gap-2">
+                    <MudSelect T="Guid?" Label="@Language["Project"]" @bind-Value="_selectedProjectId" Dense="true" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter">
+                        @foreach (var project in _projects)
+                        {
+                            <MudSelectItem T="Guid?" Value="@((Guid?)project.Id)">@project.ProjectNumber - @project.Name</MudSelectItem>
+                        }
+                    </MudSelect>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Disabled="@(_selectedProjectId is null)" OnClick="CreateNew">@Language["Add"]</MudButton>
+                </div>
+            }
+        </header>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" role="alert" Class="mb-4">@Language[_error] <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Refresh" OnClick="LoadAsync">@Language["Retry"]</MudButton></MudAlert>
+        }
+        else if (_routes is null)
+        {
+            <span role="status">@Language["Loading"]</span>
+        }
+        else if (_routes.Count == 0)
+        {
+            <p>@Language["NoApprovalRoutes"]</p>
+        }
+        else
+        {
+            <MudTable Items="_routes" Dense="true" Hover="true" Elevation="1">
+                <HeaderContent>
+                    <MudTh>@Language["Name"]</MudTh>
+                    <MudTh>@Language["Project"]</MudTh>
+                    <MudTh>@Language["Steps"]</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd><a href="/projects/@context.ScopeId/approval-routes/@context.Id" class="relation-details-link">@context.Name</a></MudTd>
+                    <MudTd>@ProjectName(context.ScopeId)</MudTd>
+                    <MudTd>@context.Steps.Count</MudTd>
+                </RowTemplate>
+            </MudTable>
+        }
+    </div>
+}
+
+@code {
+    private ElementReference _pageHeading;
+    private IReadOnlyList<ApprovalRouteResult>? _routes;
+    private IReadOnlyList<ProjectRow> _projects = [];
+    private Guid? _selectedProjectId;
+    private string? _error;
+    private bool _disposed;
+
+    protected override void OnInitialized() => Language.Changed += OnLanguageChanged;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Session.IsAuthenticated && Session.HasPermission("projects.view")) await LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && _error is null) await _pageHeading.FocusAsync();
+    }
+
+    private void OnLanguageChanged() => _ = InvokeAsync(() => { if (!_disposed) StateHasChanged(); });
+
+    public void Dispose()
+    {
+        _disposed = true;
+        Language.Changed -= OnLanguageChanged;
+    }
+
+    private string ProjectName(Guid projectId) =>
+        _projects.FirstOrDefault(project => project.Id == projectId) is { } project
+            ? $"{project.ProjectNumber} - {project.Name}"
+            : projectId.ToString();
+
+    private void CreateNew()
+    {
+        if (_selectedProjectId is { } projectId)
+            Navigation.NavigateTo($"/projects/{projectId}/approval-routes/new");
+    }
+
+    private async Task LoadAsync()
+    {
+        _error = null;
+        _routes = null;
+        try
+        {
+            _routes = await Client.ListRoutesAsync();
+            try { _projects = (await ProjectsClient.LoadPageAsync(new ProjectQuery(1, 1000))).Projects; }
+            catch (Exception exception) when (exception is not OperationCanceledException) { _projects = []; }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _routes = null;
+            _error = "ApprovalRouteLoadFailed";
+        }
+    }
+}

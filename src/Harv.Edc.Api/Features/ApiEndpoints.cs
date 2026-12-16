@@ -1,3 +1,4 @@
+using Harv.Edc.Api.Features.Approvals;
 using Harv.Edc.Api.Features.Auth.IssueToken;
 using Harv.Edc.Api.Features.Auth.PasswordAuth;
 using Harv.Edc.Api.Features.Auth.RequestLoginLink;
@@ -29,11 +30,17 @@ public static class ApiEndpoints
             .RequireAuthorization();
         ProjectEndpoints.Map(projects);
 
+        var approvalRoutes = routes.MapGroup("/api/approval-routes")
+            .WithTags("Approval routes")
+            .RequireAuthorization();
+        ApprovalRouteEndpoints.Map(projects, approvalRoutes);
+
         var documents = routes.MapGroup("/api/documents")
             .WithTags("Documents")
             .RequireAuthorization();
         DocumentEndpoints.Map(documents);
         ReviewEndpoints.Map(documents);
+        ApprovalWorkflowEndpoints.Map(documents);
 
         var revisions = routes.MapGroup("/api/revisions")
             .WithTags("Revisions")

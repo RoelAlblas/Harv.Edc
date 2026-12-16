@@ -30,6 +30,7 @@ public sealed class ProjectDetailsPageTests : BunitContext, IAsyncLifetime
         Services.AddSingleton<SiteBranding>();
         Services.AddSingleton<DocumentsClient>();
         Services.AddSingleton<ProjectsClient>();
+        Services.AddSingleton<Harv.Edc.Clients.Blazor.Approvals.ApprovalsClient>();
         Services.AddSingleton<Harv.Edc.Clients.Blazor.Users.UsersClient>();
         Services.AddSingleton<Harv.Edc.Clients.Blazor.Employees.EmployeesClient>();
         Services.AddMudServices();
@@ -59,7 +60,9 @@ public sealed class ProjectDetailsPageTests : BunitContext, IAsyncLifetime
         _session.SignIn(AdministrationTestTokens.WithPayload("{\"permission\":[\"projects.view\"]}"), 60);
         var page = Render<ProjectDetails>(p => p.Add(x => x.Id, ProjectId));
         page.WaitForAssertion(() => Assert.Contains("Project description", page.Markup));
-        Assert.Empty(page.FindAll(".relation-icon"));
+        var icons = page.FindAll(".relation-icon");
+        var icon = Assert.Single(icons);
+        Assert.Contains("Approval routes", icon.GetAttribute("title"));
         Assert.Null(_handler.LastDocumentsQuery);
     }
 
@@ -100,6 +103,10 @@ public sealed class ProjectDetailsPageTests : BunitContext, IAsyncLifetime
             if (path == "api/projects")
             {
                 body = $"{{\"projects\":[{project}]}}";
+            }
+            else if (path.StartsWith("api/approval-routes", StringComparison.Ordinal))
+            {
+                body = "{\"routes\":[]}";
             }
             else if (path.StartsWith("api/projects/", StringComparison.Ordinal))
             {
