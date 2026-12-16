@@ -39,7 +39,7 @@ public sealed class DirectHandlerValidationTests
         await Check<UpdateRolePermissionInput, UpdateRolePermissionResult>(v => new UpdateRolePermissionHandler(rolePermissions, unit, v), new(id, id, id));
         await Check<CreateUserRoleInput, CreateUserRoleResult>(v => new CreateUserRoleHandler(userRoles, users, roles, unit, v), new(id, id));
         await Check<UpdateUserRoleInput, UpdateUserRoleResult>(v => new UpdateUserRoleHandler(userRoles, users, roles, unit, v), new(id, id, id));
-        await Check<CreateUserInput, CreateUserResult>(v => new CreateUserHandler(users, unit, v), new("user", "user@example.test", "User"));
+        await Check<CreateUserInput, CreateUserResult>(v => new CreateUserHandler(users, unit, new UnusedPasswordAuthService(), v), new("user", "user@example.test", "User"));
         await Check<UpdateUserInput, UpdateUserResult>(v => new UpdateUserHandler(users, userRoles, roles, unit, v), new(id, "user", "user@example.test", "User", true));
         await Check<PatchProjectInput, PatchProjectResult>(v => new PatchProjectHandler(projects, employees, unit, v), new(id, null, "Updated", null));
     }
@@ -74,7 +74,9 @@ public sealed class DirectHandlerValidationTests
         await CheckMissing(new GetUserRoleHandler(userRoles), new GetUserRoleInput(id));
         await CheckMissing(new GetRolePermissionHandler(rolePermissions), new GetRolePermissionInput(id));
         await CheckMissing(new DeleteProjectHandler(projects, unit), new DeleteProjectInput(id));
-        await CheckMissing(new DeleteUserHandler(users, unit), new DeleteUserInput(id));
+        await CheckMissing(new DeleteUserHandler(users, userRoles, roles, employees,
+            new MissingRepository<PasswordResetToken>(), new MissingRepository<LoginLinkToken>(),
+            new MissingRepository<TwoFactorChallenge>(), new MissingRepository<UserRecoveryCode>(), unit), new DeleteUserInput(id));
         await CheckMissing(new DeleteRoleHandler(roles, unit), new DeleteRoleInput(id));
         await CheckMissing(new DeletePermissionHandler(permissions, rolePermissions, unit), new DeletePermissionInput(id));
         await CheckMissing(new DeleteUserRoleHandler(userRoles, roles, unit), new DeleteUserRoleInput(id));
@@ -143,6 +145,19 @@ public sealed class DirectHandlerValidationTests
         public Task<IReadOnlyList<T>> FindAsync(ISpecification<T> specification, CancellationToken cancellationToken = default) => throw new InvalidOperationException();
         public Task AddAsync(T entity, CancellationToken cancellationToken = default) => throw new InvalidOperationException();
         public Task UpdateAsync(T entity, CancellationToken cancellationToken = default) => throw new InvalidOperationException();
+    }
+
+    private sealed class UnusedPasswordAuthService : IPasswordAuthService
+    {
+        public Task<PasswordSignInOutcome> SignInAsync(string usernameOrEmail, string password, CancellationToken cancellationToken = default) => throw new InvalidOperationException();
+        public Task<AuthToken?> CompleteTwoFactorAsync(Guid challengeId, string code, CancellationToken cancellationToken = default) => throw new InvalidOperationException();
+        public Task RequestPasswordResetAsync(string email, CancellationToken cancellationToken = default) => throw new InvalidOperationException();
+        public Task<AccountActivationStatus> SendAccountActivationAsync(Guid userId, CancellationToken cancellationToken = default) => throw new InvalidOperationException();
+        public Task<PasswordResetOutcome?> ResetPasswordAsync(string token, string newPassword, CancellationToken cancellationToken = default) => throw new InvalidOperationException();
+        public Task<bool> ChangePasswordAsync(Guid userId, string? currentPassword, string newPassword, CancellationToken cancellationToken = default) => throw new InvalidOperationException();
+        public Task<TwoFactorSetupOutcome?> BeginTwoFactorSetupAsync(Guid userId, string password, CancellationToken cancellationToken = default) => throw new InvalidOperationException();
+        public Task<TwoFactorConfirmOutcome?> ConfirmTwoFactorSetupAsync(Guid userId, string code, CancellationToken cancellationToken = default) => throw new InvalidOperationException();
+        public Task<bool> DisableTwoFactorAsync(Guid userId, string code, string password, CancellationToken cancellationToken = default) => throw new InvalidOperationException();
     }
 
     private sealed class UnusedRepository<T> : IRepository<T> where T : Entity

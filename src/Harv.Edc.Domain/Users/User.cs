@@ -93,6 +93,9 @@ public sealed class User : AggregateRoot
         LockoutEndUtc = null;
     }
 
+    public void MarkDeleted(Guid? actorEmployeeId = null) =>
+        RaiseDomainEvent(new UserDeleted(Id, actorEmployeeId, Username, Email));
+
     private static string Required(string value, string fieldName)
     {
         if (string.IsNullOrWhiteSpace(value))

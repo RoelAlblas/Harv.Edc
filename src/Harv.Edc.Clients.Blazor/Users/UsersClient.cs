@@ -39,6 +39,23 @@ public sealed class UsersClient(HttpClient http)
         }
     }
 
+    public async Task<bool> ResendActivationAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.PostAsync($"api/users/{id}/activation", null, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NoContent)
+            return true;
+        if (response.StatusCode is HttpStatusCode.Conflict)
+            return false;
+        throw new AdministrationException(response.StatusCode);
+    }
+
+    public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.DeleteAsync($"api/users/{id}", cancellationToken);
+        if (!response.IsSuccessStatusCode)
+            throw new AdministrationException(response.StatusCode);
+    }
+
     private async Task<T> GetAsync<T>(string path, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type, CancellationToken cancellationToken)
     {
         using var response = await http.GetAsync(path, cancellationToken);

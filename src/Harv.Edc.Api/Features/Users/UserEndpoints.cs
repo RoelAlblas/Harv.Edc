@@ -17,6 +17,10 @@ public static class UserEndpoints
         group.MapGet("/", List);
         group.MapGet("/{id:guid}", Get);
         group.MapPut("/{id:guid}", Update);
+        group.MapDelete("/{id:guid}", Delete);
+        group.MapPost("/{id:guid}/activation", ResendActivation)
+            .WithSummary("Send a new account-activation email")
+            .RequireRateLimiting("login-link");
     }
 
     public static void MapSelfService(IEndpointRouteBuilder routes) =>
@@ -57,10 +61,30 @@ public static class UserEndpoints
         CancellationToken cancellationToken) =>
         (await handler.HandleAsync(new GetUserInput(id), cancellationToken)).ToOk();
 
+    private static async Task<Results<NoContent, ProblemHttpResult>> Delete(
+        Guid id,
+        IRequestHandler<DeleteUserInput, Result<DeleteUserResult>> handler,
+        CancellationToken cancellationToken) =>
+        (await handler.HandleAsync(new DeleteUserInput(id), cancellationToken)).ToNoContent();
+
     private static async Task<Results<Ok<UpdateUserResult>, ProblemHttpResult>> Update(
         Guid id,
         [FromBody] UpdateUserRequest request,
         IRequestHandler<UpdateUserInput, Result<UpdateUserResult>> handler,
         CancellationToken cancellationToken) =>
         (await handler.HandleAsync(request.ToInput(id), cancellationToken)).ToOk();
+
+    private static async Task<Results<NoContent, ProblemHttpResult>> ResendActivation(
+        Guid id,
+        IRequestHandler<ResendUserActivationInput, Result<ResendUserActivationResult>> handler,
+        CancellationToken cancellationToken)
+    {
+        var result = await handler.HandleAsync(new ResendUserActivationInput(id), cancellationToken);
+        return result switch
+        {
+            Result<ResendUserActivationResult>.Success => TypedResults.NoContent(),
+            Result<ResendUserActivationResult>.Failure failure => failure.Error.ToHttpResult(),
+            _ => throw new System.Diagnostics.UnreachableException(),
+        };
+    }
 }

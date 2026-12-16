@@ -20,10 +20,9 @@ public sealed class DocumentApiTests
     {
         using var factory = new ProjectApiFactory();
         using var client = factory.CreateClient();
-        var issuer = factory.Services.GetRequiredService<ITokenIssuer>();
-        var token = await issuer.CreateTokenAsync(Guid.NewGuid(), "user", "user@example.test", [],
-            ["documents.view", "documents.create", "documents.update"], CancellationToken.None);
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.Token);
+        var token = await factory.GetTokenForAsync("user@example.test", "user", [],
+            ["documents.view", "documents.create", "documents.update"]);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var project = new Project("P-1", "Project one", "Description");
         await factory.Projects.AddAsync(project);
 
@@ -146,10 +145,9 @@ public sealed class DocumentApiTests
             db.ControlledDocuments.Add(document);
             await db.SaveChangesAsync();
         }
-        var issuer = factory.Services.GetRequiredService<ITokenIssuer>();
-        var token = await issuer.CreateTokenAsync(Guid.NewGuid(), "user", "user@example.test", [],
-            ["documents.view", "documents.update"], CancellationToken.None);
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.Token);
+        var token = await root.GetTokenForAsync("user@example.test", "user", [],
+            ["documents.view", "documents.update"]);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         using var response = await client.PatchAsJsonAsync($"/api/documents/{document.Id}", new { projectId = second.Id });
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -168,10 +166,9 @@ public sealed class DocumentApiTests
     {
         using var factory = new ProjectApiFactory();
         using var client = factory.CreateClient();
-        var issuer = factory.Services.GetRequiredService<ITokenIssuer>();
-        var token = await issuer.CreateTokenAsync(Guid.NewGuid(), "user", "user@example.test", [],
-            ["documents.view"], CancellationToken.None);
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.Token);
+        var token = await factory.GetTokenForAsync("user@example.test", "user", [],
+            ["documents.view"]);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         using var read = await client.GetAsync("/api/documents");
         using var create = await client.PostAsJsonAsync("/api/documents", new { });

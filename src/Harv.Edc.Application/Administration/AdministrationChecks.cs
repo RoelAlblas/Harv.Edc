@@ -52,9 +52,17 @@ internal static class AdministrationChecks
             throw new ResourceConflictException("The last administrator cannot be removed.");
     }
 
+    public static Task AdministratorDeletionAllowedAsync(IRepository<User> users, IRepository<UserRole> assignments, IRepository<Role> roles, Guid userId, CancellationToken cancellationToken) =>
+        EnsureOtherActiveAdministratorAsync(users, assignments, roles, userId, "The last administrator cannot be deleted.", cancellationToken);
+
     public static async Task LastAdministratorStaysActiveAsync(IRepository<User> users, IRepository<UserRole> assignments, IRepository<Role> roles, Guid userId, bool staysActive, CancellationToken cancellationToken)
     {
         if (staysActive) return;
+        await EnsureOtherActiveAdministratorAsync(users, assignments, roles, userId, "The last administrator cannot be deactivated.", cancellationToken);
+    }
+
+    private static async Task EnsureOtherActiveAdministratorAsync(IRepository<User> users, IRepository<UserRole> assignments, IRepository<Role> roles, Guid userId, string message, CancellationToken cancellationToken)
+    {
         var adminRoleIds = (await roles.FindAsync(new Match<Role>(role => role.Name.ToLower() == Role.AdministratorName), cancellationToken))
             .Select(role => role.Id)
             .ToHashSet();
@@ -67,7 +75,7 @@ internal static class AdministrationChecks
             .ToHashSet();
         var others = await users.FindAsync(new Match<User>(user => user.IsActive && otherAdminUserIds.Contains(user.Id)), cancellationToken);
         if (others.Count == 0)
-            throw new ResourceConflictException("The last administrator cannot be deactivated.");
+            throw new ResourceConflictException(message);
     }
 
     public static async Task PermissionIsUnassignedAsync(IRepository<RolePermission> assignments, Guid permissionId, CancellationToken cancellationToken)

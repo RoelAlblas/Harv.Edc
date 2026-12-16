@@ -230,9 +230,8 @@ public sealed class SettingsApiTests
         Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, anonymousWrite.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, anonymousSiteWrite.StatusCode);
-        var issuer = factory.Services.GetRequiredService<ITokenIssuer>();
-        var token = await issuer.CreateTokenAsync(Guid.NewGuid(), "viewer", "viewer@example.test", [], Array.Empty<string>(), CancellationToken.None);
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.Token);
+        var token = await factory.GetTokenForAsync("viewer@example.test", "viewer", [], []);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var forbidden = await client.GetAsync("/api/settings");
         using var forbiddenWrite = await client.PutAsJsonAsync("/api/settings/company-name", new { companyName = "Not allowed" });
         using var forbiddenSiteWrite = await client.PutAsJsonAsync("/api/settings", new { companyName = "Not allowed", faviconUrl = "", loginBackgroundUrl = "", defaultLanguage = "" });

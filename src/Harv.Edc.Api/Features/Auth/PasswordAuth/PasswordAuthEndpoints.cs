@@ -98,7 +98,7 @@ public static class PasswordAuthEndpoints
         };
     }
 
-    private static async Task<Results<Ok, UnauthorizedHttpResult, ProblemHttpResult>> ResetPassword(
+    private static async Task<Results<Ok<ResetPasswordResult>, UnauthorizedHttpResult, ProblemHttpResult>> ResetPassword(
         [FromBody] ResetPasswordRequest request,
         IRequestHandler<ResetPasswordInput, Result<ResetPasswordResult>> handler,
         CancellationToken cancellationToken)
@@ -106,7 +106,7 @@ public static class PasswordAuthEndpoints
         var result = await handler.HandleAsync(new ResetPasswordInput(request.Token!, request.NewPassword!), cancellationToken);
         return result switch
         {
-            Result<ResetPasswordResult>.Success => TypedResults.Ok(),
+            Result<ResetPasswordResult>.Success success => TypedResults.Ok(success.Value),
             Result<ResetPasswordResult>.Failure { Error: Error.InvalidCredentials } => TypedResults.Unauthorized(),
             Result<ResetPasswordResult>.Failure failure => failure.Error.ToHttpResult(),
             _ => throw new System.Diagnostics.UnreachableException(),

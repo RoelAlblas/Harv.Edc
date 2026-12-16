@@ -16,6 +16,27 @@
 
 @if (Session.IsAuthenticated)
 {
+    @if (Setup.NeedsPasswordSetup || Setup.NeedsTwoFactorSetup)
+    {
+        <main class="login-page">
+            <section class="login-content login-request" aria-labelledby="login-heading">
+                <LanguageSelector OnChanged="StateHasChanged" />
+                <CompanyBrand />
+                <h1 id="login-heading">@Language["SignIn"]</h1>
+                @if (Setup.NeedsPasswordSetup)
+                {
+                    <ForcePasswordSetup />
+                }
+                else
+                {
+                    <ForceTwoFactorSetup />
+                }
+                <button type="button" class="login-back" @onclick="SignOut">@Language["SignOut"]</button>
+            </section>
+        </main>
+    }
+    else
+    {
     <div class="application-shell">
         <aside class="application-sidebar">
             <div class="application-brand"><CompanyBrand /></div>
@@ -59,20 +80,13 @@
             {
                 <p role="status">@Language["Loading"]</p>
             }
-            else if (Setup.NeedsPasswordSetup)
-            {
-                <div class="account-sections"><ForcePasswordSetup /></div>
-            }
-            else if (Setup.NeedsTwoFactorSetup)
-            {
-                <div class="account-sections"><ForceTwoFactorSetup /></div>
-            }
             else
             {
                 @Body
             }
         </main>
     </div>
+    }
 }
 else
 {

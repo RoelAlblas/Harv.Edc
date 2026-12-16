@@ -3,6 +3,9 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Harv.Edc.Application.Abstractions;
+using Harv.Edc.Infrastructure.Persistence;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Harv.Edc.Api.Tests;
@@ -66,9 +69,8 @@ public sealed class UserAdministrationTests
         using var anonymous = await client.GetAsync(path);
         Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
 
-        var issuer = factory.Services.GetRequiredService<ITokenIssuer>();
-        var token = await issuer.CreateTokenAsync(Guid.NewGuid(), "user", "user@example.test", [], Array.Empty<string>(), CancellationToken.None);
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.Token);
+        var token = await factory.GetTokenForAsync("user@example.test", "user", [], []);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var forbidden = await client.GetAsync(path);
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
     }
@@ -81,9 +83,8 @@ public sealed class UserAdministrationTests
     {
         using var factory = new ProjectApiFactory();
         using var client = factory.CreateClient();
-        var issuer = factory.Services.GetRequiredService<ITokenIssuer>();
-        var token = await issuer.CreateTokenAsync(Guid.NewGuid(), "user", "user@example.test", [], Array.Empty<string>(), CancellationToken.None);
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.Token);
+        var token = await factory.GetTokenForAsync("user@example.test", "user", [], []);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var request = new HttpRequestMessage(new HttpMethod(method), path) { Content = JsonContent.Create(new { }) };
         using var response = await client.SendAsync(request);
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
@@ -132,6 +133,112 @@ public sealed class UserAdministrationTests
         using var lastPage = await client.GetAsync("/api/users?search=Paging&pageSize=2&page=3&sortBy=displayName");
         using var last = JsonDocument.Parse(await lastPage.Content.ReadAsStringAsync());
         Assert.Equal(["Paging 5"], last.RootElement.GetProperty("users").EnumerateArray().Select(user => user.GetProperty("displayName").GetString()));
+    }
+
+    [Fact]
+    public async Task Admin_CanDeleteUser_RemovingAuthArtifacts()
+    {
+        using var factory = new ProjectApiFactory();
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await factory.GetJwtAsync(client));
+        using var authMethods = await client.PutAsJsonAsync("/api/settings/auth-methods", new { loginLink = true, password = true, twoFactor = false });
+        Assert.Equal(HttpStatusCode.OK, authMethods.StatusCode);
+
+        using var created = await client.PostAsJsonAsync("/api/users", new { username = "leaver", email = "leaver@example.test", displayName = "Leaver" });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        using var createdBody = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        var userId = createdBody.RootElement.GetProperty("id").GetGuid();
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<EdcDbContext>();
+            Assert.True(await db.PasswordResetTokens.AnyAsync(token => token.UserId == userId));
+        }
+
+        using var removed = await client.DeleteAsync($"/api/users/{userId}");
+        Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
+
+        using var read = await client.GetAsync($"/api/users/{userId}");
+        Assert.Equal(HttpStatusCode.NotFound, read.StatusCode);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<EdcDbContext>();
+            Assert.False(await db.Users.AnyAsync(user => user.Id == userId));
+            Assert.False(await db.PasswordResetTokens.AnyAsync(token => token.UserId == userId));
+            Assert.False(await db.UserRoles.AnyAsync(assignment => assignment.UserId == userId));
+        }
+    }
+
+    [Fact]
+    public async Task DeleteUser_LinkedEmployee_ReturnsConflict()
+    {
+        using var factory = new ProjectApiFactory();
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await factory.GetJwtAsync(client));
+
+        using var created = await client.PostAsJsonAsync("/api/users", new { username = "linked", email = "linked@example.test", displayName = "Linked" });
+        using var createdBody = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        var userId = createdBody.RootElement.GetProperty("id").GetGuid();
+
+        using var employee = await client.PostAsJsonAsync("/api/employees", new { employeeNumber = "E-409", name = "Linked", userId });
+        Assert.Equal(HttpStatusCode.Created, employee.StatusCode);
+
+        using var removed = await client.DeleteAsync($"/api/users/{userId}");
+        Assert.Equal(HttpStatusCode.Conflict, removed.StatusCode);
+
+        using var read = await client.GetAsync($"/api/users/{userId}");
+        Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+    }
+
+    [Fact]
+    public async Task DeleteUser_LastAdministrator_ReturnsConflict()
+    {
+        using var factory = new ProjectApiFactory();
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await factory.GetJwtAsync(client));
+
+        using var me = await client.GetAsync("/api/users/me");
+        Assert.Equal(HttpStatusCode.OK, me.StatusCode);
+        using var meBody = JsonDocument.Parse(await me.Content.ReadAsStringAsync());
+        var adminId = meBody.RootElement.GetProperty("id").GetGuid();
+
+        using var removed = await client.DeleteAsync($"/api/users/{adminId}");
+        Assert.Equal(HttpStatusCode.Conflict, removed.StatusCode);
+    }
+
+    [Fact]
+    public async Task DeletedUser_TokenIsRejectedImmediately()
+    {
+        using var factory = new ProjectApiFactory();
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await factory.GetJwtAsync(client));
+        using var authMethods = await client.PutAsJsonAsync("/api/settings/auth-methods", new { loginLink = true, password = true, twoFactor = false });
+        Assert.Equal(HttpStatusCode.OK, authMethods.StatusCode);
+        factory.Email.Clear();
+
+        using var created = await client.PostAsJsonAsync("/api/users", new { username = "temp", email = "temp@example.test", displayName = "Temp" });
+        using var createdBody = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        var userId = createdBody.RootElement.GetProperty("id").GetGuid();
+
+        var message = Assert.Single(factory.Email.Messages);
+        var link = new Uri(message.Body.Split("\n\n")[1].Trim());
+        var activationToken = QueryHelpers.ParseQuery(link.Query)["token"].ToString();
+        using var reset = await client.PostAsJsonAsync("/api/auth/reset-password", new { token = activationToken, newPassword = "Str0ng!Passw0rdX" });
+        Assert.Equal(HttpStatusCode.OK, reset.StatusCode);
+        using var resetBody = JsonDocument.Parse(await reset.Content.ReadAsStringAsync());
+        var userJwt = resetBody.RootElement.GetProperty("token").GetString()!;
+
+        using var userClient = factory.CreateClient();
+        userClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", userJwt);
+        using var beforeDelete = await userClient.GetAsync("/api/users/me");
+        Assert.Equal(HttpStatusCode.OK, beforeDelete.StatusCode);
+
+        using var removed = await client.DeleteAsync($"/api/users/{userId}");
+        Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
+
+        using var afterDelete = await userClient.GetAsync("/api/users/me");
+        Assert.Equal(HttpStatusCode.Unauthorized, afterDelete.StatusCode);
     }
 
     [Theory]

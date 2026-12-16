@@ -30,7 +30,9 @@ public sealed class AdministrationBehaviorTests
         using var body = JsonDocument.Parse(await read.Content.ReadAsStringAsync());
         Assert.False(body.RootElement.GetProperty("isActive").GetBoolean());
         using var delete = await client.DeleteAsync($"/api/users/{first}");
-        Assert.Equal(HttpStatusCode.MethodNotAllowed, delete.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, delete.StatusCode);
+        using var deletedRead = await client.GetAsync($"/api/users/{first}");
+        Assert.Equal(HttpStatusCode.NotFound, deletedRead.StatusCode);
         using var missing = await client.PutAsJsonAsync($"/api/users/{Guid.NewGuid()}", new { username = "x", email = "x@example.test", displayName = "X", isActive = true });
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
     }

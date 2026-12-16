@@ -4,7 +4,12 @@
 @inject Harv.Edc.Clients.Blazor.Authentication.LoginSession Session
 @inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
 @inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
+@inject IDialogService Dialogs
+@inject NavigationManager Navigation
+@using Harv.Edc.Clients.Blazor.Components
 @using Harv.Edc.Clients.Blazor.Users
+@using Harv.Edc.Clients.Blazor.Administration
+@using System.Net
 
 <PageTitle>@Language["UserDetails"] - @Branding.CompanyName</PageTitle>
 
@@ -40,8 +45,24 @@ else
                             <dt>@Language["Username"]</dt><dd>@_user.Username</dd>
                             <dt>@Language["Email"]</dt><dd>@_user.Email</dd>
                             <dt>@Language["Status"]</dt><dd>@Language[_user.IsActive ? "Active" : "Inactive"]</dd>
+                            <dt>@Language["AccountActivation"]</dt><dd>@Language[_user.HasPassword ? "Activated" : "ActivationPending"]</dd>
                             <dt>@Language["CreatedAt"]</dt><dd>@_user.CreatedAtUtc.ToLocalTime().ToString("g")</dd>
                         </dl>
+                        @if (!_user.HasPassword)
+                        {
+                            <MudAlert Severity="Severity.Info" Class="mt-4">
+                                @Language["ActivationPendingDescription"]
+                                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.MarkEmailRead" OnClick="ResendActivationAsync" Disabled="_busy">@Language["SendActivation"]</MudButton>
+                            </MudAlert>
+                        }
+                        @if (_activationMessage is not null) { <MudAlert Severity="Severity.Success" role="status" Class="mt-4">@Language[_activationMessage]</MudAlert> }
+                        @if (_activationError is not null) { <MudAlert Severity="Severity.Error" role="alert" Class="mt-4">@Language[_activationError]</MudAlert> }
+                    </MudPaper>
+                    <MudPaper Class="pa-5 mt-4" Elevation="1">
+                        <h2 class="administration-title"><MudIcon Icon="@Icons.Material.Filled.Warning" aria-hidden="true" /><span>@Language["DangerZone"]</span></h2>
+                        <MudAlert Severity="Severity.Warning" Class="mb-4">@Language["DeleteUserNotice"]</MudAlert>
+                        <MudButton Variant="Variant.Filled" Color="Color.Error" StartIcon="@Icons.Material.Filled.DeleteForever" OnClick="DeleteUserAsync" Disabled="_busy">@Language["DeleteUser"]</MudButton>
+                        @if (_deleteError is not null) { <MudAlert Severity="Severity.Error" role="alert" Class="mt-4">@Language[_deleteError]</MudAlert> }
                     </MudPaper>
                 </div>
             </div>
@@ -54,8 +75,10 @@ else
 
     private UserRow? _user;
     private string? _error;
+    private string? _activationMessage, _activationError;
+    private string? _deleteError;
     private bool _loading = true;
-    private bool _disposed;
+    private bool _busy, _disposed;
 
     protected override void OnInitialized() => Language.Changed += OnLanguageChanged;
 
@@ -89,5 +112,57 @@ else
         {
             _loading = false;
         }
+    }
+
+    private async Task ResendActivationAsync()
+    {
+        if (_busy || _user is null)
+            return;
+        _busy = true;
+        _activationMessage = _activationError = null;
+        try
+        {
+            if (await Client.ResendActivationAsync(_user.Id))
+                _activationMessage = "ActivationResent";
+            else
+                _activationError = "ActivationNotPending";
+        }
+        catch (AdministrationException exception)
+        {
+            _activationError = exception.StatusCode == HttpStatusCode.NotFound ? "UserLoadFailed" : "ActivationSendFailed";
+        }
+        catch (HttpRequestException) { _activationError = "ConnectionFailed"; }
+        catch (TaskCanceledException) { _activationError = "Timeout"; }
+        finally { _busy = false; }
+    }
+
+    private async Task DeleteUserAsync()
+    {
+        if (_busy || _user is null)
+            return;
+        var parameters = new DialogParameters<DeleteUserDialog>
+        {
+            { x => x.DisplayName, _user.DisplayName },
+            { x => x.Email, _user.Email },
+            { x => x.EmployeeLinked, _user.EmployeeId is not null },
+        };
+        var dialog = await Dialogs.ShowAsync<DeleteUserDialog>(Language["DeleteUser"], parameters);
+        var result = await dialog.Result;
+        if (result is null || result.Canceled || !Session.IsAdministrator)
+            return;
+        _busy = true;
+        _deleteError = null;
+        try
+        {
+            await Client.DeleteAsync(_user.Id);
+            Navigation.NavigateTo("/admin/users");
+        }
+        catch (AdministrationException exception)
+        {
+            _deleteError = exception.StatusCode == HttpStatusCode.Conflict ? "UserDeleteConflict" : "UserDeleteFailed";
+        }
+        catch (HttpRequestException) { _deleteError = "ConnectionFailed"; }
+        catch (TaskCanceledException) { _deleteError = "Timeout"; }
+        finally { _busy = false; }
     }
 }

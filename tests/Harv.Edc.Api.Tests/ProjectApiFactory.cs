@@ -51,6 +51,20 @@ public sealed class ProjectApiFactory : WebApplicationFactory<Program>
         });
     }
 
+    public async Task<string> GetTokenForAsync(string email, string username, IReadOnlyCollection<string> roles, IReadOnlyCollection<string> permissions, CancellationToken cancellationToken = default)
+    {
+        using var scope = Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<EdcDbContext>();
+        await dbContext.Database.EnsureCreatedAsync();
+        var user = new User(username, email, username);
+        dbContext.Users.Add(user);
+        await dbContext.SaveChangesAsync();
+
+        var issuer = Services.GetRequiredService<ITokenIssuer>();
+        var token = await issuer.CreateTokenAsync(user.Id, username, email, roles, permissions, cancellationToken);
+        return token.Token;
+    }
+
     public async Task<string> GetJwtAsync(HttpClient client)
     {
         using var scope = Services.CreateScope();

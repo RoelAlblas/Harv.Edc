@@ -310,6 +310,14 @@ h1:focus, h1:focus-visible {
 .field-help-trigger { display: inline-flex; align-items: center; justify-content: center; min-width: 2rem; min-height: 2rem; padding: .25rem; border: 0; border-radius: 50%; background: transparent; color: var(--theme-accent, var(--app-accent, #075c92)); cursor: pointer; }
 .field-help-trigger:focus-visible { outline: 3px solid var(--theme-accent, #7ce8ff); outline-offset: 2px; }
 
+/* Forced setup screens share the login page: blend the settings card into the login panel. */
+.login-page .settings-section { padding: 0; background: transparent; color: inherit; border: 0; text-align: left; }
+.login-page .settings-section input:not([type="checkbox"], [type="color"]),
+.login-page .settings-section select { border-color: var(--theme-accent, #9db8d3); background: var(--theme-panel, #fff); color: var(--theme-text, #102a43); }
+.login-page .settings-section .field-help-trigger { color: var(--theme-accent, #5cccf2); }
+.login-page .settings-section .totp-qr { background: #fff; padding: .75rem; border-radius: .5rem; justify-self: center; }
+.login-page .settings-section .recovery-codes { color: var(--theme-text, #fff); }
+
 /* Relations Menu */
 .relations-sidebar { display: flex; flex-direction: column; gap: .5rem; align-items: center; padding: .5rem; background: var(--theme-surface, #fff); border: 1px solid var(--app-main-border, rgba(16, 42, 67, .12)); border-radius: .5rem; }
 .relations-sidebar-icons { display: flex; flex-direction: column; gap: .5rem; }

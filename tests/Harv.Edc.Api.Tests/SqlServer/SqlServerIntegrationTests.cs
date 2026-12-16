@@ -145,6 +145,7 @@ public sealed class SqlServerIntegrationTests
             new StubCompanyNameProvider(),
             new StubSettingsStore(),
             Options.Create(new EmailThemeOptions()),
+            new StubPasswordAuthService(),
             new UnitOfWork(context, new DomainEventDispatcher([]), new OutboxSerializer()));
     }
 
@@ -159,6 +160,19 @@ public sealed class SqlServerIntegrationTests
     private sealed class StubCompanyNameProvider : ICompanyNameProvider
     {
         public Task<string> GetAsync(CancellationToken cancellationToken = default) => Task.FromResult("Test");
+    }
+
+    private sealed class StubPasswordAuthService : IPasswordAuthService
+    {
+        public Task<PasswordSignInOutcome> SignInAsync(string usernameOrEmail, string password, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public Task<AuthToken?> CompleteTwoFactorAsync(Guid challengeId, string code, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public Task RequestPasswordResetAsync(string email, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public Task<AccountActivationStatus> SendAccountActivationAsync(Guid userId, CancellationToken cancellationToken = default) => Task.FromResult(AccountActivationStatus.MethodDisabled);
+        public Task<PasswordResetOutcome?> ResetPasswordAsync(string token, string newPassword, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public Task<bool> ChangePasswordAsync(Guid userId, string? currentPassword, string newPassword, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public Task<TwoFactorSetupOutcome?> BeginTwoFactorSetupAsync(Guid userId, string password, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public Task<TwoFactorConfirmOutcome?> ConfirmTwoFactorSetupAsync(Guid userId, string code, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public Task<bool> DisableTwoFactorAsync(Guid userId, string code, string password, CancellationToken cancellationToken = default) => throw new NotImplementedException();
     }
 
     private sealed class StubSettingsStore : ISettingsStore

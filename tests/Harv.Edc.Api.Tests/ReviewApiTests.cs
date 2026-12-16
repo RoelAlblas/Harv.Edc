@@ -85,6 +85,12 @@ public sealed class ReviewApiTests
         };
     }
 
+    private static async Task AuthorizeAsync(HttpClient client, ProjectApiFactory factory, params string[] permissions)
+    {
+        var token = await factory.GetTokenForAsync($"user-{Guid.NewGuid():N}@example.test", "user", [], permissions);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+    }
+
     private static async Task AuthorizeAsync(HttpClient client, ProjectApiFactory factory, Guid userId, params string[] permissions)
     {
         var issuer = factory.Services.GetRequiredService<ITokenIssuer>();
@@ -116,7 +122,7 @@ public sealed class ReviewApiTests
     {
         using var factory = new ProjectApiFactory();
         using var client = factory.CreateClient();
-        await AuthorizeAsync(client, factory, Guid.NewGuid(), "documents.view", "documents.create");
+        await AuthorizeAsync(client, factory, "documents.view", "documents.create");
         var fixture = await SeedAsync(factory, client);
 
         await AuthorizeAsync(client, factory, fixture.CoordinatorUser.Id, "reviews.manage");
@@ -183,7 +189,7 @@ public sealed class ReviewApiTests
     {
         using var factory = new ProjectApiFactory();
         using var client = factory.CreateClient();
-        await AuthorizeAsync(client, factory, Guid.NewGuid(), "documents.create");
+        await AuthorizeAsync(client, factory, "documents.create");
         var fixture = await SeedAsync(factory, client);
         await AuthorizeAsync(client, factory, fixture.CoordinatorUser.Id, "reviews.manage");
         var review = await StartReviewAsync(client, fixture);
@@ -207,7 +213,7 @@ public sealed class ReviewApiTests
     {
         using var factory = new ProjectApiFactory();
         using var client = factory.CreateClient();
-        await AuthorizeAsync(client, factory, Guid.NewGuid(), "documents.create");
+        await AuthorizeAsync(client, factory, "documents.create");
         var fixture = await SeedAsync(factory, client);
         await AuthorizeAsync(client, factory, fixture.CoordinatorUser.Id, "reviews.manage");
         var review = await StartReviewAsync(client, fixture);
@@ -233,7 +239,7 @@ public sealed class ReviewApiTests
     {
         using var factory = new ProjectApiFactory();
         using var client = factory.CreateClient();
-        await AuthorizeAsync(client, factory, Guid.NewGuid(), "documents.create");
+        await AuthorizeAsync(client, factory, "documents.create");
         var fixture = await SeedAsync(factory, client, ownerIsReviewer: true);
         await AuthorizeAsync(client, factory, fixture.CoordinatorUser.Id, "reviews.manage");
 
@@ -246,7 +252,7 @@ public sealed class ReviewApiTests
     {
         using var factory = new ProjectApiFactory();
         using var client = factory.CreateClient();
-        await AuthorizeAsync(client, factory, Guid.NewGuid(), "documents.create");
+        await AuthorizeAsync(client, factory, "documents.create");
         var fixture = await SeedAsync(factory, client);
         await AuthorizeAsync(client, factory, fixture.CoordinatorUser.Id, "reviews.manage");
         var review = await StartReviewAsync(client, fixture);
@@ -261,7 +267,7 @@ public sealed class ReviewApiTests
     {
         using var factory = new ProjectApiFactory();
         using var client = factory.CreateClient();
-        await AuthorizeAsync(client, factory, Guid.NewGuid(), "documents.create");
+        await AuthorizeAsync(client, factory, "documents.create");
         var fixture = await SeedAsync(factory, client);
         var url = ReviewsUrl(fixture);
 
@@ -275,7 +281,7 @@ public sealed class ReviewApiTests
         using var forbiddenStart = await client.PostAsJsonAsync(url, new { reviewerEmployeeIds = new[] { fixture.Reviewer.Id } });
         Assert.Equal(HttpStatusCode.Forbidden, forbiddenStart.StatusCode);
 
-        await AuthorizeAsync(client, factory, Guid.NewGuid(), "reviews.manage", "reviews.view");
+        await AuthorizeAsync(client, factory, "reviews.manage", "reviews.view");
         using var unlinked = await client.PostAsJsonAsync(url, new { reviewerEmployeeIds = new[] { fixture.Reviewer.Id } });
         Assert.Equal(HttpStatusCode.Conflict, unlinked.StatusCode);
     }

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 
 namespace Harv.Edc.Clients.Blazor.Authentication;
@@ -57,9 +58,15 @@ public sealed class AuthClient(HttpClient http, LoginSession session)
     public async Task<ResetPasswordOutcome> ResetPasswordAsync(string token, string newPassword, CancellationToken cancellationToken = default)
     {
         using var response = await http.PostAsJsonAsync("api/auth/reset-password", new { token, newPassword }, cancellationToken);
-        if (response.IsSuccessStatusCode)
-            return ResetPasswordOutcome.Success;
-        return response.StatusCode == HttpStatusCode.Unauthorized ? ResetPasswordOutcome.InvalidToken : ResetPasswordOutcome.Error;
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+            return new ResetPasswordOutcome(ResetPasswordStatus.InvalidToken, null, 0);
+        if (!response.IsSuccessStatusCode)
+            return new ResetPasswordOutcome(ResetPasswordStatus.Error, null, 0);
+
+        var result = await response.Content.ReadFromJsonAsync<ResetPasswordResponse>(cancellationToken);
+        if (result is null)
+            return new ResetPasswordOutcome(ResetPasswordStatus.Error, null, 0);
+        return new ResetPasswordOutcome(ResetPasswordStatus.Success, result.Token, result.ExpiresInSeconds);
     }
 
     public async Task<bool> ChangePasswordAsync(string? currentPassword, string newPassword, CancellationToken cancellationToken = default)
@@ -78,17 +85,29 @@ public sealed class AuthClient(HttpClient http, LoginSession session)
         return (await response.Content.ReadFromJsonAsync<AuthMethods>(cancellationToken)) ?? methods;
     }
 
-    public async Task<TwoFactorSetup?> BeginTwoFactorSetupAsync(string password, CancellationToken cancellationToken = default)
+    public async Task<TwoFactorSetup?> BeginTwoFactorSetupAsync(string password, string? bearerToken = null, CancellationToken cancellationToken = default)
     {
-        using var response = await http.PostAsJsonAsync("api/users/me/two-factor/setup", new { password }, cancellationToken);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "api/users/me/two-factor/setup")
+        {
+            Content = JsonContent.Create(new { password })
+        };
+        if (bearerToken is not null)
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearerToken);
+        using var response = await http.SendAsync(request, cancellationToken);
         if (!response.IsSuccessStatusCode)
             return null;
         return await response.Content.ReadFromJsonAsync<TwoFactorSetup>(cancellationToken);
     }
 
-    public async Task<IReadOnlyList<string>?> ConfirmTwoFactorSetupAsync(string code, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<string>?> ConfirmTwoFactorSetupAsync(string code, string? bearerToken = null, CancellationToken cancellationToken = default)
     {
-        using var response = await http.PostAsJsonAsync("api/users/me/two-factor/confirm", new { code }, cancellationToken);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "api/users/me/two-factor/confirm")
+        {
+            Content = JsonContent.Create(new { code })
+        };
+        if (bearerToken is not null)
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearerToken);
+        using var response = await http.SendAsync(request, cancellationToken);
         if (!response.IsSuccessStatusCode)
             return null;
         var result = await response.Content.ReadFromJsonAsync<TwoFactorConfirmResponse>(cancellationToken);
@@ -111,7 +130,8 @@ public sealed class AuthClient(HttpClient http, LoginSession session)
     }
 
     public enum PasswordSignInStatus { Success, RequiresTwoFactor, Failed, Error }
-    public enum ResetPasswordOutcome { Success, InvalidToken, Error }
+    public enum ResetPasswordStatus { Success, InvalidToken, Error }
+    public sealed record ResetPasswordOutcome(ResetPasswordStatus Status, string? Token, int ExpiresInSeconds);
 
     public sealed record PasswordSignInOutcome(PasswordSignInStatus Status, Guid? ChallengeId)
     {
@@ -122,6 +142,7 @@ public sealed class AuthClient(HttpClient http, LoginSession session)
     public sealed record AuthMethods(bool LoginLink, bool Password, bool TwoFactor);
     private sealed record PasswordSignInResponse(bool RequiresTwoFactor, Guid? ChallengeId, string? Token, int ExpiresInSeconds);
     private sealed record TokenResponse(string? Token, int ExpiresInSeconds);
+    private sealed record ResetPasswordResponse(string? Token, int ExpiresInSeconds);
     public sealed record TwoFactorSetup(string Secret, string OtpAuthUri);
     private sealed record TwoFactorConfirmResponse(IReadOnlyList<string> RecoveryCodes);
 }

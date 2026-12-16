@@ -31,16 +31,15 @@ public sealed class AuthorizationPolicyTests
         Assert.Equal(HttpStatusCode.Unauthorized, anonymousRead.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, anonymousWrite.StatusCode);
 
-        var issuer = factory.Services.GetRequiredService<ITokenIssuer>();
-        var user = await issuer.CreateTokenAsync(Guid.NewGuid(), "user", "user@example.test", ["viewer"], Array.Empty<string>(), CancellationToken.None);
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", user.Token);
+        var user = await factory.GetTokenForAsync("user@example.test", "user", ["viewer"], []);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", user);
         using var forbiddenRead = await client.GetAsync(path);
         using var forbiddenWrite = await client.PostAsJsonAsync(path, new { });
         Assert.Equal(HttpStatusCode.Forbidden, forbiddenRead.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, forbiddenWrite.StatusCode);
 
-        var admin = await issuer.CreateTokenAsync(Guid.NewGuid(), "admin", "admin@example.test", ["AdMiN"], Array.Empty<string>(), CancellationToken.None);
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", admin.Token);
+        var admin = await factory.GetTokenForAsync("admin@example.test", "admin", ["AdMiN"], []);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", admin);
         using var allowed = await client.GetAsync(path);
         Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
     }
@@ -92,7 +91,7 @@ public sealed class AuthorizationPolicyTests
     }
 
     [Fact]
-    public async Task SelfService_MissingAccountReturnsNotFound()
+    public async Task SelfService_MissingAccountIsRejected()
     {
         using var factory = new ProjectApiFactory();
         using var client = factory.CreateClient();
@@ -100,7 +99,7 @@ public sealed class AuthorizationPolicyTests
         var token = await issuer.CreateTokenAsync(Guid.NewGuid(), "missing", "missing@example.test", [], Array.Empty<string>(), CancellationToken.None);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.Token);
         using var response = await client.GetAsync("/api/users/me");
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     [Theory]
@@ -128,7 +127,7 @@ public sealed class AuthorizationPolicyTests
             signingCredentials: new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(configuration["Jwt:Key"]!)), SecurityAlgorithms.HmacSha256));
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", new JwtSecurityTokenHandler().WriteToken(token));
         using var response = await client.GetAsync("/api/users/me");
-        Assert.Equal(kind == "multiple" ? HttpStatusCode.Unauthorized : HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     [Fact]

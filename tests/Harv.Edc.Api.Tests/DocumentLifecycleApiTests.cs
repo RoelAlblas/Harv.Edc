@@ -17,6 +17,12 @@ namespace Harv.Edc.Api.Tests;
 
 public sealed class DocumentLifecycleApiTests
 {
+    private static async Task AuthorizeAsync(HttpClient client, ProjectApiFactory factory, params string[] permissions)
+    {
+        var token = await factory.GetTokenForAsync($"user-{Guid.NewGuid():N}@example.test", "user", [], permissions);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+    }
+
     private static async Task AuthorizeAsync(HttpClient client, ProjectApiFactory factory, Guid userId, params string[] permissions)
     {
         var issuer = factory.Services.GetRequiredService<ITokenIssuer>();
@@ -54,7 +60,7 @@ public sealed class DocumentLifecycleApiTests
     {
         using var factory = new ProjectApiFactory();
         using var client = factory.CreateClient();
-        await AuthorizeAsync(client, factory, Guid.NewGuid(), "documents.view");
+        await AuthorizeAsync(client, factory, "documents.view");
 
         using var response = await client.GetAsync("/api/documents/classifications");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -68,7 +74,7 @@ public sealed class DocumentLifecycleApiTests
     {
         using var factory = new ProjectApiFactory();
         using var client = factory.CreateClient();
-        await AuthorizeAsync(client, factory, Guid.NewGuid(), "documents.create");
+        await AuthorizeAsync(client, factory, "documents.create");
         var project = new Project("P-1", "Project", "Description");
         await factory.Projects.AddAsync(project);
 
@@ -84,8 +90,7 @@ public sealed class DocumentLifecycleApiTests
     {
         using var factory = new ProjectApiFactory();
         using var client = factory.CreateClient();
-        var userId = Guid.NewGuid();
-        await AuthorizeAsync(client, factory, userId, "documents.view", "documents.create", "documents.update");
+        await AuthorizeAsync(client, factory, "documents.view", "documents.create", "documents.update");
         var (documentId, _) = await SeedDocumentAsync(factory, client);
 
         var nextReview = DateTimeOffset.UtcNow.AddYears(1);
@@ -232,7 +237,7 @@ public sealed class DocumentLifecycleApiTests
     {
         using var factory = new ProjectApiFactory();
         using var client = factory.CreateClient();
-        await AuthorizeAsync(client, factory, Guid.NewGuid(), "documents.create");
+        await AuthorizeAsync(client, factory, "documents.create");
         await SeedDocumentAsync(factory, client);
 
         using var scope = factory.Services.CreateScope();

@@ -49,6 +49,28 @@ public static class LoginEmailTemplate
             """);
     }
 
+    public static string AccountActivation(Uri activationUri, string companyName, EmailThemeOptions? theme = null)
+    {
+        theme = ValidateTheme(theme);
+        var link = HtmlEncoder.Default.Encode(activationUri.AbsoluteUri);
+        var name = HtmlEncoder.Default.Encode(companyName);
+        if (CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "nl")
+            return Layout(name, "Activeer je account", theme, $"""
+                <p style="margin:0 0 24px;line-height:1.6;">Er is een {name}-account voor je aangemaakt. Gebruik deze eenmalige link om je wachtwoord in te stellen. De link verloopt na 7 dagen.</p>
+                <p style="margin:0 0 24px;"><a href="{link}" style="display:inline-block;padding:14px 28px;border:1px solid {theme.ButtonBorder};border-radius:6px;background-color:{theme.ButtonBackground};color:{theme.ButtonText};font-weight:bold;text-decoration:none;">Account activeren</a></p>
+                <p style="margin:0 0 8px;line-height:1.6;">Als de knop niet werkt, kopieer dan deze link naar je browser:</p>
+                <p style="margin:0 0 24px;overflow-wrap:anywhere;word-break:break-all;"><a href="{link}" style="color:{theme.Link};">{link}</a></p>
+                <p style="margin:0;line-height:1.6;">Na het instellen van je wachtwoord meld je je aan. Als tweefactorauthenticatie vereist is, richt je die in tijdens het aanmelden.</p>
+                """);
+        return Layout(name, "Activate your account", theme, $"""
+            <p style="margin:0 0 24px;line-height:1.6;">A {name} account has been created for you. Use this one-time link to set your password. It expires in 7 days.</p>
+            <p style="margin:0 0 24px;"><a href="{link}" style="display:inline-block;padding:14px 28px;border:1px solid {theme.ButtonBorder};border-radius:6px;background-color:{theme.ButtonBackground};color:{theme.ButtonText};font-weight:bold;text-decoration:none;">Activate account</a></p>
+            <p style="margin:0 0 8px;line-height:1.6;">If the button does not work, copy this link into your browser:</p>
+            <p style="margin:0 0 24px;overflow-wrap:anywhere;word-break:break-all;"><a href="{link}" style="color:{theme.Link};">{link}</a></p>
+            <p style="margin:0;line-height:1.6;">After setting your password you sign in. If two-factor authentication is required, you set it up while signing in.</p>
+            """);
+    }
+
     public static string NoAccount(string companyName, EmailThemeOptions? theme = null)
     {
         theme = ValidateTheme(theme);

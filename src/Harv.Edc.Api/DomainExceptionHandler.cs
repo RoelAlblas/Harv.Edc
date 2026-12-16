@@ -13,6 +13,12 @@ public sealed class DomainExceptionHandler(IProblemDetailsService problemDetails
         Exception exception,
         CancellationToken cancellationToken)
     {
+        // The client disconnected mid-request (navigation, refresh, timeout):
+        // EF surfaces RequestAborted as a cancellation — there is nobody left
+        // to write a response to, so treat it as handled.
+        if (exception is OperationCanceledException && httpContext.RequestAborted.IsCancellationRequested)
+            return true;
+
         var (statusCode, title, detail, code, errors) = exception switch
         {
             RequestValidationException validation => (

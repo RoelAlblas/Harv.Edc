@@ -6,7 +6,7 @@ public sealed record PasswordSignInResult(bool RequiresTwoFactor, Guid? Challeng
 
 public sealed record RequestPasswordResetResult;
 
-public sealed record ResetPasswordResult;
+public sealed record ResetPasswordResult(string? Token, int ExpiresInSeconds);
 
 public sealed record ChangePasswordResult;
 

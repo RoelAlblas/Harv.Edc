@@ -255,9 +255,8 @@ public sealed class RevisionApiTests
         await ApproveRevisionAsync(factory, revision.Id);
         await TransitionAsync(client, revision.Id, "release", "approved by QA");
 
-        var issuer = factory.Services.GetRequiredService<ITokenIssuer>();
-        var admin = await issuer.CreateTokenAsync(Guid.NewGuid(), "admin", "admin@example.test", ["admin"], [], CancellationToken.None);
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", admin.Token);
+        var admin = await factory.GetTokenForAsync("admin@example.test", "admin", ["admin"], []);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", admin);
 
         using var response = await client.GetAsync($"/api/audit?subjectId={revision.Id}");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -328,9 +327,8 @@ public sealed class RevisionApiTests
         using var forbidden = await client.GetAsync("/api/audit");
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
 
-        var issuer = factory.Services.GetRequiredService<ITokenIssuer>();
-        var admin = await issuer.CreateTokenAsync(Guid.NewGuid(), "admin", "admin@example.test", ["admin"], [], CancellationToken.None);
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", admin.Token);
+        var admin = await factory.GetTokenForAsync("admin@example.test", "admin", ["admin"], []);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", admin);
 
         using var response = await client.GetAsync("/api/audit");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);

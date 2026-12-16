@@ -1,0 +1,36 @@
+@inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
+
+<MudDialog>
+    <DialogContent>
+        <MudAlert Severity="Severity.Error" Class="mb-4">@string.Format(Language["DeleteUserWarning"], DisplayName, Email)</MudAlert>
+        @if (EmployeeLinked)
+        {
+            <MudAlert Severity="Severity.Warning">@Language["DeleteUserEmployeeLinked"]</MudAlert>
+        }
+        else
+        {
+            <p>@Language["DeleteUserTypeEmail"]</p>
+            <MudTextField @bind-Value="_confirmation" Label="@Language["Email"]" Variant="Variant.Outlined" Immediate="true" autocomplete="off" />
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Close" OnClick="Cancel">@Language["Cancel"]</MudButton>
+        @if (!EmployeeLinked)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Error" StartIcon="@Icons.Material.Filled.DeleteForever" OnClick="Confirm" Disabled="!CanConfirm">@Language["DeletePermanently"]</MudButton>
+        }
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+    [Parameter, EditorRequired] public string DisplayName { get; set; } = "";
+    [Parameter, EditorRequired] public string Email { get; set; } = "";
+    [Parameter] public bool EmployeeLinked { get; set; }
+
+    private string _confirmation = "";
+    private bool CanConfirm => string.Equals(_confirmation.Trim(), Email, StringComparison.Ordinal);
+
+    private void Confirm() => MudDialog.Close(DialogResult.Ok(true));
+    private void Cancel() => MudDialog.Cancel();
+}

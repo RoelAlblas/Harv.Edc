@@ -29,6 +29,7 @@ public sealed class PasswordAuthService(
 {
     private static readonly TimeSpan ChallengeLifetime = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan ResetTokenLifetime = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan ActivationTokenLifetime = TimeSpan.FromDays(7);
     private const int MaxFailedAttempts = 5;
     private static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
     private const int RecoveryCodeCount = 10;
@@ -132,6 +133,48 @@ public sealed class PasswordAuthService(
             return;
         }
 
+        var rawToken = await IssueResetTokenAsync(user, ResetTokenLifetime, cancellationToken);
+        var activationUri = BuildTokenUri(rawToken, dutch, "reset");
+
+        await emailService.SendAsync(
+            user.Email,
+            dutch ? $"Je wachtwoord-reset voor {companyName}" : $"Your {companyName} password reset",
+            dutch ? $"Gebruik deze eenmalige link om een nieuw wachtwoord in te stellen voor {companyName}. De link verloopt na 15 minuten.\n\n{activationUri}" :
+                $"Use this one-time link to set a new password for {companyName}. It expires in 15 minutes.\n\n{activationUri}",
+            LoginEmailTemplate.PasswordReset(activationUri, companyName, theme),
+            cancellationToken);
+    }
+
+    public async Task<AccountActivationStatus> SendAccountActivationAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        if (!await IsMethodEnabledAsync(SettingKeys.AuthMethodPassword, cancellationToken))
+            return AccountActivationStatus.MethodDisabled;
+
+        var user = await dbContext.Users.SingleOrDefaultAsync(
+            candidate => candidate.Id == userId && candidate.IsActive, cancellationToken);
+        if (user is null)
+            return AccountActivationStatus.UserNotFound;
+        if (user.PasswordHash is not null)
+            return AccountActivationStatus.AlreadyActivated;
+
+        var companyName = await branding.GetAsync(cancellationToken);
+        var theme = await GetEmailThemeAsync(cancellationToken);
+        var dutch = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "nl";
+        var rawToken = await IssueResetTokenAsync(user, ActivationTokenLifetime, cancellationToken);
+        var activationUri = BuildTokenUri(rawToken, dutch, "setup");
+
+        await emailService.SendAsync(
+            user.Email,
+            dutch ? $"Activeer je account voor {companyName}" : $"Activate your {companyName} account",
+            dutch ? $"Er is een {companyName}-account voor je aangemaakt. Gebruik deze eenmalige link om je wachtwoord in te stellen. De link verloopt na 7 dagen.\n\n{activationUri}" :
+                $"A {companyName} account has been created for you. Use this one-time link to set your password. It expires in 7 days.\n\n{activationUri}",
+            LoginEmailTemplate.AccountActivation(activationUri, companyName, theme),
+            cancellationToken);
+        return AccountActivationStatus.Sent;
+    }
+
+    private async Task<string> IssueResetTokenAsync(User user, TimeSpan lifetime, CancellationToken cancellationToken)
+    {
         var outstanding = await dbContext.PasswordResetTokens
             .Where(token => token.UserId == user.Id && token.ConsumedAtUtc == null)
             .ToListAsync(cancellationToken);
@@ -142,28 +185,24 @@ public sealed class PasswordAuthService(
             .Replace('+', '-')
             .Replace('/', '_');
         var tokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(rawToken)));
-        dbContext.PasswordResetTokens.Add(new PasswordResetToken(user.Id, tokenHash, DateTimeOffset.UtcNow.Add(ResetTokenLifetime)));
+        dbContext.PasswordResetTokens.Add(new PasswordResetToken(user.Id, tokenHash, DateTimeOffset.UtcNow.Add(lifetime)));
         await unitOfWork.SaveChangesAsync(cancellationToken);
-
-        var resetUri = GetResetUri();
-        var builder = new UriBuilder(resetUri);
-        var separator = string.IsNullOrEmpty(builder.Query) ? string.Empty : "&";
-        builder.Query = builder.Query.TrimStart('?') + separator + "token=" + Uri.EscapeDataString(rawToken) +
-            "&language=" + (dutch ? "nl" : "en");
-
-        await emailService.SendAsync(
-            user.Email,
-            dutch ? $"Je wachtwoord-reset voor {companyName}" : $"Your {companyName} password reset",
-            dutch ? $"Gebruik deze eenmalige link om een nieuw wachtwoord in te stellen voor {companyName}. De link verloopt na 15 minuten.\n\n{builder.Uri}" :
-                $"Use this one-time link to set a new password for {companyName}. It expires in 15 minutes.\n\n{builder.Uri}",
-            LoginEmailTemplate.PasswordReset(builder.Uri, companyName, theme),
-            cancellationToken);
+        return rawToken;
     }
 
-    public async Task<bool> ResetPasswordAsync(string token, string newPassword, CancellationToken cancellationToken = default)
+    private Uri BuildTokenUri(string rawToken, bool dutch, string purpose)
+    {
+        var builder = new UriBuilder(GetResetUri());
+        var separator = string.IsNullOrEmpty(builder.Query) ? string.Empty : "&";
+        builder.Query = builder.Query.TrimStart('?') + separator + "token=" + Uri.EscapeDataString(rawToken) +
+            "&language=" + (dutch ? "nl" : "en") + "&purpose=" + purpose;
+        return builder.Uri;
+    }
+
+    public async Task<PasswordResetOutcome?> ResetPasswordAsync(string token, string newPassword, CancellationToken cancellationToken = default)
     {
         if (!PasswordPolicy.IsStrongEnough(newPassword))
-            return false;
+            return null;
 
         var tokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
         await using var transaction = dbContext.Database.IsRelational()
@@ -173,12 +212,12 @@ public sealed class PasswordAuthService(
         var resetToken = await dbContext.PasswordResetTokens
             .SingleOrDefaultAsync(candidate => candidate.TokenHash == tokenHash, cancellationToken);
         if (resetToken is null || resetToken.ConsumedAtUtc is not null || resetToken.ExpiresAtUtc <= DateTimeOffset.UtcNow)
-            return false;
+            return null;
 
         var user = await dbContext.Users.SingleOrDefaultAsync(
             candidate => candidate.Id == resetToken.UserId && candidate.IsActive, cancellationToken);
         if (user is null)
-            return false;
+            return null;
 
         resetToken.Consume();
         user.SetPassword(passwordHasher.Hash(newPassword));
@@ -186,7 +225,10 @@ public sealed class PasswordAuthService(
 
         if (transaction is not null)
             await transaction.CommitAsync(cancellationToken);
-        return true;
+
+        // A session is issued only when the account has no enrolled second
+        // factor; otherwise e-mail possession alone would bypass the TOTP step.
+        return new PasswordResetOutcome(user.TwoFactorEnabled ? null : await IssueTokenAsync(user, cancellationToken));
     }
 
     public async Task<bool> ChangePasswordAsync(Guid userId, string? currentPassword, string newPassword, CancellationToken cancellationToken = default)

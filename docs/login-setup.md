@@ -27,7 +27,7 @@ The API sends links using SendGrid and the Blazor client exchanges them for an A
    ```
 
    Install a compatible `dotnet-ef` tool if necessary. Remove the environment variable from the session when finished.
-4. Provision an initial active administrator and its `admin` role assignment using an approved database/user-provisioning process. Creating a SendGrid account does not create an application user. Once an administrator can sign in, the administration screens and administrator-only API can create users and assign roles. A first-administrator provisioning workflow is not yet provided. User deactivation is supported; the UI does not delete users.
+4. Provision an initial active administrator and its `admin` role assignment using an approved database/user-provisioning process. Creating a SendGrid account does not create an application user. Once an administrator can sign in, the administration screens and administrator-only API can create users and assign roles. A first-administrator provisioning workflow is not yet provided. User deactivation is supported. Administrators can also permanently delete a user from the user detail page: deletion requires typing the user's e-mail address to confirm, is refused while the user is linked to an employee (unlink the employee first) or while the user is the last active administrator, and removes the account, its role assignments, and all sign-in artifacts (tokens, recovery codes, challenges). Deleting or deactivating a user invalidates their existing access tokens immediately — the API rejects tokens whose subject no longer resolves to an active user.
 5. Start both projects with their HTTPS profiles. Open `https://localhost:7105`, enter the registered email, and request a link. Open the link in the same browser and click **Sign in**. The website response is deliberately identical for known and unknown addresses. An address without an active account receives an informational email instead of a link; it does not create an account or token.
 
 The callback removes the one-time token from the visible URL after the application starts and requires an explicit confirmation before exchanging it. Links expire after 15 minutes and can be used once. The issued JWT stays in memory in the current browser tab, is sent only to the configured API origin, and is lost on reload or sign-out. No refresh-token or persistent login is implemented.
@@ -41,6 +41,16 @@ Besides the e-mail link, administrators can enable **username + password** and *
 Two-factor uses TOTP (RFC 6238) and works with any authenticator app (Bitwarden, Google/Microsoft Authenticator, etc.). Users enroll under **My account**, where they also change their password; enrollment returns 10 single-use recovery codes.
 
 Users who only signed in by e-mail link have no password. They can set one via **Forgot your password?** on the sign-in page, which mails a one-time reset link to `/reset-password`. The link target is `Email:PasswordResetUrl`, or `{Email:LoginUrl}/reset-password` when unset — ensure `Email:LoginUrl` points at the client origin (`https://localhost:7105` in development) so the derived reset URL is correct.
+
+## Account activation
+
+When password sign-in is enabled, creating a user under **Administration → Users** automatically sends an activation email. The email contains a one-time link (valid 7 days) to `/reset-password?...&purpose=setup` where the new user sets their password. When two-factor sign-in is enabled, the same page immediately offers authenticator enrollment — the password entered serves as re-authentication, so nothing is typed twice. After setup completes, the user is signed in directly and the application opens.
+
+An account without a password is sealed: it cannot sign in by any method. Requesting an e-mail sign-in link for such an account sends the activation email instead, and exchanging a previously issued sign-in token is rejected. Once the user sets a password, e-mail-link sign-in works again.
+
+The user detail page shows the activation state and offers **Send activation email** (`POST /api/users/{id}/activation`, admin only, rate-limited) for lost or expired links. It returns 404 for unknown users and 409 when the account is already activated or password sign-in is disabled. When password sign-in is disabled, creating a user sends no email — e-mail-link sign-in is the normal method in that configuration.
+
+A successful password reset returns a sign-in token so the flow can continue without re-entering credentials — except for accounts that already have two-factor enrolled: for them the e-mail link alone may not create a session, and they sign in normally with password and authenticator code.
 
 ## Company branding and sender
 

@@ -21,6 +21,7 @@ public sealed class LoginLinkService(
     ICompanyNameProvider branding,
     ISettingsStore settings,
     IOptions<EmailThemeOptions> emailTheme,
+    IPasswordAuthService passwordAuth,
     IUnitOfWork unitOfWork) : ILoginLinkService
 {
     private static readonly TimeSpan TokenLifetime = TimeSpan.FromMinutes(15);
@@ -47,6 +48,14 @@ public sealed class LoginLinkService(
                     $"There is no active {companyName} account for this email address. Please contact your administrator if you need access. If you did not request this, you can ignore this email.",
                 LoginEmailTemplate.NoAccount(companyName, theme),
                 cancellationToken);
+            return;
+        }
+
+        // A passwordless account may only be entered through the activation
+        // link: sign-in via e-mail would bypass the forced password setup.
+        if (user.PasswordHash is null && await IsPasswordMethodEnabledAsync(cancellationToken))
+        {
+            await passwordAuth.SendAccountActivationAsync(user.Id, cancellationToken);
             return;
         }
 
@@ -81,6 +90,12 @@ public sealed class LoginLinkService(
                 $"Use this one-time link to sign in to {companyName}. It expires in 15 minutes.\n\n{builder.Uri}",
             LoginEmailTemplate.SignIn(builder.Uri, companyName, theme),
             cancellationToken);
+    }
+
+    private async Task<bool> IsPasswordMethodEnabledAsync(CancellationToken cancellationToken)
+    {
+        var value = await settings.GetAsync(SettingKeys.AuthMethodPassword, cancellationToken);
+        return string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
     }
 
     private async Task<EmailThemeOptions> GetEmailThemeAsync(CancellationToken cancellationToken)
@@ -126,6 +141,8 @@ public sealed class LoginLinkService(
             candidate => candidate.Id == loginToken.UserId && candidate.IsActive,
             cancellationToken);
         if (user is null)
+            return null;
+        if (user.PasswordHash is null && await IsPasswordMethodEnabledAsync(cancellationToken))
             return null;
 
         loginToken.Consume();
