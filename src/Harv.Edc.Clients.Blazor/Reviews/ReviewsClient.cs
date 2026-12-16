@@ -18,7 +18,7 @@ public sealed class ReviewsClient(HttpClient http)
     public async Task<IReadOnlyList<ReviewResult>> ListAsync(Guid documentId, Guid revisionId, CancellationToken cancellationToken = default)
     {
         using var response = await http.GetAsync(Url(documentId, revisionId), cancellationToken);
-        EnsureSuccess(response);
+        if (!response.IsSuccessStatusCode) await AdministrationException.ThrowAsync(response, cancellationToken);
         var result = await response.Content.ReadFromJsonAsync(Json.ListReviewsResult, cancellationToken) ?? throw new JsonException("The API returned an empty response.");
         return result.Reviews;
     }
@@ -26,39 +26,34 @@ public sealed class ReviewsClient(HttpClient http)
     public async Task<ReviewResult> StartAsync(Guid documentId, Guid revisionId, IReadOnlyList<Guid> reviewerIds, DateTimeOffset? dueDate = null, CancellationToken cancellationToken = default)
     {
         using var response = await http.PostAsJsonAsync(Url(documentId, revisionId), new StartReviewRequest(reviewerIds, dueDate), Json.StartReviewRequest, cancellationToken);
-        EnsureSuccess(response);
+        if (!response.IsSuccessStatusCode) await AdministrationException.ThrowAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync(Json.ReviewResult, cancellationToken) ?? throw new JsonException("The API returned an empty response.");
     }
 
     public async Task<ReviewCommentResult> AddCommentAsync(Guid documentId, Guid revisionId, Guid reviewId, string text, string? anchor = null, Guid? parentCommentId = null, CancellationToken cancellationToken = default)
     {
         using var response = await http.PostAsJsonAsync($"{Url(documentId, revisionId)}/{reviewId}/comments", new AddCommentRequest(text, anchor, parentCommentId), Json.AddCommentRequest, cancellationToken);
-        EnsureSuccess(response);
+        if (!response.IsSuccessStatusCode) await AdministrationException.ThrowAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync(Json.ReviewCommentResult, cancellationToken) ?? throw new JsonException("The API returned an empty response.");
     }
 
     public async Task<ReviewCommentResult> CloseCommentAsync(Guid documentId, Guid revisionId, Guid reviewId, Guid commentId, string status, CancellationToken cancellationToken = default)
     {
         using var response = await http.PatchAsJsonAsync($"{Url(documentId, revisionId)}/{reviewId}/comments/{commentId}", new CloseCommentRequest(status), Json.CloseCommentRequest, cancellationToken);
-        EnsureSuccess(response);
+        if (!response.IsSuccessStatusCode) await AdministrationException.ThrowAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync(Json.ReviewCommentResult, cancellationToken) ?? throw new JsonException("The API returned an empty response.");
     }
 
     public async Task<ReviewResult> SubmitDecisionAsync(Guid documentId, Guid revisionId, Guid reviewId, string decision, CancellationToken cancellationToken = default)
     {
         using var response = await http.PostAsJsonAsync($"{Url(documentId, revisionId)}/{reviewId}/decision", new SubmitDecisionRequest(decision), Json.SubmitDecisionRequest, cancellationToken);
-        EnsureSuccess(response);
+        if (!response.IsSuccessStatusCode) await AdministrationException.ThrowAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync(Json.ReviewResult, cancellationToken) ?? throw new JsonException("The API returned an empty response.");
     }
 
     private static string Url(Guid documentId, Guid revisionId) =>
         $"api/documents/{documentId}/revisions/{revisionId}/reviews";
 
-    private static void EnsureSuccess(HttpResponseMessage response)
-    {
-        if (!response.IsSuccessStatusCode)
-            throw new AdministrationException(response.StatusCode);
-    }
 }
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]

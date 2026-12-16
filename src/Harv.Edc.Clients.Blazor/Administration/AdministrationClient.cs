@@ -20,9 +20,28 @@ public sealed record PermissionRequest(string Key, string Description);
 public sealed record UserRoleRequest(Guid UserId, Guid RoleId);
 public sealed record RolePermissionRequest(Guid RoleId, Guid PermissionId);
 
-public sealed class AdministrationException(HttpStatusCode statusCode) : Exception($"Administration request failed with HTTP {(int)statusCode}.")
+public sealed class AdministrationException(HttpStatusCode statusCode, string? detail = null)
+    : Exception(detail ?? $"Administration request failed with HTTP {(int)statusCode}.")
 {
     public HttpStatusCode StatusCode { get; } = statusCode;
+    public string? Detail { get; } = detail;
+
+    public static async Task ThrowAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        string? detail = null;
+        try
+        {
+            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+            if (document.RootElement.TryGetProperty("detail", out var detailElement))
+                detail = detailElement.GetString();
+            if (detail is null && document.RootElement.TryGetProperty("errors", out var errors) && errors.ValueKind == JsonValueKind.Object)
+                detail = string.Join(" ", errors.EnumerateObject()
+                    .SelectMany(property => property.Value.EnumerateArray())
+                    .Select(element => element.GetString()));
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException) { }
+        throw new AdministrationException(response.StatusCode, detail);
+    }
 }
 
 public sealed class AdministrationClient(HttpClient http)

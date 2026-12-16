@@ -27,7 +27,8 @@ public static class EmployeeEndpoints
                     (string.Equals(claim.Value, "reviews.manage", StringComparison.OrdinalIgnoreCase) ||
                      string.Equals(claim.Value, "distributions.create", StringComparison.OrdinalIgnoreCase) ||
                      string.Equals(claim.Value, "documents.create", StringComparison.OrdinalIgnoreCase) ||
-                     string.Equals(claim.Value, "documents.update", StringComparison.OrdinalIgnoreCase)))));
+                     string.Equals(claim.Value, "documents.update", StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(claim.Value, "projects.update", StringComparison.OrdinalIgnoreCase)))));
 
     private static async Task<Results<Ok<EmployeeLookupResult>, ProblemHttpResult>> Lookup(
         IRequestHandler<LookupEmployeesInput, Result<EmployeeLookupResult>> handler,

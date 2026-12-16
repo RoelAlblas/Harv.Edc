@@ -41,6 +41,10 @@ else
                 <MudTextField T="string" Label="@Language["Name"]" @bind-Value="_name" Disabled="@_busy" Required="true" />
 
                 <h2 class="mt-5">@Language["Steps"]</h2>
+                @if (_employeesError is not null)
+                {
+                    <MudAlert Severity="Severity.Error" role="alert" Class="mb-3">@Language[_employeesError] <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" OnClick="LoadEmployeesAsync">@Language["Retry"]</MudButton></MudAlert>
+                }
                 @foreach (var (step, index) in _steps.Select((step, index) => (step, index)))
                 {
                     <MudPaper Class="pa-4 mb-4" Elevation="0" Outlined="true">
@@ -89,7 +93,7 @@ else
                                 </MudSelect>
                                 @if (assignee.Kind == "Employee")
                                 {
-                                    <MudSelect T="Guid?" Label="@Language["Employee"]" @bind-Value="assignee.EmployeeId" Disabled="@_busy" Dense="true" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter">
+                                    <MudSelect T="Guid?" Label="@Language["Employee"]" @bind-Value="assignee.EmployeeId" Disabled="@_busy" Dense="true" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter" ToStringFunc="@EmployeeLabel">
                                         @foreach (var employee in _employees)
                                         {
                                             <MudSelectItem T="Guid?" Value="@((Guid?)employee.Id)">@employee.Name (@employee.EmployeeNumber)</MudSelectItem>
@@ -159,7 +163,13 @@ else
     private string _name = "";
     private List<StepEdit> _steps = [];
     private IReadOnlyList<EmployeeRow> _employees = [];
-    private string? _error, _formError;
+
+    private string EmployeeLabel(Guid? id) =>
+        _employees.FirstOrDefault(employee => employee.Id == id) is { } employee
+            ? $"{employee.Name} ({employee.EmployeeNumber})"
+            : id?.ToString() ?? string.Empty;
+
+    private string? _error, _formError, _employeesError;
     private bool _loading = true, _busy, _disposed, _confirmingDelete;
 
     protected override void OnInitialized() => Language.Changed += OnLanguageChanged;
@@ -184,8 +194,7 @@ else
         _isNew = RouteId is null;
         try
         {
-            try { _employees = (await EmployeesClient.LookupAsync()).ToList(); }
-            catch (Exception exception) when (exception is not OperationCanceledException) { _employees = []; }
+            await LoadEmployeesAsync();
             if (_isNew)
             {
                 _name = "";
@@ -215,6 +224,20 @@ else
         finally
         {
             _loading = false;
+        }
+    }
+
+    private async Task LoadEmployeesAsync()
+    {
+        _employeesError = null;
+        try
+        {
+            _employees = (await EmployeesClient.LookupAsync()).ToList();
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _employees = [];
+            _employeesError = "EmployeeLoadFailed";
         }
     }
 

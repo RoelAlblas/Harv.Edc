@@ -27,6 +27,7 @@ public sealed class ReviewApiTests
         public required Employee Owner { get; init; }
         public required Guid DocumentId { get; init; }
         public required Guid RevisionId { get; init; }
+        public required Guid ProjectId { get; init; }
     }
 
     private static async Task<Fixture> SeedAsync(ProjectApiFactory factory, HttpClient client, bool ownerIsReviewer = false)
@@ -81,7 +82,8 @@ public sealed class ReviewApiTests
             Reviewer = reviewer,
             Owner = owner,
             DocumentId = created.Id,
-            RevisionId = revisionId
+            RevisionId = revisionId,
+            ProjectId = project.Id
         };
     }
 
@@ -243,6 +245,37 @@ public sealed class ReviewApiTests
         var fixture = await SeedAsync(factory, client, ownerIsReviewer: true);
         await AuthorizeAsync(client, factory, fixture.CoordinatorUser.Id, "reviews.manage");
 
+        using var response = await client.PostAsJsonAsync(ReviewsUrl(fixture), new { reviewerEmployeeIds = new[] { fixture.Reviewer.Id } });
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Reviews_ManualStartRejectedWhenProjectHasRoute()
+    {
+        using var factory = new ProjectApiFactory();
+        using var client = factory.CreateClient();
+        await AuthorizeAsync(client, factory, "documents.create", "projects.update");
+        var fixture = await SeedAsync(factory, client);
+
+        using var routeResponse = await client.PostAsJsonAsync($"/api/projects/{fixture.ProjectId}/approval-routes", new
+        {
+            name = "Route",
+            steps = new[]
+            {
+                new
+                {
+                    name = "Review",
+                    kind = "Review",
+                    completionRule = "All",
+                    onRejection = "ReturnToDraft",
+                    returnToStepOrder = (int?)null,
+                    assignees = new[] { new { kind = "Employee", employeeId = fixture.Reviewer.Id } }
+                }
+            }
+        });
+        Assert.Equal(HttpStatusCode.Created, routeResponse.StatusCode);
+
+        await AuthorizeAsync(client, factory, fixture.CoordinatorUser.Id, "reviews.manage");
         using var response = await client.PostAsJsonAsync(ReviewsUrl(fixture), new { reviewerEmployeeIds = new[] { fixture.Reviewer.Id } });
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }

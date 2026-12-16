@@ -101,7 +101,7 @@ public sealed class StartApprovalWorkflowHandler(
                 var distinctIds = employeeIds.Distinct().ToArray();
                 if (definition.Kind == ApprovalStepKind.Review &&
                     info.RestrictedReviewerId is { } restrictedId && distinctIds.Contains(restrictedId))
-                    return new Error.DomainRuleViolation("The subject owner cannot review their own subject.");
+                    return new Error.DomainRuleViolation($"Step '{definition.Name}': the subject owner cannot review their own subject.");
 
                 resolved.Add(new ResolvedApprovalStep(
                     definition.Name, definition.Kind, definition.CompletionRule, definition.OnRejection, definition.ReturnToStepOrder, distinctIds));

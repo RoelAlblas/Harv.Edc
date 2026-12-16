@@ -4,6 +4,7 @@ using Harv.Edc.Application.Employees;
 using Harv.Edc.BuildingBlocks.Requests;
 using Harv.Edc.BuildingBlocks.Results;
 using Harv.Edc.Contracts.Reviews;
+using Harv.Edc.Domain.Approvals;
 using Harv.Edc.Domain.Employees;
 using Harv.Edc.Domain.Reviews;
 using Harv.Edc.Domain.Specifications;
@@ -12,6 +13,7 @@ namespace Harv.Edc.Application.Reviews;
 
 public sealed class StartReviewHandler(
     IRepository<Review> repositoryReviews,
+    IRepository<ApprovalRoute> repositoryRoutes,
     IRepository<Employee> repositoryEmployees,
     IEnumerable<IReviewSubject> subjects,
     IUnitOfWork unitOfWork,
@@ -31,6 +33,11 @@ public sealed class StartReviewHandler(
                 return Result<ReviewResult>.NotFound();
             if (input.ParentId is { } parentId && info.ParentId != parentId)
                 return Result<ReviewResult>.NotFound();
+
+            if (info.RouteId is not null || (info.ProjectId is { } projectId &&
+                (await repositoryRoutes.FindAsync(
+                    new ApprovalRoutesByScopeSpecification(ApprovalRouteScopeType.Project, projectId), cancellationToken)).Count != 0))
+                return new Error.DomainRuleViolation("An approval route applies to this subject; start the approval workflow instead.");
 
             var actor = await EmployeeLookup.FindByUserAsync(repositoryEmployees, input.ActorUserId, cancellationToken);
             if (actor is null)

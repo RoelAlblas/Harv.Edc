@@ -28,7 +28,7 @@ else
             @if (Session.HasPermission("projects.update"))
             {
                 <div class="d-flex align-end gap-2">
-                    <MudSelect T="Guid?" Label="@Language["Project"]" @bind-Value="_selectedProjectId" Dense="true" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter">
+                    <MudSelect T="Guid?" Label="@Language["Project"]" @bind-Value="_selectedProjectId" Dense="true" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter" ToStringFunc="@(id => id is { } projectId ? ProjectName(projectId) : string.Empty)">
                         @foreach (var project in _projects)
                         {
                             <MudSelectItem T="Guid?" Value="@((Guid?)project.Id)">@project.ProjectNumber - @project.Name</MudSelectItem>

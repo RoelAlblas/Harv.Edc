@@ -378,6 +378,7 @@ public sealed class SiteLanguage(IJSRuntime js)
             ["StartApprovalWorkflow"] = ("Start approval workflow", "Goedkeuringsworkflow starten"),
             ["NoWorkflows"] = ("No approval workflows yet.", "Nog geen goedkeuringsworkflows."),
             ["WorkflowLoadFailed"] = ("The approval workflows could not be loaded.", "De goedkeuringsworkflows konden niet worden geladen."),
+            ["WorkflowStartFailed"] = ("The approval workflow could not be started. Please try again.", "De goedkeuringsworkflow kon niet worden gestart. Probeer het opnieuw."),
             ["MoveUp"] = ("Move up", "Omhoog"),
             ["MoveDown"] = ("Move down", "Omlaag"),
         };

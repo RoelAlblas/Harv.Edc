@@ -84,7 +84,7 @@ else
                         @if (Session.HasPermission("documents.update") && _routes.Count > 0)
                         {
                             <div class="d-flex align-end gap-2 mt-3">
-                                <MudSelect T="Guid?" Label="@Language["ApprovalRoute"]" @bind-Value="_selectedRouteId" Disabled="@_busy" Clearable="true" Dense="true" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter">
+                                <MudSelect T="Guid?" Label="@Language["ApprovalRoute"]" @bind-Value="_selectedRouteId" Disabled="@_busy" Clearable="true" Dense="true" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter" ToStringFunc="@RouteLabel">
                                     @foreach (var projectRoute in _routes)
                                     {
                                         <MudSelectItem T="Guid?" Value="@((Guid?)projectRoute.Id)">@projectRoute.Name</MudSelectItem>
@@ -136,6 +136,9 @@ else
     private List<ApprovalRouteResult> _routes = [];
     private Guid? _selectedRouteId;
     private string? _routeError;
+
+    private string RouteLabel(Guid? id) =>
+        _routes.FirstOrDefault(route => route.Id == id) is { } route ? route.Name : id?.ToString() ?? string.Empty;
     private string? _error, _transitionError, _confirmingTransition, _transitionReason;
     private bool _loading = true;
     private bool _busy, _disposed;

@@ -13,6 +13,7 @@
 @inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
 @inject NavigationManager Navigation
 @using Harv.Edc.Clients.Blazor.Components
+@using Harv.Edc.Clients.Blazor.Administration
 @using Harv.Edc.Clients.Blazor.Approvals
 @using Harv.Edc.Clients.Blazor.Audit
 @using Harv.Edc.Clients.Blazor.Employees
@@ -153,7 +154,7 @@ else
             {
                 <MudPaper Class="pa-5 mt-5" Elevation="1">
                     <h2 class="administration-title"><MudIcon Icon="@Icons.Material.Filled.FactCheck" Size="Size.Large" aria-hidden="true" /><span>@Language["Reviews"]</span></h2>
-                    @if (_canManageReviews && _revision.Status == "Draft")
+                    @if (_canManageReviews && _revision.Status == "Draft" && _routeOptionsLoaded && !_hasRouteOption)
                     {
                         @if (!_startingReview)
                         {
@@ -169,7 +170,7 @@ else
                                 }
                                 else
                                 {
-                                    <MudSelect T="Guid" Label="@Language["Reviewers"]" @bind-SelectedValues="_selectedReviewerIds" MultiSelection="true" Disabled="@_busy" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter">
+                                    <MudSelect T="Guid" Label="@Language["Reviewers"]" @bind-SelectedValues="_selectedReviewerIds" MultiSelection="true" Disabled="@_busy" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter" ToStringFunc="@EmployeeLabel">
                                         @foreach (var employee in _employees.Where(employee => employee.Id != _revision?.DocumentOwnerId))
                                         {
                                             <MudSelectItem T="Guid" Value="employee.Id">@employee.Name (@employee.EmployeeNumber)</MudSelectItem>
@@ -313,7 +314,11 @@ else
 
                 <MudPaper Class="pa-5 mt-5" Elevation="1">
                     <h2 class="administration-title"><MudIcon Icon="@Icons.Material.Filled.Route" Size="Size.Large" aria-hidden="true" /><span>@Language["ApprovalWorkflows"]</span></h2>
-                    @if (_canManageReviews && _revision.Status == "Draft" && _workflows is not null && _workflows.Count == 0)
+                    @if (_workflowRoutesError is not null && _canManageReviews && _revision.Status == "Draft" && !_startingWorkflow)
+                    {
+                        <MudAlert Severity="Severity.Error" role="alert" Class="mb-3">@Language[_workflowRoutesError] <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" OnClick="LoadWorkflowRoutesAsync">@Language["Retry"]</MudButton></MudAlert>
+                    }
+                    @if (_canManageReviews && _revision.Status == "Draft" && _routeOptionsLoaded && _hasRouteOption && _workflows is not null && !_workflows.Any(workflow => workflow.Status == "InProgress"))
                     {
                         @if (!_startingWorkflow)
                         {
@@ -329,7 +334,7 @@ else
                                 }
                                 else
                                 {
-                                    <MudSelect T="Guid?" Label="@Language["ApprovalRoute"]" @bind-Value="_workflowRouteId" Disabled="@_busy" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter">
+                                    <MudSelect T="Guid?" Label="@Language["ApprovalRoute"]" @bind-Value="_workflowRouteId" Disabled="@_busy" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter" ToStringFunc="@RouteLabel">
                                         @foreach (var route in _workflowRoutes)
                                         {
                                             <MudSelectItem T="Guid?" Value="@((Guid?)route.Id)">@route.Name (@route.Steps.Count @Language["Steps"])</MudSelectItem>
@@ -419,7 +424,7 @@ else
                                 }
                                 else
                                 {
-                                    <MudSelect T="Guid" Label="@Language["Recipients"]" @bind-SelectedValues="_selectedRecipientIds" MultiSelection="true" Disabled="@_busy" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter">
+                                    <MudSelect T="Guid" Label="@Language["Recipients"]" @bind-SelectedValues="_selectedRecipientIds" MultiSelection="true" Disabled="@_busy" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter" ToStringFunc="@EmployeeLabel">
                                         @foreach (var employee in _employees)
                                         {
                                             <MudSelectItem T="Guid" Value="employee.Id">@employee.Name (@employee.EmployeeNumber)</MudSelectItem>
@@ -530,7 +535,7 @@ else
     private IReadOnlyList<ApprovalRouteResult> _workflowRoutes = [];
     private Guid? _workflowRouteId;
     private DateTime? _workflowDueDate;
-    private bool _startingWorkflow;
+    private bool _startingWorkflow, _routeOptionsLoaded, _hasRouteOption;
     private string? _workflowsError, _workflowRoutesError;
     private string? _error;
     private bool _loading = true;
@@ -601,6 +606,12 @@ else
             {
                 await LoadReviewsAsync();
                 await LoadWorkflowsAsync();
+            }
+            _routeOptionsLoaded = false;
+            _hasRouteOption = false;
+            if (_canManageReviews && _revision.Status == "Draft")
+            {
+                await LoadWorkflowRoutesAsync();
             }
             if (_canViewDistributions)
             {
@@ -698,6 +709,8 @@ else
             var document = await DocumentsClient.GetAsync(_revision.DocumentId);
             _workflowRoutes = await ApprovalsClient.ListRoutesAsync(document.ProjectId);
             _workflowRouteId = document.ApprovalRouteId is { } routeId && _workflowRoutes.Any(route => route.Id == routeId) ? routeId : null;
+            _hasRouteOption = document.ApprovalRouteId is not null || _workflowRoutes.Count > 0;
+            _routeOptionsLoaded = true;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -713,12 +726,23 @@ else
             _formError = "RouteRequired";
             return;
         }
-        await RunActionAsync(async () =>
+        _busy = true;
+        _formError = null;
+        try
         {
             await ApprovalsClient.StartWorkflowAsync(_revision.DocumentId, _revision.Id,
                 new StartWorkflowRequest(_workflowRouteId, DueDate: _workflowDueDate is { } due ? new DateTimeOffset(due) : null));
             _startingWorkflow = false;
-        });
+            await LoadAsync();
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _formError = exception is AdministrationException { Detail: { } detail } ? detail : "WorkflowStartFailed";
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     private async Task BeginStartReviewAsync()
@@ -908,13 +932,23 @@ else
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            _reviewsActionError = "ReviewActionFailed";
+            _reviewsActionError = exception is AdministrationException { Detail: { } detail } ? detail : "ReviewActionFailed";
         }
         finally
         {
             _busy = false;
         }
     }
+
+    private string EmployeeLabel(Guid id) =>
+        _employees.FirstOrDefault(employee => employee.Id == id) is { } employee
+            ? $"{employee.Name} ({employee.EmployeeNumber})"
+            : id.ToString();
+
+    private string RouteLabel(Guid? id) =>
+        _workflowRoutes.FirstOrDefault(route => route.Id == id) is { } route
+            ? $"{route.Name} ({route.Steps.Count} {Language["Steps"]})"
+            : id?.ToString() ?? string.Empty;
 
     private bool CanDecide(ReviewResult review) =>
         _canManageReviews && _myEmployeeId is { } me && review.Status == "InProgress"
