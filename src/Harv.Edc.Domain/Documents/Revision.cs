@@ -118,10 +118,13 @@ public sealed class Revision : AggregateRoot
             throw new DomainException("Cannot release revision: must be approved.");
         EnsureFileAttached("release");
 
+        if (actorEmployeeId is null || actorEmployeeId == Guid.Empty)
+            throw new DomainException("Cannot release revision: a signer is required.");
+
         TransitionTo(RevisionStatus.Released, actorEmployeeId, RequiredReason(reason, "release"));
         ReleasedDate = DateTimeOffset.UtcNow;
         EffectiveDate = effectiveDate;
-        Sign(actorEmployeeId, SignatureMeaning.Release);
+        Sign(actorEmployeeId.Value, SignatureMeaning.Release);
     }
 
     public string ComputeContentHash()
@@ -130,10 +133,11 @@ public sealed class Revision : AggregateRoot
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(material)));
     }
 
-    public void Sign(Guid? signedById, SignatureMeaning meaning)
+    public void Sign(Guid signedById, SignatureMeaning meaning)
     {
-        if (signedById is null || signedById == Guid.Empty) return;
-        RaiseDomainEvent(new RevisionSigned(Id, ControlledDocumentId, signedById.Value, meaning, ComputeContentHash()));
+        if (signedById == Guid.Empty)
+            throw new DomainException("A signer is required for signing.");
+        RaiseDomainEvent(new RevisionSigned(Id, ControlledDocumentId, signedById, meaning, ComputeContentHash()));
     }
 
     internal void MarkReplaces(Guid previousReleasedRevisionId)

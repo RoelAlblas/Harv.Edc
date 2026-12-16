@@ -28,7 +28,7 @@ public sealed class DomainEventTests
     }
 
     [Fact]
-    public async Task UnitOfWork_PropagatesHandlerFailureAfterPersistence()
+    public async Task UnitOfWork_RecordsHandlerFailureOnOutboxMessage()
     {
         var options = new DbContextOptionsBuilder<EdcDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
@@ -37,10 +37,16 @@ public sealed class DomainEventTests
         var project = new Project("P-2", "Name", "Description");
         db.Projects.Add(project);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => unit.SaveChangesAsync());
+        // The write is already committed when dispatch runs, so a handler
+        // failure must not surface as a request failure — the outbox retries it.
+        await unit.SaveChangesAsync();
 
         Assert.NotNull(await db.Projects.FindAsync(project.Id));
         Assert.Empty(project.DomainEvents);
+        var message = Assert.Single(db.OutboxMessages);
+        Assert.Null(message.ProcessedOnUtc);
+        Assert.Equal(1, message.Attempts);
+        Assert.Equal("Handler failed.", message.Error);
     }
 
     [Fact]

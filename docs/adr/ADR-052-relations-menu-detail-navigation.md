@@ -1,4 +1,4 @@
-# ADR-039: Relations Menu and Per-Aggregate Detail Pages in the UI
+# ADR-052: Relations Menu and Per-Aggregate Detail Pages in the UI
 
 ## Context
 

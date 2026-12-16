@@ -11,9 +11,10 @@ public sealed class DeletePermissionHandler(IRepository<Permission> permissions,
     public Task<Result<DeletePermissionResult>> HandleAsync(DeletePermissionInput input, CancellationToken cancellationToken = default) =>
         ResultExceptionBoundary.ExecuteAsync<DeletePermissionResult>(async () =>
         {
-            if (await permissions.GetByIdAsync(input.Id, cancellationToken) is null)
+            if (await permissions.GetByIdAsync(input.Id, cancellationToken) is not { } permission)
                 return new Error.NotFound();
             await AdministrationChecks.PermissionIsUnassignedAsync(assignments, input.Id, cancellationToken);
+            permission.MarkDeleted();
             if (!await permissions.DeleteAsync(input.Id, cancellationToken))
                 return new Error.NotFound();
             await unitOfWork.SaveChangesAsync(cancellationToken);

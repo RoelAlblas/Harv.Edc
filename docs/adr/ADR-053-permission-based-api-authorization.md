@@ -1,4 +1,4 @@
-# ADR-040: Permission-Based API Authorization
+# ADR-053: Permission-Based API Authorization
 
 ## Status
 

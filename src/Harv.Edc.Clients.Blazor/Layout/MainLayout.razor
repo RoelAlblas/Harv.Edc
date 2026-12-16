@@ -2,6 +2,7 @@
 @implements IDisposable
 @inject Harv.Edc.Clients.Blazor.Authentication.LoginSession Session
 @inject Harv.Edc.Clients.Blazor.Authentication.SetupState Setup
+@inject Harv.Edc.Clients.Blazor.Authentication.AuthClient Auth
 @inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
 @inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
 @inject NavigationManager Navigation
@@ -120,8 +121,13 @@ else
         Setup.Changed -= OnSetupChanged;
     }
 
-    private void SignOut()
+    private async Task SignOut()
     {
+        try { await Auth.SignOutAsync(); }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // Best effort: the token still expires on its own if the revoke call fails.
+        }
         Session.SignOut();
         Navigation.NavigateTo("/", forceLoad: false);
     }

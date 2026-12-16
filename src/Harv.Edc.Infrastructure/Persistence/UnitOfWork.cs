@@ -36,12 +36,10 @@ public sealed class UnitOfWork(EdcDbContext dbContext, IDomainEventDispatcher di
         foreach (var (aggregate, domainEvent) in events)
             aggregate.RemoveDomainEvent(domainEvent);
 
-        Exception? dispatchFailure = null;
+        // Dispatch failures are recorded on the outbox message; the background
+        // processor retries them. The committed change is never rolled back here.
         for (var index = 0; index < events.Length; index++)
         {
-            if (dispatchFailure is not null)
-                break;
-
             try
             {
                 await dispatcher.DispatchAsync(events[index].Event, cancellationToken);
@@ -50,14 +48,11 @@ public sealed class UnitOfWork(EdcDbContext dbContext, IDomainEventDispatcher di
             catch (Exception exception)
             {
                 outboxMessages[index].MarkFailed(exception.Message);
-                dispatchFailure = exception;
             }
         }
 
         if (outboxMessages.Count > 0)
             await dbContext.SaveChangesAsync(CancellationToken.None);
-        if (dispatchFailure is not null)
-            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(dispatchFailure);
         return saved;
     }
 

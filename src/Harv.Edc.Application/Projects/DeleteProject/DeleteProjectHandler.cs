@@ -11,6 +11,10 @@ public sealed class DeleteProjectHandler(IRepository<Project> repositoryProjects
     public Task<Result<DeleteProjectResult>> HandleAsync(DeleteProjectInput input, CancellationToken cancellationToken = default) =>
         ResultExceptionBoundary.ExecuteAsync<DeleteProjectResult>(async () =>
         {
+            var project = await repositoryProjects.GetByIdAsync(input.Id, cancellationToken);
+            if (project is null)
+                return new Error.NotFound();
+            project.MarkDeleted();
             if (!await repositoryProjects.DeleteAsync(input.Id, cancellationToken))
                 return new Error.NotFound();
 

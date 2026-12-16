@@ -11,4 +11,11 @@ internal static class EmployeeLookup
         Guid userId,
         CancellationToken cancellationToken) =>
         (await employees.FindAsync(new EmployeeByUserSpecification(userId), cancellationToken)).FirstOrDefault();
+
+    public static async Task<Dictionary<Guid, Employee>> FindByIdsAsync(
+        IRepository<Employee> employees,
+        IEnumerable<Guid> employeeIds,
+        CancellationToken cancellationToken) =>
+        (await employees.FindAsync(new EntitiesByIdsSpecification<Employee>(employeeIds.Distinct().ToArray()), cancellationToken))
+            .ToDictionary(employee => employee.Id);
 }

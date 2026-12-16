@@ -30,6 +30,8 @@ public sealed class LoginLanguageTests : BunitContext, IAsyncLifetime
         Services.AddSingleton(http);
         Services.AddSingleton(_language);
         Services.AddSingleton(_session);
+        Services.AddSingleton<Harv.Edc.Clients.Blazor.Authentication.AuthClient>();
+        Services.AddSingleton<Harv.Edc.Clients.Blazor.Authentication.SetupState>();
         Services.AddSingleton<LoginClient>();
         Services.AddSingleton<SiteBranding>();
         Services.AddSingleton<AdministrationClient>();
@@ -150,6 +152,14 @@ public sealed class LoginLanguageTests : BunitContext, IAsyncLifetime
             if (request.RequestUri.AbsolutePath == "/api/projects")
             {
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { projects = Array.Empty<object>(), totalCount = 0 }) });
+            }
+            if (request.RequestUri.AbsolutePath == "/api/auth/methods")
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { loginLink = true, password = false, twoFactor = false }) });
+            }
+            if (request.RequestUri.AbsolutePath == "/api/users/me")
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { id = Guid.NewGuid(), username = "viewer", email = "viewer@example.test", displayName = "Viewer", isActive = true, createdAtUtc = DateTimeOffset.UtcNow, employeeId = (Guid?)null, hasPassword = true, twoFactorEnabled = false }) });
             }
             throw new InvalidOperationException($"Unexpected request: {request.RequestUri.AbsolutePath}");
         }

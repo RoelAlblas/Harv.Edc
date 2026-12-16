@@ -2,7 +2,7 @@ using Harv.Edc.Domain.Common;
 
 namespace Harv.Edc.Domain.Authorization;
 
-public sealed class Role : Entity
+public sealed class Role : AggregateRoot
 {
     public const string AdministratorName = "admin";
 
@@ -13,23 +13,32 @@ public sealed class Role : Entity
 
     private Role() { }
 
-    public Role(string name, string description, bool isSystemRole = false)
+    public Role(string name, string description, bool isSystemRole = false, Guid? actorEmployeeId = null)
     {
         Name = Required(name, "Role name");
         Description = Required(description, "Role description");
         IsSystemRole = isSystemRole;
         CreatedAtUtc = DateTimeOffset.UtcNow;
+        RaiseDomainEvent(new RoleCreated(Id, actorEmployeeId));
     }
 
     public bool IsAdministrator() =>
         string.Equals(Name, AdministratorName, StringComparison.OrdinalIgnoreCase);
 
-    public void Update(string name, string description, bool isSystemRole)
+    public void Update(string name, string description, bool isSystemRole, Guid? actorEmployeeId = null)
     {
+        var previous = (Name, Description, IsSystemRole);
         Name = Required(name, "Role name");
         Description = Required(description, "Role description");
         IsSystemRole = isSystemRole;
+        if (previous != (Name, Description, IsSystemRole))
+            RaiseDomainEvent(new RoleUpdated(Id, actorEmployeeId,
+                Name, Description, IsSystemRole,
+                previous.Name, previous.Description, previous.IsSystemRole));
     }
+
+    public void MarkDeleted(Guid? actorEmployeeId = null) =>
+        RaiseDomainEvent(new RoleDeleted(Id, actorEmployeeId, Name));
 
     private static string Required(string value, string fieldName)
     {

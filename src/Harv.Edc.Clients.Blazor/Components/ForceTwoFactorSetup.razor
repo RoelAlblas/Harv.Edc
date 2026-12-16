@@ -10,6 +10,8 @@
 
     @if (_setup is null)
     {
+        <label for="forced-setup-password">@Language["CurrentPassword"]</label>
+        <input id="forced-setup-password" type="password" @bind="_password" autocomplete="current-password" disabled="@_busy" />
         @if (_error is not null) { <p role="alert" class="validation-message">@Language[_error]</p> }
         <button type="button" class="app-button app-button-primary" @onclick="BeginSetupAsync" disabled="@_busy">
             <MudIcon Icon="@Icons.Material.Filled.QrCode2" Size="Size.Small" aria-hidden="true" />@Language["EnableTwoFactor"]
@@ -44,7 +46,7 @@
     private AuthClient.TwoFactorSetup? _setup;
     private IReadOnlyList<string>? _recoveryCodes;
     private ElementReference _qrElement;
-    private string? _code, _error;
+    private string? _code, _password, _error;
     private bool _busy, _renderQr;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -59,13 +61,20 @@
 
     private async Task BeginSetupAsync()
     {
+        if (string.IsNullOrWhiteSpace(_password))
+        {
+            _error = "PasswordRequired";
+            return;
+        }
+        if (_busy) return;
         _error = null;
         _busy = true;
         try
         {
-            _setup = await Auth.BeginTwoFactorSetupAsync();
-            if (_setup is null) { _error = "SendFailed"; return; }
+            _setup = await Auth.BeginTwoFactorSetupAsync(_password);
+            if (_setup is null) { _error = "InvalidCredentials"; return; }
             _code = null;
+            _password = null;
             _renderQr = true;
         }
         catch (HttpRequestException) { _error = "ConnectionFailed"; }

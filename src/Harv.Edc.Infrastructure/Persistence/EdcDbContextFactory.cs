@@ -8,7 +8,8 @@ public sealed class EdcDbContextFactory : IDesignTimeDbContextFactory<EdcDbConte
     public EdcDbContext CreateDbContext(string[] args)
     {
         var connectionString = Environment.GetEnvironmentVariable("ConnectionStrings__Edc")
-            ?? "Server=13.140.157.65;Database=Harv.Edc;User Id=sa;Password=yVyKCTL*awWUmG6H#s4n;TrustServerCertificate=True;";
+            ?? throw new InvalidOperationException(
+                "Set the ConnectionStrings__Edc environment variable to run design-time EF commands.");
         var options = new DbContextOptionsBuilder<EdcDbContext>()
             .UseSqlServer(connectionString)
             .Options;

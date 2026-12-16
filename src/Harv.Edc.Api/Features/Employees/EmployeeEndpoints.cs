@@ -21,7 +21,13 @@ public static class EmployeeEndpoints
     public static void MapLookup(IEndpointRouteBuilder routes) =>
         routes.MapGet("/api/employees/lookup", Lookup)
             .WithTags("Employees")
-            .RequireAuthorization(AuthorizationPolicies.SelfService);
+            .RequireAuthorization(policy => policy
+                .RequireAuthenticatedUser()
+                .RequireAssertion(context => context.User.Claims.Any(claim => claim.Type == "permission" &&
+                    (string.Equals(claim.Value, "reviews.manage", StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(claim.Value, "distributions.create", StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(claim.Value, "documents.create", StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(claim.Value, "documents.update", StringComparison.OrdinalIgnoreCase)))));
 
     private static async Task<Results<Ok<EmployeeLookupResult>, ProblemHttpResult>> Lookup(
         IRequestHandler<LookupEmployeesInput, Result<EmployeeLookupResult>> handler,

@@ -12,21 +12,30 @@ public sealed class Employee : AggregateRoot
 
     private Employee() { }
 
-    public Employee(string employeeNumber, string name, User? user = null)
+    public Employee(string employeeNumber, string name, User? user = null, Guid? actorEmployeeId = null)
     {
         EmployeeNumber = Required(employeeNumber, "Employee number");
         Name = Required(name, "Name");
         User = user;
         UserId = user?.Id;
+        RaiseDomainEvent(new EmployeeCreated(Id, actorEmployeeId));
     }
 
-    public void Update(string employeeNumber, string name, User? user)
+    public void Update(string employeeNumber, string name, User? user, Guid? actorEmployeeId = null)
     {
+        var previous = (EmployeeNumber, Name, UserId);
         EmployeeNumber = Required(employeeNumber, "Employee number");
         Name = Required(name, "Name");
         User = user;
         UserId = user?.Id;
+        if (previous != (EmployeeNumber, Name, UserId))
+            RaiseDomainEvent(new EmployeeUpdated(Id, actorEmployeeId,
+                EmployeeNumber, Name, UserId,
+                previous.EmployeeNumber, previous.Name, previous.UserId));
     }
+
+    public void MarkDeleted(Guid? actorEmployeeId = null) =>
+        RaiseDomainEvent(new EmployeeDeleted(Id, actorEmployeeId, EmployeeNumber));
 
     private static string Required(string value, string fieldName)
     {

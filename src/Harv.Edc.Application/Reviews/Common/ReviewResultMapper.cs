@@ -52,6 +52,18 @@ internal static class ReviewResultMapper
             comment.Anchor,
             comment.ParentCommentId);
 
+    public static IEnumerable<Guid> EmployeeIds(Review review) =>
+        review.Reviewers.Select(reviewer => reviewer.EmployeeId)
+            .Concat(review.Comments.SelectMany(CommentEmployeeIds))
+            .Append(review.StartedById);
+
+    public static IEnumerable<Guid> CommentEmployeeIds(ReviewComment comment)
+    {
+        yield return comment.AuthorId;
+        if (comment.ClosedById is { } closedById)
+            yield return closedById;
+    }
+
     private static string? Name(Guid employeeId, IReadOnlyDictionary<Guid, Employee> employees) =>
         employees.TryGetValue(employeeId, out var employee) ? employee.Name : null;
 }

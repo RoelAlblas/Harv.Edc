@@ -72,6 +72,17 @@ builder.Services
             ValidAudience = jwt["Audience"],
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
         };
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var jti = context.Principal?.FindFirst(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Jti)?.Value;
+                if (jti is not null &&
+                    await context.HttpContext.RequestServices.GetRequiredService<ITokenDenylist>()
+                        .IsRevokedAsync(jti, context.HttpContext.RequestAborted))
+                    context.Fail("The token has been revoked.");
+            }
+        };
     });
 builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme).ValidateOnStart();
 builder.Services.AddAuthorization(options =>
@@ -192,6 +203,7 @@ app.Use(async (context, next) =>
     await next();
 });
 app.Services.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>().Get(JwtBearerDefaults.AuthenticationScheme);
+app.Services.GetRequiredService<ISecretProtector>();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<EdcDbContext>();

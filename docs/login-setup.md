@@ -12,11 +12,12 @@ The API sends links using SendGrid and the Blazor client exchanges them for an A
 	 "Email:SendGrid:ApiKey": "<your-sendgrid-api-key>",
 	 "Email:SendGrid:SenderAddress": "<your-verified-sender-address>",
 	 "ConnectionStrings:Edc": "<your-sql-server-connection-string>",
-	 "Jwt:Key": "<your-secret-signing-key-at-least-32-bytes>"
+	 "Jwt:Key": "<your-secret-signing-key-at-least-32-bytes>",
+	 "Security:MasterKey": "<base64-encoded-32-byte-key>"
    }
    ```
 
-   User Secrets are local to the current Windows user, are not encrypted, and are loaded for the API in the Development environment. They are not deployed with the application. Use a secure server-side secret store for production. The JWT key must be at least 32 UTF-8 bytes and must be generated securely for each environment; changing it invalidates existing tokens.
+   User Secrets are local to the current Windows user, are not encrypted, and are loaded for the API in the Development environment. They are not deployed with the application. Use a secure server-side secret store for production. The JWT key must be at least 32 UTF-8 bytes and must be generated securely for each environment; changing it invalidates existing tokens. `Security:MasterKey` encrypts TOTP secrets and hashes recovery codes; generate it once per environment (e.g. `[Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Max 256 } -AsByte))`) — changing it makes existing 2FA enrollments unusable.
 
    The development configuration sets `Email:LoginUrl` to `https://localhost:7105/login`. The Blazor configuration points `ApiBaseUrl` at `https://localhost:7265/`. Update both and the API's allowed CORS origins if using different addresses. Configure matching `Jwt:Issuer` and `Jwt:Audience` settings for your environment.
 3. Apply the Infrastructure EF Core migrations to the intended SQL Server database using the team's reviewed database deployment procedure. Confirm the `Users`, `LoginLinkTokens`, and `Settings` tables exist. Do not apply a migration to a shared database without approval and a backup. The EF design-time factory requires the `ConnectionStrings__Edc` environment variable explicitly; it does not read API User Secrets. For a local database, set that variable securely in the current PowerShell session to the intended connection string, then run from the repository root:

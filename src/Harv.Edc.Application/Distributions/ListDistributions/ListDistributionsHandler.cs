@@ -1,4 +1,5 @@
 using Harv.Edc.Application.Abstractions;
+using Harv.Edc.Application.Employees;
 using Harv.Edc.BuildingBlocks.Requests;
 using Harv.Edc.BuildingBlocks.Results;
 using Harv.Edc.Contracts.Distributions;
@@ -20,7 +21,8 @@ public sealed class ListDistributionsHandler(
         {
             var distributions = await repositoryDistributions.FindAsync(
                 new DistributionsByRevisionSpecification(input.RevisionId), cancellationToken);
-            var employees = (await repositoryEmployees.GetAllAsync(cancellationToken)).ToDictionary(employee => employee.Id);
+            var employees = await EmployeeLookup.FindByIdsAsync(repositoryEmployees,
+                distributions.SelectMany(DistributionResultMapper.EmployeeIds), cancellationToken);
             return Result<ListDistributionsResult>.Ok(new ListDistributionsResult(
                 distributions.Select(distribution => DistributionResultMapper.Map(distribution, employees)).ToArray()));
         });

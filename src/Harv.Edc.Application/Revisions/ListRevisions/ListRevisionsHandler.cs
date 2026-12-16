@@ -1,9 +1,11 @@
 using Harv.Edc.Application.Abstractions;
+using Harv.Edc.Application.Employees;
 using Harv.Edc.BuildingBlocks.Requests;
 using Harv.Edc.BuildingBlocks.Results;
 using Harv.Edc.Contracts.Revisions;
 using Harv.Edc.Domain.Documents;
 using Harv.Edc.Domain.Employees;
+using Harv.Edc.Domain.Specifications;
 
 namespace Harv.Edc.Application.Revisions;
 
@@ -16,13 +18,17 @@ public sealed class ListRevisionsHandler(
         ListRevisionsInput input,
         CancellationToken cancellationToken = default)
     {
-        var documents = await repositoryDocuments.GetAllAsync(cancellationToken);
-        var employees = (await repositoryEmployees.GetAllAsync(cancellationToken))
-            .ToDictionary(employee => employee.Id);
-        var revisions = documents
-            .Where(document => input.DocumentId is null || document.Id == input.DocumentId)
+        var documents = input.DocumentId is { } documentId
+            ? await repositoryDocuments.FindAsync(new EntitiesByIdsSpecification<ControlledDocument>([documentId]), cancellationToken)
+            : await repositoryDocuments.GetAllAsync(cancellationToken);
+
+        var pairs = documents
             .SelectMany(document => document.Revisions.Select(revision => (document, revision)))
             .Where(pair => input.OwnerId is null || pair.revision.OwnerId == input.OwnerId)
+            .ToArray();
+        var employees = await EmployeeLookup.FindByIdsAsync(repositoryEmployees,
+            pairs.Select(pair => pair.revision.OwnerId).OfType<Guid>(), cancellationToken);
+        var revisions = pairs
             .Select(pair => RevisionResultMapper.Map(
                 pair.revision,
                 pair.document,

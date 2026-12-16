@@ -22,6 +22,10 @@ public sealed class DeleteEmployeeHandler(
             if (ownedProjects.Count > 0)
                 return new Error.Conflict("The employee still owns projects.");
 
+            var employee = await repositoryEmployees.GetByIdAsync(input.Id, cancellationToken);
+            if (employee is null)
+                return new Error.NotFound();
+            employee.MarkDeleted();
             if (!await repositoryEmployees.DeleteAsync(input.Id, cancellationToken))
                 return new Error.NotFound();
 

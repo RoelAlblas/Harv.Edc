@@ -1,4 +1,5 @@
 using Harv.Edc.Application.Abstractions;
+using Harv.Edc.Application.Employees;
 using Harv.Edc.BuildingBlocks.Requests;
 using Harv.Edc.BuildingBlocks.Results;
 using Harv.Edc.Contracts.Documents;
@@ -22,11 +23,9 @@ public sealed class GetDocumentHandler(
         if (document is null)
             return Result<DocumentResult>.NotFound();
 
-        var owner = document.OwnerId is { } ownerId
-            ? await repositoryEmployees.GetByIdAsync(ownerId, cancellationToken)
-            : null;
-        var employees = (await repositoryEmployees.GetAllAsync(cancellationToken))
-            .ToDictionary(employee => employee.Id);
+        var employees = await EmployeeLookup.FindByIdsAsync(repositoryEmployees,
+            DocumentResultMapper.EmployeeIds(document), cancellationToken);
+        var owner = document.OwnerId is { } ownerId ? employees.GetValueOrDefault(ownerId) : null;
         var project = await repositoryProjects.GetByIdAsync(document.ProjectId, cancellationToken);
         return Result<DocumentResult>.Ok(new DocumentResult(
             document.Id,

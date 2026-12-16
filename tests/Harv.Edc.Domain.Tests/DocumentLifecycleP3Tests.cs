@@ -105,15 +105,16 @@ public sealed class DocumentLifecycleP3Tests
     public void ReleaseRevision_LinksReplacesRevisionAndSetsObsoletedDate()
     {
         var document = NewDocument();
+        var actor = Guid.NewGuid();
         var first = document.AddRevision("A", "files/a");
         var second = document.AddRevision("B", "files/b");
         first.StartReview();
         first.Approve();
-        document.ReleaseRevision(first.Id, "initial release");
+        document.ReleaseRevision(first.Id, "initial release", actor);
         second.StartReview();
         second.Approve();
 
-        document.ReleaseRevision(second.Id, "second release");
+        document.ReleaseRevision(second.Id, "second release", actor);
 
         Assert.Equal(RevisionStatus.Obsolete, first.Status);
         Assert.NotNull(first.ObsoletedDate);

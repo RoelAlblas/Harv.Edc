@@ -29,8 +29,9 @@ public sealed class ReactivateDocumentHandler(
             document.Reactivate(input.Reason, actor?.Id);
             await repositoryDocuments.UpdateAsync(document, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
-            var employees = (await repositoryEmployees.GetAllAsync(cancellationToken)).ToDictionary(employee => employee.Id);
-            var owner = document.OwnerId is { } ownerId && employees.TryGetValue(ownerId, out var ownerEmployee) ? ownerEmployee : null;
+            var employees = await EmployeeLookup.FindByIdsAsync(repositoryEmployees,
+                DocumentResultMapper.EmployeeIds(document), cancellationToken);
+            var owner = document.OwnerId is { } ownerId ? employees.GetValueOrDefault(ownerId) : null;
             var project = await repositoryProjects.GetByIdAsync(document.ProjectId, cancellationToken);
             return Result<DocumentResult>.Ok(DocumentResultMapper.Map(document, project, owner, employees));
         });

@@ -361,3 +361,12 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# AI-agent session state
+session-state/
+
+# Build-output dirs created by mangled absolute paths
+*harv-build-out*/
+
+# Windows reserved-name artifact from `> nul` redirects
+nul

@@ -4,6 +4,8 @@ namespace Harv.Edc.Domain.Common;
 
 public abstract class AggregateRoot : Entity
 {
+    public byte[] RowVersion { get; private set; } = [];
+
     private readonly List<IDomainEvent> _domainEvents = [];
 
     [NotMapped]

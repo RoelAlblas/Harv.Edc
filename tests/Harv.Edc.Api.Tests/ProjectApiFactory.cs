@@ -29,6 +29,7 @@ public sealed class ProjectApiFactory : WebApplicationFactory<Program>
         builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Jwt:Key"] = "test-only-key-not-for-production-1234567890",
+            ["Security:MasterKey"] = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
         }));
         builder.ConfigureServices(services =>
         {

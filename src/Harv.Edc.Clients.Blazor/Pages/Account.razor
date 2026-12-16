@@ -66,12 +66,16 @@ else
                         <p role="status">@Language["TwoFactorEnabled"]</p>
                         <label for="disable-code">@Language["TwoFactorCode"]</label>
                         <input id="disable-code" type="text" inputmode="numeric" @bind="_totpCode" autocomplete="one-time-code" disabled="@_busy" />
+                        <label for="disable-password">@Language["CurrentPassword"]</label>
+                        <input id="disable-password" type="password" @bind="_twoFactorPassword" autocomplete="current-password" disabled="@_busy" />
                         @if (_twoFactorError is not null) { <p role="alert" class="validation-message">@Language[_twoFactorError]</p> }
                         <button type="button" class="app-button app-button-secondary" @onclick="DisableTwoFactorAsync" disabled="@_busy">@Language["DisableTwoFactor"]</button>
                     }
                     else if (_setup is null)
                     {
                         <p>@Language["TwoFactorDescription"]</p>
+                        <label for="setup-password">@Language["CurrentPassword"]</label>
+                        <input id="setup-password" type="password" @bind="_twoFactorPassword" autocomplete="current-password" disabled="@_busy" />
                         @if (_twoFactorError is not null) { <p role="alert" class="validation-message">@Language[_twoFactorError]</p> }
                         <button type="button" class="app-button app-button-primary" @onclick="BeginSetupAsync" disabled="@_busy">
                             <MudIcon Icon="@Icons.Material.Filled.QrCode2" Size="Size.Small" aria-hidden="true" />@Language["EnableTwoFactor"]
@@ -115,7 +119,7 @@ else
     private AuthClient.TwoFactorSetup? _setup;
     private IReadOnlyList<string>? _recoveryCodes;
     private ElementReference _qrElement;
-    private string? _currentPassword, _newPassword, _confirmPassword, _totpCode;
+    private string? _currentPassword, _newPassword, _confirmPassword, _totpCode, _twoFactorPassword;
     private string? _passwordError, _twoFactorError, _loadError;
     private bool _busy, _passwordSaved, _renderQr;
 
@@ -194,13 +198,20 @@ else
 
     private async Task BeginSetupAsync()
     {
+        if (string.IsNullOrWhiteSpace(_twoFactorPassword))
+        {
+            _twoFactorError = "PasswordRequired";
+            return;
+        }
+        if (_busy) return;
         _twoFactorError = null;
         _busy = true;
         try
         {
-            _setup = await Auth.BeginTwoFactorSetupAsync();
-            if (_setup is null) { _twoFactorError = "SendFailed"; return; }
+            _setup = await Auth.BeginTwoFactorSetupAsync(_twoFactorPassword);
+            if (_setup is null) { _twoFactorError = "InvalidCredentials"; return; }
             _totpCode = null;
+            _twoFactorPassword = null;
             _renderQr = true;
         }
         catch (HttpRequestException) { _twoFactorError = "ConnectionFailed"; }
@@ -244,15 +255,21 @@ else
             _twoFactorError = "TwoFactorCodeRequired";
             return;
         }
+        if (string.IsNullOrWhiteSpace(_twoFactorPassword))
+        {
+            _twoFactorError = "PasswordRequired";
+            return;
+        }
         if (_busy) return;
         _twoFactorError = null;
         _busy = true;
         try
         {
-            if (await Auth.DisableTwoFactorAsync(_totpCode))
+            if (await Auth.DisableTwoFactorAsync(_totpCode, _twoFactorPassword))
             {
                 _user = _user! with { TwoFactorEnabled = false };
                 _totpCode = null;
+                _twoFactorPassword = null;
             }
             else
             {

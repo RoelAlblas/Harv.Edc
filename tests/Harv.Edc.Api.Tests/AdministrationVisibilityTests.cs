@@ -29,6 +29,8 @@ public sealed class AdministrationVisibilityTests : BunitContext, IAsyncLifetime
         Services.AddSingleton(http);
         Services.AddSingleton(_session);
         Services.AddSingleton(_language);
+        Services.AddSingleton<Harv.Edc.Clients.Blazor.Authentication.AuthClient>();
+        Services.AddSingleton<Harv.Edc.Clients.Blazor.Authentication.SetupState>();
         Services.AddSingleton<AdministrationClient>();
         Services.AddSingleton<ProjectsClient>();
         Services.AddSingleton<Harv.Edc.Clients.Blazor.Users.UsersClient>();
@@ -262,6 +264,14 @@ public sealed class AdministrationVisibilityTests : BunitContext, IAsyncLifetime
             if (request.RequestUri!.AbsolutePath == "/api/audit")
             {
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { records = Array.Empty<object>() }) };
+            }
+            if (request.RequestUri!.AbsolutePath == "/api/auth/methods")
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { loginLink = true, password = true, twoFactor = false }) };
+            }
+            if (request.RequestUri!.AbsolutePath == "/api/users/me")
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { id = Guid.NewGuid(), username = "admin", email = "admin@example.test", displayName = "Admin", isActive = true, createdAtUtc = DateTimeOffset.UtcNow, employeeId = (Guid?)null, hasPassword = true, twoFactorEnabled = false }) };
             }
             throw new InvalidOperationException("Unexpected API request.");
         }

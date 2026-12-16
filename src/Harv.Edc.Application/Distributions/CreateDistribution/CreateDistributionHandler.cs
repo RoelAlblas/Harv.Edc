@@ -36,8 +36,9 @@ public sealed class CreateDistributionHandler(
             if (actor is null)
                 return new Error.DomainRuleViolation("The current user is not linked to an employee.");
 
-            var employees = (await repositoryEmployees.GetAllAsync(cancellationToken)).ToDictionary(employee => employee.Id);
             var recipientIds = input.RecipientEmployeeIds.Distinct().ToList();
+            var employees = await EmployeeLookup.FindByIdsAsync(repositoryEmployees,
+                recipientIds.Append(actor.Id), cancellationToken);
             if (recipientIds.Any(id => !employees.ContainsKey(id)))
                 return Result<DistributionResult>.NotFound();
 

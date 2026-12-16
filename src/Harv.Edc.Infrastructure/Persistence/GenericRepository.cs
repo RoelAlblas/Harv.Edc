@@ -30,12 +30,13 @@ public sealed class GenericRepository<T>(EdcDbContext dbContext) : IRepository<T
         await _entities.FindAsync([id], cancellationToken);
 
     public async Task<IReadOnlyList<T>> GetAllAsync(CancellationToken cancellationToken = default) =>
-        await _entities.ToListAsync(cancellationToken);
+        await _entities.AsNoTracking().ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<T>> FindAsync(
         ISpecification<T> specification,
         CancellationToken cancellationToken = default) =>
         await _entities
+            .AsNoTracking()
             .Where(specification.ToExpression())
             .ToListAsync(cancellationToken);
 

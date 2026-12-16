@@ -42,7 +42,8 @@ public sealed class AddReviewCommentHandler(
             await repositoryComments.AddAsync(comment, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
 
-            var employees = (await repositoryEmployees.GetAllAsync(cancellationToken)).ToDictionary(employee => employee.Id);
+            var employees = await EmployeeLookup.FindByIdsAsync(repositoryEmployees,
+                ReviewResultMapper.CommentEmployeeIds(comment), cancellationToken);
             return Result<ReviewCommentResult>.Ok(ReviewResultMapper.Map(comment, employees));
         });
 }

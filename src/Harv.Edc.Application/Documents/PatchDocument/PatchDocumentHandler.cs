@@ -54,11 +54,11 @@ public sealed class PatchDocumentHandler(
             await repositoryDocuments.UpdateAsync(document, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
 
+            var employees = await EmployeeLookup.FindByIdsAsync(repositoryEmployees,
+                DocumentResultMapper.EmployeeIds(document), cancellationToken);
             var effectiveOwner = owner ?? (document.OwnerId is { } existingOwnerId
-                ? await repositoryEmployees.GetByIdAsync(existingOwnerId, cancellationToken)
+                ? employees.GetValueOrDefault(existingOwnerId)
                 : null);
-            var employees = (await repositoryEmployees.GetAllAsync(cancellationToken))
-                .ToDictionary(employee => employee.Id);
             var effectiveProject = project ?? document.Project
                 ?? await repositoryProjects.GetByIdAsync(document.ProjectId, cancellationToken);
             return Result<DocumentResult>.Ok(new DocumentResult(

@@ -15,6 +15,7 @@ public sealed class DeleteRoleHandler(IRepository<Role> roles, IUnitOfWork unitO
                 return new Error.NotFound();
             if (role.IsAdministrator())
                 return new Error.DomainRuleViolation("The administrator role cannot be deleted.");
+            role.MarkDeleted();
             if (!await roles.DeleteAsync(input.Id, cancellationToken))
                 return new Error.NotFound();
             await unitOfWork.SaveChangesAsync(cancellationToken);

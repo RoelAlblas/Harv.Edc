@@ -16,7 +16,7 @@ public sealed class RetentionSweepService(
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!!string.Equals(configuration["Retention:Enabled"], "false", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(configuration["Retention:Enabled"], "false", StringComparison.OrdinalIgnoreCase))
             return;
 
         var interval = TimeSpan.FromHours(Math.Max(1, int.TryParse(configuration["Retention:SweepIntervalHours"], out var parsedSweep) ? parsedSweep : 24));
@@ -81,10 +81,16 @@ public sealed class RetentionSweepService(
             }
         }
 
-        if (archived > 0)
-        {
+        var expiredTokens = await dbContext.RevokedTokens
+            .Where(token => token.ExpiresAtUtc <= now)
+            .ToListAsync(cancellationToken);
+        dbContext.RevokedTokens.RemoveRange(expiredTokens);
+
+        if (archived > 0 || expiredTokens.Count > 0)
             await unitOfWork.SaveChangesAsync(cancellationToken);
+        if (archived > 0)
             logger.LogInformation("Retention sweep archived {Count} obsolete revision(s).", archived);
-        }
+        if (expiredTokens.Count > 0)
+            logger.LogInformation("Retention sweep purged {Count} expired revoked token(s).", expiredTokens.Count);
     }
 }

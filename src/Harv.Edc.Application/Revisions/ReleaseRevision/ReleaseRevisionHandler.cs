@@ -34,7 +34,10 @@ public sealed class ReleaseRevisionHandler(
                 return Result<RevisionResult>.NotFound();
 
             var actor = await EmployeeLookup.FindByUserAsync(repositoryEmployees, input.ActorUserId, cancellationToken);
-            document.ReleaseRevision(revision.Id, input.Reason, actor?.Id, input.EffectiveDate);
+            if (actor is null)
+                return new Error.DomainRuleViolation("The current user is not linked to an employee.");
+
+            document.ReleaseRevision(revision.Id, input.Reason, actor.Id, input.EffectiveDate);
             await repositoryRevisions.UpdateAsync(revision, cancellationToken);
             await repositoryDocuments.UpdateAsync(document, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);

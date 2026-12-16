@@ -24,6 +24,7 @@ public sealed class PasswordAuthService(
     ICompanyNameProvider branding,
     ISettingsStore settings,
     IOptions<EmailThemeOptions> emailTheme,
+    ISecretProtector secretProtector,
     IUnitOfWork unitOfWork) : IPasswordAuthService
 {
     private static readonly TimeSpan ChallengeLifetime = TimeSpan.FromMinutes(5);
@@ -31,6 +32,7 @@ public sealed class PasswordAuthService(
     private const int MaxFailedAttempts = 5;
     private static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
     private const int RecoveryCodeCount = 10;
+    private static readonly string DummyPasswordHash = new Pbkdf2PasswordHasher().Hash("dummy-password");
 
     public async Task<PasswordSignInOutcome> SignInAsync(string usernameOrEmail, string password, CancellationToken cancellationToken = default)
     {
@@ -42,10 +44,15 @@ public sealed class PasswordAuthService(
             (candidate.Email.ToLower() == normalized || candidate.Username.ToLower() == normalized) && candidate.IsActive,
             cancellationToken);
         if (user is null || user.PasswordHash is null)
+        {
+            // Equalize response timing so unknown accounts are not distinguishable.
+            passwordHasher.Verify(password, DummyPasswordHash);
             return new PasswordSignInOutcome(PasswordSignInStatus.InvalidCredentials, null, null);
+        }
+        var passwordValid = passwordHasher.Verify(password, user.PasswordHash);
         if (user.IsLockedOut(DateTimeOffset.UtcNow))
             return new PasswordSignInOutcome(PasswordSignInStatus.LockedOut, null, null);
-        if (!passwordHasher.Verify(password, user.PasswordHash))
+        if (!passwordValid)
         {
             user.RecordFailedAccess(MaxFailedAttempts, LockoutDuration);
             await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -70,6 +77,10 @@ public sealed class PasswordAuthService(
         if (!await IsMethodEnabledAsync(SettingKeys.AuthMethodTwoFactor, cancellationToken))
             return null;
 
+        await using var transaction = dbContext.Database.IsRelational()
+            ? await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken)
+            : null;
+
         var challenge = await dbContext.TwoFactorChallenges
             .SingleOrDefaultAsync(candidate => candidate.Id == challengeId, cancellationToken);
         if (challenge is null || challenge.ConsumedAtUtc is not null || challenge.ExpiresAtUtc <= DateTimeOffset.UtcNow)
@@ -80,12 +91,14 @@ public sealed class PasswordAuthService(
         if (user is null || !user.TwoFactorEnabled || user.TwoFactorSecret is null || user.IsLockedOut(DateTimeOffset.UtcNow))
             return null;
 
-        if (!totpService.Validate(user.TwoFactorSecret, code))
+        if (!totpService.Validate(secretProtector.Unprotect(user.TwoFactorSecret), code))
         {
             if (!await TryConsumeRecoveryCodeAsync(user.Id, code, cancellationToken))
             {
                 user.RecordFailedAccess(MaxFailedAttempts, LockoutDuration);
                 await unitOfWork.SaveChangesAsync(cancellationToken);
+                if (transaction is not null)
+                    await transaction.CommitAsync(cancellationToken);
                 return null;
             }
         }
@@ -93,6 +106,8 @@ public sealed class PasswordAuthService(
         challenge.Consume();
         user.ResetFailedAccess();
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        if (transaction is not null)
+            await transaction.CommitAsync(cancellationToken);
         return await IssueTokenAsync(user, cancellationToken);
     }
 
@@ -195,7 +210,7 @@ public sealed class PasswordAuthService(
         return true;
     }
 
-    public async Task<TwoFactorSetupOutcome?> BeginTwoFactorSetupAsync(Guid userId, CancellationToken cancellationToken = default)
+    public async Task<TwoFactorSetupOutcome?> BeginTwoFactorSetupAsync(Guid userId, string password, CancellationToken cancellationToken = default)
     {
         if (!await IsMethodEnabledAsync(SettingKeys.AuthMethodTwoFactor, cancellationToken))
             return null;
@@ -204,9 +219,15 @@ public sealed class PasswordAuthService(
             candidate => candidate.Id == userId && candidate.IsActive, cancellationToken);
         if (user is null || user.PasswordHash is null)
             return null;
+        if (!passwordHasher.Verify(password, user.PasswordHash))
+        {
+            user.RecordFailedAccess(MaxFailedAttempts, LockoutDuration);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            return null;
+        }
 
         var secret = totpService.GenerateSecret();
-        user.SetTwoFactorSecret(secret);
+        user.SetTwoFactorSecret(secretProtector.Protect(secret));
         await unitOfWork.SaveChangesAsync(cancellationToken);
         var companyName = await branding.GetAsync(cancellationToken);
         return new TwoFactorSetupOutcome(secret, totpService.BuildUri(secret, companyName, user.Email));
@@ -216,7 +237,7 @@ public sealed class PasswordAuthService(
     {
         var user = await dbContext.Users.SingleOrDefaultAsync(
             candidate => candidate.Id == userId && candidate.IsActive, cancellationToken);
-        if (user is null || user.TwoFactorSecret is null || !totpService.Validate(user.TwoFactorSecret, code))
+        if (user is null || user.TwoFactorSecret is null || !totpService.Validate(secretProtector.Unprotect(user.TwoFactorSecret), code))
             return null;
 
         user.EnableTwoFactor();
@@ -231,19 +252,25 @@ public sealed class PasswordAuthService(
             .ToArray();
         foreach (var recoveryCode in recoveryCodes)
         {
-            dbContext.UserRecoveryCodes.Add(new UserRecoveryCode(user.Id, RecoveryCodeHash(recoveryCode)));
+            dbContext.UserRecoveryCodes.Add(new UserRecoveryCode(user.Id, secretProtector.KeyedHash(recoveryCode)));
         }
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return new TwoFactorConfirmOutcome(recoveryCodes);
     }
 
-    public async Task<bool> DisableTwoFactorAsync(Guid userId, string code, CancellationToken cancellationToken = default)
+    public async Task<bool> DisableTwoFactorAsync(Guid userId, string code, string password, CancellationToken cancellationToken = default)
     {
         var user = await dbContext.Users.SingleOrDefaultAsync(
             candidate => candidate.Id == userId && candidate.IsActive, cancellationToken);
-        if (user is null || !user.TwoFactorEnabled || user.TwoFactorSecret is null)
+        if (user is null || !user.TwoFactorEnabled || user.TwoFactorSecret is null || user.PasswordHash is null)
             return false;
-        if (!totpService.Validate(user.TwoFactorSecret, code) && !await TryConsumeRecoveryCodeAsync(user.Id, code, cancellationToken))
+        if (!passwordHasher.Verify(password, user.PasswordHash))
+        {
+            user.RecordFailedAccess(MaxFailedAttempts, LockoutDuration);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            return false;
+        }
+        if (!totpService.Validate(secretProtector.Unprotect(user.TwoFactorSecret), code) && !await TryConsumeRecoveryCodeAsync(user.Id, code, cancellationToken))
             return false;
 
         user.DisableTwoFactor();
@@ -263,7 +290,7 @@ public sealed class PasswordAuthService(
 
     private async Task<bool> TryConsumeRecoveryCodeAsync(Guid userId, string code, CancellationToken cancellationToken)
     {
-        var hash = RecoveryCodeHash(code);
+        var hash = secretProtector.KeyedHash(code);
         var recovery = await dbContext.UserRecoveryCodes
             .SingleOrDefaultAsync(candidate => candidate.UserId == userId && candidate.CodeHash == hash && candidate.ConsumedAtUtc == null,
                 cancellationToken);
@@ -275,13 +302,9 @@ public sealed class PasswordAuthService(
 
     private static string GenerateRecoveryCode()
     {
-        var bytes = RandomNumberGenerator.GetBytes(5);
-        var value = Convert.ToHexString(bytes).ToLowerInvariant();
-        return $"{value[..4]}-{value[4..8]}-{value[8..]}";
+        var value = Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant();
+        return $"{value[..4]}-{value[4..8]}-{value[8..12]}-{value[12..]}";
     }
-
-    private static string RecoveryCodeHash(string code) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(code.Trim().ToLowerInvariant())));
 
     private Uri GetResetUri()
     {

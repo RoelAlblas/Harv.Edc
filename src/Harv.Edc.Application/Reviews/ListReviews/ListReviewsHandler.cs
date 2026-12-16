@@ -1,4 +1,5 @@
 using Harv.Edc.Application.Abstractions;
+using Harv.Edc.Application.Employees;
 using Harv.Edc.BuildingBlocks.Requests;
 using Harv.Edc.BuildingBlocks.Results;
 using Harv.Edc.Contracts.Reviews;
@@ -23,7 +24,8 @@ public sealed class ListReviewsHandler(
             return Result<ListReviewsResult>.NotFound();
 
         var reviews = await repositoryReviews.FindAsync(new ReviewsByRevisionSpecification(input.RevisionId), cancellationToken);
-        var employees = (await repositoryEmployees.GetAllAsync(cancellationToken)).ToDictionary(employee => employee.Id);
+        var employees = await EmployeeLookup.FindByIdsAsync(repositoryEmployees,
+            reviews.SelectMany(ReviewResultMapper.EmployeeIds), cancellationToken);
 
         var results = reviews
             .OrderBy(review => review.StartedDate)

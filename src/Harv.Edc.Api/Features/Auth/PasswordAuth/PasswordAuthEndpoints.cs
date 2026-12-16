@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Harv.Edc.Api.Features.Settings;
 using Harv.Edc.Api.Features.Shared;
+using Harv.Edc.Application.Abstractions;
 using Harv.Edc.Application.Auth;
 using Harv.Edc.Application.Settings;
 using Harv.Edc.BuildingBlocks.Requests;
@@ -47,6 +48,10 @@ public static class PasswordAuthEndpoints
         me.MapPost("/two-factor/setup", BeginTwoFactorSetup);
         me.MapPost("/two-factor/confirm", ConfirmTwoFactorSetup);
         me.MapDelete("/two-factor", DisableTwoFactor);
+
+        routes.MapPost("/api/auth/logout", Logout)
+            .WithTags("Auth")
+            .RequireAuthorization(AuthorizationPolicies.SelfService);
     }
 
     private static async Task<Results<Ok<PasswordSignInResult>, UnauthorizedHttpResult, ProblemHttpResult>> PasswordSignIn(
@@ -143,12 +148,20 @@ public static class PasswordAuthEndpoints
 
     private static async Task<IResult> BeginTwoFactorSetup(
         ClaimsPrincipal principal,
+        [FromBody] TwoFactorSetupRequest request,
         IRequestHandler<BeginTwoFactorSetupInput, Result<TwoFactorSetupResult>> handler,
         CancellationToken cancellationToken)
     {
         if (!AuthorizationPolicies.TryGetUserId(principal, out var userId))
             return TypedResults.Forbid();
-        return (await handler.HandleAsync(new BeginTwoFactorSetupInput(userId), cancellationToken)).ToOk();
+        var result = await handler.HandleAsync(new BeginTwoFactorSetupInput(userId, request.Password!), cancellationToken);
+        return result switch
+        {
+            Result<TwoFactorSetupResult>.Success success => TypedResults.Ok(success.Value),
+            Result<TwoFactorSetupResult>.Failure { Error: Error.InvalidCredentials } => TypedResults.Unauthorized(),
+            Result<TwoFactorSetupResult>.Failure failure => failure.Error.ToHttpResult(),
+            _ => throw new System.Diagnostics.UnreachableException(),
+        };
     }
 
     private static async Task<IResult> ConfirmTwoFactorSetup(
@@ -164,13 +177,13 @@ public static class PasswordAuthEndpoints
 
     private static async Task<IResult> DisableTwoFactor(
         ClaimsPrincipal principal,
-        [FromBody] TwoFactorCodeRequest request,
+        [FromBody] TwoFactorDisableRequest request,
         IRequestHandler<DisableTwoFactorInput, Result<DisableTwoFactorResult>> handler,
         CancellationToken cancellationToken)
     {
         if (!AuthorizationPolicies.TryGetUserId(principal, out var userId))
             return TypedResults.Forbid();
-        var result = await handler.HandleAsync(new DisableTwoFactorInput(userId, request.Code!), cancellationToken);
+        var result = await handler.HandleAsync(new DisableTwoFactorInput(userId, request.Code!, request.Password!), cancellationToken);
         return result switch
         {
             Result<DisableTwoFactorResult>.Success => TypedResults.Ok(),
@@ -178,6 +191,19 @@ public static class PasswordAuthEndpoints
             Result<DisableTwoFactorResult>.Failure failure => failure.Error.ToHttpResult(),
             _ => throw new System.Diagnostics.UnreachableException(),
         };
+    }
+
+    private static async Task<IResult> Logout(
+        ClaimsPrincipal principal,
+        ITokenDenylist tokenDenylist,
+        CancellationToken cancellationToken)
+    {
+        var jti = principal.FindFirst(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Jti)?.Value;
+        var expires = principal.FindFirst("exp")?.Value;
+        if (jti is null || !long.TryParse(expires, out var expSeconds))
+            return TypedResults.Unauthorized();
+        await tokenDenylist.RevokeAsync(jti, DateTimeOffset.FromUnixTimeSeconds(expSeconds), cancellationToken);
+        return TypedResults.Ok();
     }
 }
 
@@ -193,4 +219,8 @@ public sealed record UpdateAuthMethodsRequest(bool LoginLink, bool Password, boo
 
 public sealed record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);
 
+public sealed record TwoFactorSetupRequest(string? Password);
+
 public sealed record TwoFactorCodeRequest(string? Code);
+
+public sealed record TwoFactorDisableRequest(string? Code, string? Password);

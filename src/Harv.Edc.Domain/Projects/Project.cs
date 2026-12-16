@@ -23,15 +23,18 @@ public sealed class Project : AggregateRoot
         RaiseDomainEvent(new ProjectCreated(Id, actorEmployeeId));
     }
 
-    public void Update(string projectNumber, string name, string description)
+    public void Update(string projectNumber, string name, string description, Guid? actorEmployeeId = null)
     {
+        var previous = (ProjectNumber, Name, Description, OwnerId);
         ProjectNumber = Required(projectNumber, "Project number");
         Name = Required(name, "Project name");
         Description = Required(description, "Project description");
+        RaiseUpdatedIfChanged(previous, actorEmployeeId);
     }
 
-    public void Patch(string? projectNumber, string? name, string? description, Employee? owner = null)
+    public void Patch(string? projectNumber, string? name, string? description, Employee? owner = null, Guid? actorEmployeeId = null)
     {
+        var previous = (ProjectNumber, Name, Description, OwnerId);
         if (projectNumber is not null)
             ProjectNumber = Required(projectNumber, "Project number");
         if (name is not null)
@@ -43,6 +46,20 @@ public sealed class Project : AggregateRoot
             Owner = owner;
             OwnerId = owner.Id;
         }
+        RaiseUpdatedIfChanged(previous, actorEmployeeId);
+    }
+
+    public void MarkDeleted(Guid? actorEmployeeId = null) =>
+        RaiseDomainEvent(new ProjectDeleted(Id, actorEmployeeId, ProjectNumber));
+
+    private void RaiseUpdatedIfChanged(
+        (string ProjectNumber, string Name, string Description, Guid? OwnerId) previous,
+        Guid? actorEmployeeId)
+    {
+        if (previous != (ProjectNumber, Name, Description, OwnerId))
+            RaiseDomainEvent(new ProjectUpdated(Id, actorEmployeeId,
+                ProjectNumber, Name, Description, OwnerId,
+                previous.ProjectNumber, previous.Name, previous.Description, previous.OwnerId));
     }
 
     private static string Required(string value, string fieldName)

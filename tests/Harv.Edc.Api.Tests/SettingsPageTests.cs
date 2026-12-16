@@ -29,7 +29,10 @@ public sealed class SettingsPageTests : BunitContext, IAsyncLifetime
         Services.AddSingleton(_language);
         Services.AddSingleton(_branding);
         Services.AddSingleton(_session);
+        Services.AddSingleton<Harv.Edc.Clients.Blazor.Authentication.AuthClient>();
+        Services.AddSingleton<Harv.Edc.Clients.Blazor.Authentication.SetupState>();
         Services.AddSingleton<SettingsClient>();
+        Services.AddSingleton<Harv.Edc.Clients.Blazor.Users.UsersClient>();
         Services.AddMudServices();
     }
 
@@ -80,9 +83,9 @@ public sealed class SettingsPageTests : BunitContext, IAsyncLifetime
         page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("form")));
         page.Find("#company-name").Change("Unchanged company");
         var actions = page.Find(".settings-actions");
-        Assert.Equal(new[] { "submit", "button" }, actions.QuerySelectorAll("button").Select(button => button.GetAttribute("type")));
+        Assert.Equal(new[] { "submit" }, actions.QuerySelectorAll("button").Select(button => button.GetAttribute("type")));
         Assert.Empty(page.FindAll("#reset-theme-hint"));
-        actions.QuerySelector("button[type='button']")!.Click();
+        page.Find("button.app-button-secondary").Click();
         page.WaitForAssertion(() => Assert.Equal(_language["SettingsSaved"], page.Find("[role='status']").TextContent));
         var fields = new[] { "theme-text", "theme-panel", "theme-accent", "theme-surface", "theme-surface-text" };
         var properties = new[] { "themeText", "themePanel", "themeAccent", "themeSurface", "themeSurfaceText" };
@@ -104,7 +107,7 @@ public sealed class SettingsPageTests : BunitContext, IAsyncLifetime
         var page = Render<Settings>();
         page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("form")));
         page.Find("#company-name").Change(" ");
-        page.Find(".settings-actions button[type='button']").Click();
+        page.Find("button.app-button-secondary").Click();
         page.WaitForAssertion(() => Assert.Contains("Enter a company name", page.Find("[role='alert']").TextContent));
         Assert.Null(_transport.SavedName);
     }
@@ -117,7 +120,7 @@ public sealed class SettingsPageTests : BunitContext, IAsyncLifetime
         _session.SignIn(AdministrationTestTokens.Create("admin"), 60);
         var page = Render<Settings>();
         page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("form")));
-        page.Find(".settings-actions button[type='button']").Click();
+        page.Find("button.app-button-secondary").Click();
         page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("[role='alert']")));
         Assert.Empty(page.FindAll("[role='status']"));
         Assert.DoesNotContain(JSInterop.Invocations, call => call.Identifier == "harvBranding.applyThemeColors");
@@ -131,7 +134,7 @@ public sealed class SettingsPageTests : BunitContext, IAsyncLifetime
         var page = Render<Settings>();
         page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("form")));
         page.Find("#theme-panel").Change("#123456");
-        page.Find(".settings-actions button[type='button']").Click();
+        page.Find("button.app-button-secondary").Click();
         page.WaitForAssertion(() => Assert.Contains("original theme colors could not be loaded", page.Find("[role='alert']").TextContent));
         Assert.Equal("#123456", page.Find("#theme-panel").GetAttribute("value"));
         Assert.Null(_transport.SavedName);
@@ -266,6 +269,19 @@ public sealed class SettingsPageTests : BunitContext, IAsyncLifetime
                 SavedName = body!["companyName"];
                 SavedSettings = body;
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(body) };
+            }
+            if (request.RequestUri!.AbsolutePath == "/api/auth/methods")
+            {
+                if (request.Method == HttpMethod.Put)
+                {
+                    var methods = await request.Content!.ReadFromJsonAsync<AuthClient.AuthMethods>(cancellationToken);
+                    return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(methods) };
+                }
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { loginLink = true, password = true, twoFactor = false }) };
+            }
+            if (request.RequestUri!.AbsolutePath == "/api/users/me")
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { id = Guid.NewGuid(), username = "admin", email = "admin@example.test", displayName = "Admin", isActive = true, createdAtUtc = DateTimeOffset.UtcNow, employeeId = (Guid?)null, hasPassword = true, twoFactorEnabled = false }) };
             }
             throw new InvalidOperationException("Unexpected settings request.");
         }

@@ -27,8 +27,10 @@ public sealed class ListProjectsHandler(
                 ? await repositoryProjects.GetAllAsync(cancellationToken)
                 : await repositoryProjects.FindAsync(specification, cancellationToken);
 
-            var ownerNames = projects.Any(project => project.OwnerId is not null)
-                ? (await repositoryEmployees.GetAllAsync(cancellationToken)).ToDictionary(employee => employee.Id, employee => employee.Name)
+            var ownerIds = projects.Select(project => project.OwnerId).OfType<Guid>().ToArray();
+            var ownerNames = ownerIds.Length > 0
+                ? (await repositoryEmployees.FindAsync(new EntitiesByIdsSpecification<Employee>(ownerIds), cancellationToken))
+                    .ToDictionary(employee => employee.Id, employee => employee.Name)
                 : [];
             return Result<ListProjectsResult>.Ok(new ListProjectsResult(projects.Select(project =>
                 new ListProjectsResult.Item(project.Id, project.ProjectNumber, project.Name, project.Description, project.OwnerId,

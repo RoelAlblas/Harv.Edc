@@ -49,6 +49,7 @@ public sealed class SiteLanguage(IJSRuntime js)
             ["ResetPassword"] = ("Reset password", "Wachtwoord resetten"),
             ["NewPassword"] = ("New password", "Nieuw wachtwoord"),
             ["CurrentPassword"] = ("Current password", "Huidig wachtwoord"),
+            ["PasswordRequired"] = ("Enter your password.", "Vul je wachtwoord in."),
             ["ConfirmPassword"] = ("Confirm password", "Wachtwoord bevestigen"),
             ["SetPassword"] = ("Set password", "Wachtwoord instellen"),
             ["PasswordPolicyHint"] = ("Use at least 12 characters with uppercase, lowercase and a digit.", "Gebruik minimaal 12 tekens met hoofdletters, kleine letters en een cijfer."),
@@ -306,7 +307,10 @@ public sealed class SiteLanguage(IJSRuntime js)
         };
 
     public string Current { get; private set; } = "en";
-    public string this[string key] => Current == "nl" ? Messages[key].Dutch : Messages[key].English;
+    public string this[string key] =>
+        Messages.TryGetValue(key, out var message)
+            ? Current == "nl" ? message.Dutch : message.English
+            : key;
 
     public event Action? Changed;
 

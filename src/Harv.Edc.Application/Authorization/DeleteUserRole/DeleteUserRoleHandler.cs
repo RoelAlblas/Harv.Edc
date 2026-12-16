@@ -15,6 +15,7 @@ public sealed class DeleteUserRoleHandler(IRepository<UserRole> assignments, IRe
             if (assignment is null)
                 return new Error.NotFound();
             await AdministrationChecks.LastAdministratorRemainsAsync(assignments, roles, assignment.RoleId, input.Id, cancellationToken);
+            assignment.Unassign();
             if (!await assignments.DeleteAsync(input.Id, cancellationToken))
                 return new Error.NotFound();
             await unitOfWork.SaveChangesAsync(cancellationToken);

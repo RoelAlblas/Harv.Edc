@@ -15,18 +15,19 @@ public sealed class OutboxProcessor(
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!!string.Equals(configuration["Outbox:Enabled"], "false", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(configuration["Outbox:Enabled"], "false", StringComparison.OrdinalIgnoreCase))
             return;
 
         var interval = TimeSpan.FromSeconds(Math.Max(1, int.TryParse(configuration["Outbox:IntervalSeconds"], out var parsedInterval) ? parsedInterval : 15));
         var batchSize = Math.Max(1, int.TryParse(configuration["Outbox:BatchSize"], out var parsedBatch) ? parsedBatch : 50);
         var maxAttempts = Math.Max(1, int.TryParse(configuration["Outbox:MaxAttempts"], out var parsedMaxAttempts) ? parsedMaxAttempts : 5);
+        var retention = TimeSpan.FromDays(Math.Max(1, int.TryParse(configuration["Outbox:RetentionDays"], out var parsedRetention) ? parsedRetention : 7));
 
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
-                await ProcessBatchAsync(batchSize, maxAttempts, stoppingToken);
+                await ProcessBatchAsync(batchSize, maxAttempts, retention, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -48,7 +49,7 @@ public sealed class OutboxProcessor(
         }
     }
 
-    private async Task ProcessBatchAsync(int batchSize, int maxAttempts, CancellationToken cancellationToken)
+    private async Task ProcessBatchAsync(int batchSize, int maxAttempts, TimeSpan retention, CancellationToken cancellationToken)
     {
         using var scope = services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<EdcDbContext>();
@@ -78,5 +79,11 @@ public sealed class OutboxProcessor(
 
         if (messages.Count > 0)
             await dbContext.SaveChangesAsync(cancellationToken);
+
+        var purged = await dbContext.OutboxMessages
+            .Where(message => message.ProcessedOnUtc != null && message.ProcessedOnUtc < DateTimeOffset.UtcNow - retention)
+            .ExecuteDeleteAsync(cancellationToken);
+        if (purged > 0)
+            logger.LogInformation("Purged {PurgedCount} processed outbox messages.", purged);
     }
 }

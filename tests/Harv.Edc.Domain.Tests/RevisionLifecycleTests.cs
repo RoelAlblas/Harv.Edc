@@ -65,13 +65,14 @@ public sealed class RevisionLifecycleTests
     public void Release_RequiresApprovedAndReason()
     {
         var revision = NewRevision();
-        Assert.Throws<DomainException>(() => revision.Release("reason"));
+        var actor = Guid.NewGuid();
+        Assert.Throws<DomainException>(() => revision.Release("reason", actor));
 
         revision.StartReview();
         revision.Approve();
 
-        Assert.Throws<DomainException>(() => revision.Release(" "));
-        revision.Release("Ready for operational use");
+        Assert.Throws<DomainException>(() => revision.Release(" ", actor));
+        revision.Release("Ready for operational use", actor);
 
         Assert.Equal(RevisionStatus.Released, revision.Status);
         Assert.NotNull(revision.ReleasedDate);
@@ -81,12 +82,29 @@ public sealed class RevisionLifecycleTests
     }
 
     [Fact]
+    public void Release_RequiresSigner()
+    {
+        var revision = NewRevision();
+        revision.StartReview();
+        revision.Approve();
+
+        Assert.Throws<DomainException>(() => revision.Release("reason"));
+        Assert.Throws<DomainException>(() => revision.Release("reason", Guid.Empty));
+
+        var signed = NewRevision();
+        signed.StartReview();
+        signed.Approve();
+        signed.Release("reason", Guid.NewGuid());
+        Assert.Single(signed.DomainEvents, e => e is RevisionSigned);
+    }
+
+    [Fact]
     public void ObsoleteArchiveCancel_RequireReason()
     {
         var revision = NewRevision();
         revision.StartReview();
         revision.Approve();
-        revision.Release("release");
+        revision.Release("release", Guid.NewGuid());
 
         Assert.Throws<DomainException>(() => revision.Obsolete(""));
         revision.Obsolete("replaced");
@@ -112,14 +130,15 @@ public sealed class RevisionLifecycleTests
         var project = new Project("P-1", "Project", "Description");
         var document = new ControlledDocument("D-1", "Document", "Internal", project);
         var first = document.AddRevision("A", "files/a");
+        var actor = Guid.NewGuid();
         first.StartReview();
         first.Approve();
-        document.ReleaseRevision(first.Id, "release A");
+        document.ReleaseRevision(first.Id, "release A", actor);
         var second = document.AddRevision("B", "files/b");
         second.StartReview();
         second.Approve();
 
-        document.ReleaseRevision(second.Id, "release B");
+        document.ReleaseRevision(second.Id, "release B", actor);
 
         Assert.Equal(RevisionStatus.Obsolete, first.Status);
         Assert.Equal(RevisionStatus.Released, second.Status);
@@ -201,7 +220,7 @@ public sealed class RevisionDetailTests
         revision.Approve();
         var effective = new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
-        document.ReleaseRevision(revision.Id, "approved for use", effectiveDate: effective);
+        document.ReleaseRevision(revision.Id, "approved for use", Guid.NewGuid(), effective);
 
         Assert.Equal(RevisionStatus.Released, revision.Status);
         Assert.Equal(effective, revision.EffectiveDate);

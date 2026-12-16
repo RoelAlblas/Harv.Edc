@@ -27,8 +27,10 @@ public sealed class ListDocumentsHandler(
             ? await repositoryDocuments.GetAllAsync(cancellationToken)
             : await repositoryDocuments.FindAsync(specification, cancellationToken);
 
-        var ownerNames = documents.Any(document => document.OwnerId is not null)
-            ? (await repositoryEmployees.GetAllAsync(cancellationToken)).ToDictionary(employee => employee.Id, employee => employee.Name)
+        var ownerIds = documents.Select(document => document.OwnerId).OfType<Guid>().ToArray();
+        var ownerNames = ownerIds.Length > 0
+            ? (await repositoryEmployees.FindAsync(new EntitiesByIdsSpecification<Employee>(ownerIds), cancellationToken))
+                .ToDictionary(employee => employee.Id, employee => employee.Name)
             : [];
         var results = documents.Select(d => new ListDocumentsResult.Item(
             d.Id,

@@ -10,6 +10,10 @@ public sealed class DeleteRolePermissionHandler(IRepository<RolePermission> assi
     public Task<Result<DeleteRolePermissionResult>> HandleAsync(DeleteRolePermissionInput input, CancellationToken cancellationToken = default) =>
         ResultExceptionBoundary.ExecuteAsync<DeleteRolePermissionResult>(async () =>
         {
+            var assignment = await assignments.GetByIdAsync(input.Id, cancellationToken);
+            if (assignment is null)
+                return new Error.NotFound();
+            assignment.Revoke();
             if (!await assignments.DeleteAsync(input.Id, cancellationToken))
                 return new Error.NotFound();
             await unitOfWork.SaveChangesAsync(cancellationToken);

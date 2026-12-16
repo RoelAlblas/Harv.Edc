@@ -5,17 +5,32 @@ using Harv.Edc.Application.Abstractions;
 using Harv.Edc.Contracts.Audit;
 using Harv.Edc.Contracts.Documents;
 using Harv.Edc.Contracts.Revisions;
+using Harv.Edc.Domain.Employees;
 using Harv.Edc.Domain.Projects;
+using Harv.Edc.Domain.Users;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Harv.Edc.Api.Tests;
 
 public sealed class RevisionApiTests
 {
+    private static async Task<Employee> SeedEmployeeAsync(ProjectApiFactory factory, string name)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<Harv.Edc.Infrastructure.Persistence.EdcDbContext>();
+        var user = new User($"user-{Guid.NewGuid():N}", $"{Guid.NewGuid():N}@example.test", name);
+        var employee = new Employee($"E-{Guid.NewGuid():N}"[..10], name, user);
+        db.Users.Add(user);
+        db.Employees.Add(employee);
+        await db.SaveChangesAsync();
+        return employee;
+    }
+
     private static async Task AuthorizeAsync(HttpClient client, ProjectApiFactory factory, params string[] permissions)
     {
+        var employee = await SeedEmployeeAsync(factory, "Test User");
         var issuer = factory.Services.GetRequiredService<ITokenIssuer>();
-        var token = await issuer.CreateTokenAsync(Guid.NewGuid(), "user", "user@example.test", [], permissions, CancellationToken.None);
+        var token = await issuer.CreateTokenAsync(employee.UserId!.Value, "user", "user@example.test", [], permissions, CancellationToken.None);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.Token);
     }
 
@@ -334,10 +349,23 @@ public sealed class RevisionApiTests
 
 public sealed class RevisionDetailApiTests
 {
+    private static async Task<Employee> SeedEmployeeAsync(ProjectApiFactory factory, string name)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<Harv.Edc.Infrastructure.Persistence.EdcDbContext>();
+        var user = new User($"user-{Guid.NewGuid():N}", $"{Guid.NewGuid():N}@example.test", name);
+        var employee = new Employee($"E-{Guid.NewGuid():N}"[..10], name, user);
+        db.Users.Add(user);
+        db.Employees.Add(employee);
+        await db.SaveChangesAsync();
+        return employee;
+    }
+
     private static async Task AuthorizeAsync(HttpClient client, ProjectApiFactory factory, params string[] permissions)
     {
+        var employee = await SeedEmployeeAsync(factory, "Test User");
         var issuer = factory.Services.GetRequiredService<ITokenIssuer>();
-        var token = await issuer.CreateTokenAsync(Guid.NewGuid(), "user", "user@example.test", [], permissions, CancellationToken.None);
+        var token = await issuer.CreateTokenAsync(employee.UserId!.Value, "user", "user@example.test", [], permissions, CancellationToken.None);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.Token);
     }
 

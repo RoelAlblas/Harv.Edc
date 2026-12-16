@@ -78,9 +78,9 @@ public sealed class AuthClient(HttpClient http, LoginSession session)
         return (await response.Content.ReadFromJsonAsync<AuthMethods>(cancellationToken)) ?? methods;
     }
 
-    public async Task<TwoFactorSetup?> BeginTwoFactorSetupAsync(CancellationToken cancellationToken = default)
+    public async Task<TwoFactorSetup?> BeginTwoFactorSetupAsync(string password, CancellationToken cancellationToken = default)
     {
-        using var response = await http.PostAsJsonAsync("api/users/me/two-factor/setup", new { }, cancellationToken);
+        using var response = await http.PostAsJsonAsync("api/users/me/two-factor/setup", new { password }, cancellationToken);
         if (!response.IsSuccessStatusCode)
             return null;
         return await response.Content.ReadFromJsonAsync<TwoFactorSetup>(cancellationToken);
@@ -95,14 +95,19 @@ public sealed class AuthClient(HttpClient http, LoginSession session)
         return result?.RecoveryCodes;
     }
 
-    public async Task<bool> DisableTwoFactorAsync(string code, CancellationToken cancellationToken = default)
+    public async Task<bool> DisableTwoFactorAsync(string code, string password, CancellationToken cancellationToken = default)
     {
         using var response = await http.SendAsync(
             new HttpRequestMessage(HttpMethod.Delete, "api/users/me/two-factor")
             {
-                Content = JsonContent.Create(new { code })
+                Content = JsonContent.Create(new { code, password })
             }, cancellationToken);
         return response.IsSuccessStatusCode;
+    }
+
+    public async Task SignOutAsync(CancellationToken cancellationToken = default)
+    {
+        using var response = await http.PostAsJsonAsync("api/auth/logout", new { }, cancellationToken);
     }
 
     public enum PasswordSignInStatus { Success, RequiresTwoFactor, Failed, Error }

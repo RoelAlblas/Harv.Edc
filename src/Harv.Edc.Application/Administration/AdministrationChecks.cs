@@ -55,19 +55,18 @@ internal static class AdministrationChecks
     public static async Task LastAdministratorStaysActiveAsync(IRepository<User> users, IRepository<UserRole> assignments, IRepository<Role> roles, Guid userId, bool staysActive, CancellationToken cancellationToken)
     {
         if (staysActive) return;
-        var adminRoleIds = (await roles.GetAllAsync(cancellationToken))
-            .Where(role => role.IsAdministrator())
+        var adminRoleIds = (await roles.FindAsync(new Match<Role>(role => role.Name.ToLower() == Role.AdministratorName), cancellationToken))
             .Select(role => role.Id)
             .ToHashSet();
         if (adminRoleIds.Count == 0) return;
-        var allAssignments = await assignments.GetAllAsync(cancellationToken);
-        if (!allAssignments.Any(assignment => assignment.UserId == userId && adminRoleIds.Contains(assignment.RoleId))) return;
+        var allAssignments = await assignments.FindAsync(new Match<UserRole>(assignment => adminRoleIds.Contains(assignment.RoleId)), cancellationToken);
+        if (!allAssignments.Any(assignment => assignment.UserId == userId)) return;
         var otherAdminUserIds = allAssignments
-            .Where(assignment => assignment.UserId != userId && adminRoleIds.Contains(assignment.RoleId))
+            .Where(assignment => assignment.UserId != userId)
             .Select(assignment => assignment.UserId)
             .ToHashSet();
-        var others = await users.GetAllAsync(cancellationToken);
-        if (!others.Any(other => other.IsActive && otherAdminUserIds.Contains(other.Id)))
+        var others = await users.FindAsync(new Match<User>(user => user.IsActive && otherAdminUserIds.Contains(user.Id)), cancellationToken);
+        if (others.Count == 0)
             throw new ResourceConflictException("The last administrator cannot be deactivated.");
     }
 

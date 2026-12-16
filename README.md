@@ -35,7 +35,8 @@ dotnet run --project src/Harv.Edc.Api        # API on https://localhost:7265
 dotnet run --project src/Harv.Edc.Clients.Blazor
 ```
 
-Configure `ConnectionStrings:Edc`, `Jwt:Key` (≥32 bytes) and the SendGrid
+Configure `ConnectionStrings:Edc`, `Jwt:Key` (≥32 bytes), `Security:MasterKey`
+(base64 32 bytes) and the SendGrid
 e-mail settings via user-secrets or environment variables; see
 `docs/deployment.md` for the full configuration table. The API applies pending
 migrations at startup against the configured database.

@@ -15,6 +15,7 @@ manager). Required values:
 |---|---|
 | `ConnectionStrings__Edc` | SQL Server connection string. Without it the app runs on the in-memory provider — unsuitable for production. |
 | `Jwt__Key` | JWT signing key, at least 32 UTF-8 bytes. Generate once per environment (`[Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Max 256 } -AsByte))` or similar) and store it in the secret store. Rotating it invalidates all issued tokens. |
+| `Security__MasterKey` | Base64-encoded 32-byte master key for TOTP-secret encryption and recovery-code hashing (separate subkeys are derived via HKDF). Generate once per environment and store it in the secret store. Rotating it makes stored TOTP secrets and recovery codes unreadable — re-enroll all users afterwards. |
 | `Email__SendGrid__ApiKey` | SendGrid API key for login-link e-mail. |
 | `Email__SendGrid__SenderAddress` | Verified sender address. |
 | `Email__LoginUrl` | Public base URL of the login page (HTTPS). |
@@ -26,7 +27,9 @@ manager). Required values:
 
 Secret rotation: rotate `Jwt:Key` (forces re-login for everyone), the SendGrid
 key, and the SQL credentials on a regular cadence and immediately after any
-suspected leak. After rotation, restart the app pool.
+suspected leak. Rotate `Security:MasterKey` only with a re-enrollment plan —
+it invalidates all stored TOTP secrets and recovery codes. After rotation,
+restart the app pool.
 
 ## HTTPS and proxying
 

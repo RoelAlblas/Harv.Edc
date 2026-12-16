@@ -32,7 +32,7 @@ public sealed class PasswordSignInHandler(IPasswordAuthService passwordAuth, IVa
                 new PasswordSignInResult(false, null, outcome.Token!.Token, outcome.Token.ExpiresInSeconds)),
             PasswordSignInStatus.RequiresTwoFactor => Result<PasswordSignInResult>.Ok(
                 new PasswordSignInResult(true, outcome.ChallengeId, null, 0)),
-            PasswordSignInStatus.LockedOut => new Error.DomainRuleViolation("The account is temporarily locked. Try again later."),
+            PasswordSignInStatus.LockedOut => new Error.InvalidCredentials(),
             PasswordSignInStatus.MethodNotAllowed => new Error.DomainRuleViolation("Password sign-in is not enabled."),
             _ => new Error.InvalidCredentials(),
         };

@@ -39,7 +39,8 @@ public sealed class ConfirmReceiptHandler(
             }
             await unitOfWork.SaveChangesAsync(cancellationToken);
 
-            var employees = (await repositoryEmployees.GetAllAsync(cancellationToken)).ToDictionary(employee => employee.Id);
+            var employees = await EmployeeLookup.FindByIdsAsync(repositoryEmployees,
+                DistributionResultMapper.EmployeeIds(distribution), cancellationToken);
             return Result<DistributionResult>.Ok(DistributionResultMapper.Map(distribution, employees));
         });
 }

@@ -6,16 +6,27 @@ using Harv.Edc.Contracts;
 
 namespace Harv.Edc.Application.Auth;
 
-public sealed record BeginTwoFactorSetupInput(Guid UserId) : IRequest<Result<TwoFactorSetupResult>>;
+public sealed record BeginTwoFactorSetupInput(Guid UserId, string Password) : IRequest<Result<TwoFactorSetupResult>>;
 
-public sealed class BeginTwoFactorSetupHandler(IPasswordAuthService passwordAuth)
+public sealed class BeginTwoFactorSetupInputValidator : AbstractValidator<BeginTwoFactorSetupInput>
+{
+    public BeginTwoFactorSetupInputValidator()
+    {
+        RuleFor(input => input.Password).NotEmpty().WithMessage("Password is required.");
+    }
+}
+
+public sealed class BeginTwoFactorSetupHandler(IPasswordAuthService passwordAuth, IValidator<BeginTwoFactorSetupInput> validator)
     : IRequestHandler<BeginTwoFactorSetupInput, Result<TwoFactorSetupResult>>
 {
     public async Task<Result<TwoFactorSetupResult>> HandleAsync(BeginTwoFactorSetupInput input, CancellationToken cancellationToken = default)
     {
-        var outcome = await passwordAuth.BeginTwoFactorSetupAsync(input.UserId, cancellationToken);
+        if (await validator.ValidateErrorAsync(input, cancellationToken) is { } error)
+            return error;
+
+        var outcome = await passwordAuth.BeginTwoFactorSetupAsync(input.UserId, input.Password, cancellationToken);
         if (outcome is null)
-            return new Error.DomainRuleViolation("Two-factor setup is not available for this account.");
+            return new Error.InvalidCredentials();
         return Result<TwoFactorSetupResult>.Ok(new TwoFactorSetupResult(outcome.Secret, outcome.OtpAuthUri));
     }
 }
@@ -45,13 +56,14 @@ public sealed class ConfirmTwoFactorSetupHandler(IPasswordAuthService passwordAu
     }
 }
 
-public sealed record DisableTwoFactorInput(Guid UserId, string Code) : IRequest<Result<DisableTwoFactorResult>>;
+public sealed record DisableTwoFactorInput(Guid UserId, string Code, string Password) : IRequest<Result<DisableTwoFactorResult>>;
 
 public sealed class DisableTwoFactorInputValidator : AbstractValidator<DisableTwoFactorInput>
 {
     public DisableTwoFactorInputValidator()
     {
         RuleFor(input => input.Code).NotEmpty().WithMessage("Code is required.");
+        RuleFor(input => input.Password).NotEmpty().WithMessage("Password is required.");
     }
 }
 
@@ -63,7 +75,7 @@ public sealed class DisableTwoFactorHandler(IPasswordAuthService passwordAuth, I
         if (await validator.ValidateErrorAsync(input, cancellationToken) is { } error)
             return error;
 
-        if (!await passwordAuth.DisableTwoFactorAsync(input.UserId, input.Code, cancellationToken))
+        if (!await passwordAuth.DisableTwoFactorAsync(input.UserId, input.Code, input.Password, cancellationToken))
             return new Error.InvalidCredentials();
         return Result<DisableTwoFactorResult>.Ok(new DisableTwoFactorResult());
     }

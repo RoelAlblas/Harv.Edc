@@ -38,7 +38,8 @@ public sealed class StartReviewHandler(
             if (graph.Document.OwnerId is { } ownerId && reviewerIds.Contains(ownerId))
                 return new Error.DomainRuleViolation("The document owner cannot review their own document.");
 
-            var employees = (await repositoryEmployees.GetAllAsync(cancellationToken)).ToDictionary(employee => employee.Id);
+            var employees = await EmployeeLookup.FindByIdsAsync(repositoryEmployees,
+                reviewerIds.Append(actor.Id), cancellationToken);
             if (reviewerIds.Any(id => !employees.ContainsKey(id)))
                 return Result<ReviewResult>.NotFound();
 

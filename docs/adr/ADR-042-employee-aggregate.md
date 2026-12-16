@@ -36,5 +36,5 @@ API and UI consequences:
 - [ADR-032: Controlled Document and Revision Aggregates](ADR-032-controlled-document-and-revision-aggregates.md)
 - [ADR-033: Review Aggregate](ADR-033-review-aggregate.md)
 - [ADR-034: Audit Trail via Domain Events](ADR-034-audit-trail.md)
-- [ADR-038: Employee Lookup Endpoint for Non-Admin Pickers](ADR-038-employee-lookup-for-pickers.md)
-- [ADR-040: Permission-Based API Authorization](ADR-040-permission-based-api-authorization.md)
+- [ADR-051: Employee Lookup Endpoint for Non-Admin Pickers](ADR-051-employee-lookup-for-pickers.md)
+- [ADR-053: Permission-Based API Authorization](ADR-053-permission-based-api-authorization.md)

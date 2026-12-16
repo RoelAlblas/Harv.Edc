@@ -21,6 +21,10 @@ internal static class DistributionResultMapper
                     recipient.ConfirmedDate))
                 .ToArray());
 
+    public static IEnumerable<Guid> EmployeeIds(Distribution distribution) =>
+        distribution.Recipients.Select(recipient => recipient.EmployeeId)
+            .Append(distribution.DistributedById);
+
     private static string? Name(Guid employeeId, IReadOnlyDictionary<Guid, Employee> employees) =>
         employees.TryGetValue(employeeId, out var employee) ? employee.Name : null;
 }

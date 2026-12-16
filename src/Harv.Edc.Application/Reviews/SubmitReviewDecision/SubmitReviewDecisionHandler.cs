@@ -45,7 +45,8 @@ public sealed class SubmitReviewDecisionHandler(
 
             await unitOfWork.SaveChangesAsync(cancellationToken);
 
-            var employees = (await repositoryEmployees.GetAllAsync(cancellationToken)).ToDictionary(employee => employee.Id);
+            var employees = await EmployeeLookup.FindByIdsAsync(repositoryEmployees,
+                ReviewResultMapper.EmployeeIds(graph.Review), cancellationToken);
             return Result<ReviewResult>.Ok(ReviewResultMapper.Map(graph.Review, employees));
         });
 }

@@ -46,7 +46,7 @@ Buiten scope (alleen relevant bij certificering, ISO 13485 / 21 CFR Part 11):
 - [x] Complete user, permission, and user-role API behavior, including duplicate and missing-reference errors. User deletion remains unexposed; see `docs/administration-api.md` for deactivation and retention requirements.
 - [x] Complete and accessibility-test the administrator UI. Initial users, roles, permissions, and assignment grids and forms are available with English/Dutch labels and API error states; component-provided grid controls still need localization review.
 - [x] Add server-side paging, sorting, and search for administration lists. Follow-up: dropdown lookups for assignments still load all records; consider an autocomplete.
-- [x] Enforce stored permissions: the API uses named permission policies (`{area}.{operation}`) with `permission` claims in the JWT. See ADR-040.
+- [x] Enforce stored permissions: the API uses named permission policies (`{area}.{operation}`) with `permission` claims in the JWT. See ADR-053.
 - [x] **P1** Establish a secure first-administrator provisioning and recovery procedure, and guard against accidental loss of administrative access.
 - [ ] **P1** Test CRUD, validation, authorization, duplicate and missing records, and relationship constraints against SQL Server.
 - [x] **P2** Define user deactivation, role-change and session-revocation behavior; JWT role claims remain valid until expiry.
@@ -59,6 +59,33 @@ Buiten scope (alleen relevant bij certificering, ISO 13485 / 21 CFR Part 11):
 - [x] **P1** Add SQL Server integration tests for migrations, constraints, transactions, and concurrent token exchange; document and exercise backup and restore.
 - [x] **P1** Add health/readiness checks, structured logging, request correlation, monitoring and alerts without logging secrets or login tokens.
 - [x] **P1** Document and verify production HTTPS, proxy configuration, secret storage and rotation, security headers, and dependency updates.
+
+## Code review restpunten (security)
+
+Uit de code review; alle security-restpunten zijn doorgevoerd.
+
+- [x] **P1** TOTP-secret versleuteld opslaan in de database. `User.TwoFactorSecret` wordt nu AES-256-GCM-versleuteld opgeslagen via `ISecretProtector`/`AesSecretProtector` (HKDF-subkey uit `Security:MasterKey`); legacy plaintext-waarden blijven leesbaar tot rotatie. NB: bestaande plaintext-secrets in productie-DB's worden pas versleuteld bij de eerstvolgende rotatie van die gebruiker.
+- [x] **P1** Recovery codes sterker maken: nu 64 bits entropy (`xxxx-xxxx-xxxx-xxxx`) en HMAC-SHA256 met een HKDF-afgeleide sleutel — niet brute-forcebaar zonder `Security:MasterKey`. NB: recovery codes die vóór deze wijziging zijn uitgegeven werken niet meer; gebruikers moeten ze opnieuw genereren via 2FA-disable + setup.
+- [x] **P1** Re-authenticatie vereisen bij 2FA-setup/rotatie en disable: `BeginTwoFactorSetupAsync` en `DisableTwoFactorAsync` vereisen nu het huidige wachtwoord (met failed-access-telling). Een gestolen JWT alleen kan 2FA niet meer omzeilen.
+- [x] **P2** 2FA-challenge atomisch consumeren: `CompleteTwoFactorAsync` draait nu in een serializable transactie (zelfde patroon als `ResetPasswordAsync`).
+- [x] **P2** Timing-lek in login gedicht: onbekende/niet-password users doorlopen een dummy-PBKDF2-verify; lockout meldt nu generieke `InvalidCredentials` (401) zodat responscode geen accountbestaan verraadt.
+- [x] **P2** JWT-revocation: `POST /api/auth/logout` registreert het `jti` in `RevokedTokens`; `OnTokenValidated` weigert ingetrokken tokens; `RetentionSweepService` purge verlopen entries. Client roept logout best-effort aan bij SignOut.
+- [x] **P3** `GET /api/employees/lookup` vereist nu `reviews.manage`, `distributions.create`, `documents.create` of `documents.update` (was: elke ingelogde user). `EmployeeNumber` blijft in het result — wordt getoond in de reviewer/owner-dropdowns.
+
+## Code review restpunten (kwaliteit)
+
+- [ ] **P2** Publiek muteerbare child-collecties afschermen: `Revisions`, `Reviewers`, `Comments`, `Recipients` zijn `public List<T>` — invarianten (duplicate-check, draft-only, `EnsureInProgress`) zijn zo te omzeilen. Maak er `IReadOnlyCollection<T>` met private backing lists (EF Core ondersteunt dit).
+- [ ] **P2** Cross-aggregate invarianten verplaatsen naar het domein of bewust als domain-service neerzetten: "owner mag niet reviewen", "alleen released distribueren", "`Approve` vereist completed review" zitten nu los in handlers.
+- [ ] **P2** Withdraw-cascade uitdenken: een withdrawn document houdt `Released` revisions die distribueerbaar blijven; `CreateDistributionHandler` checkt alleen de revision-status. Beslissen: cascade of expliciete check.
+- [ ] **P2** Client-side full-table paging/search vervangen door server-side parameters (`DocumentsClient`, "API doesn't support it yet" — elke debounced toetsaanslag haalt alles opnieuw).
+- [ ] **P2** `RevisionDetails.razor` (~790 regels) splitsen en de 4x gekopieerde `_busy`/try-catch-blokken abstraheren; `ErrorKey`-helper duplicatie over 8 pagina's wegwerken (gedeelde component/base).
+- [ ] **P3** `StateMachine<T>` verwijderen of daadwerkelijk gebruiken — ADR-004 claimt hem, alle lifecycles zijn handgerolde ifs. Nu dead code.
+- [ ] **P3** Dode event types `RevisionReleased`/`RevisionArchived` verwijderen of raisen (nu nooit geraised).
+- [ ] **P3** `Revision` is tegelijk child-entity van `ControlledDocument` én `AggregateRoot` — dubbel eigenaarschap is een EF-tracking-valkuil; één rol kiezen.
+- [ ] **P3** `GenericRepository.UpdateAsync` is een footgun (markeert detached entities niet expliciet); documenteren of afschermen.
+- [ ] **P3** Hernoemingen: `AdministrationException` → `ApiException` (is de gedeelde client-exception), `ComputeContentHash` hasht metadata niet de file-bytes (misleidende naam).
+- [ ] **P3** `EdcDbContext` fail-fast bij ontbrekende connection string; `ValidateOnStart` toevoegen aan SendGrid-options; `ConfirmTwoFactorSetupAsync` op setting-check verifiëren.
+- [ ] **P3** `JsonException`-catch in `Home.razor` aanscherpen; 404 vs andere fouten differentiëren waar relevant.
 
 ## Structuur en documentatie
 

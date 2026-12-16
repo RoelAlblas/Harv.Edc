@@ -29,4 +29,9 @@ internal static class DocumentResultMapper
             document.Status.ToString(),
             document.NextReviewDate,
             document.RetentionDays);
+
+    public static IEnumerable<Guid> EmployeeIds(ControlledDocument document) =>
+        document.Revisions.Select(revision => revision.OwnerId)
+            .Append(document.OwnerId)
+            .OfType<Guid>();
 }
