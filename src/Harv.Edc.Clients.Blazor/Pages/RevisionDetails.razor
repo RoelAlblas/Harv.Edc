@@ -765,7 +765,7 @@ else
     private async Task SubmitDecisionAsync(ReviewResult review, string decision)
     {
         _signDecision = false;
-        await RunActionAsync(() => ReviewsClient.SubmitDecisionAsync(_revision!.DocumentId, review.RevisionId, review.Id, decision));
+        await RunActionAsync(() => ReviewsClient.SubmitDecisionAsync(_revision!.DocumentId, review.SubjectId, review.Id, decision));
     }
 
     private async Task AddCommentAsync(ReviewResult review)
@@ -775,7 +775,7 @@ else
         var parentId = _commentParent?.Id;
         await RunActionAsync(async () =>
         {
-            await ReviewsClient.AddCommentAsync(_revision!.DocumentId, review.RevisionId, review.Id, text!, anchor, parentId);
+            await ReviewsClient.AddCommentAsync(_revision!.DocumentId, review.SubjectId, review.Id, text!, anchor, parentId);
             _commentText = null;
             _commentAnchor = null;
             _commentParent = null;
@@ -783,7 +783,7 @@ else
     }
 
     private async Task CloseCommentAsync(ReviewResult review, ReviewCommentResult comment) =>
-        await RunActionAsync(() => ReviewsClient.CloseCommentAsync(_revision!.DocumentId, review.RevisionId, review.Id, comment.Id, _closeStatuses[comment.Id].Value));
+        await RunActionAsync(() => ReviewsClient.CloseCommentAsync(_revision!.DocumentId, review.SubjectId, review.Id, comment.Id, _closeStatuses[comment.Id].Value));
 
     private void BeginTransition(string transition)
     {

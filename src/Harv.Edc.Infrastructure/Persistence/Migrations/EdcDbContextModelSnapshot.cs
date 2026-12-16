@@ -16,13 +16,13 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216142249_AddApprovalRoutesAndWorkflows";
+    public override string LastMigrationId => "20261216145530_MakeReviewSubjectPolymorphic";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
-            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("ProductVersion", "11.0.1")
             .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -784,9 +784,6 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset?>("DueDate")
                     .HasColumnType("datetimeoffset");
 
-                b.Property<Guid>("RevisionId")
-                    .HasColumnType("uniqueidentifier");
-
                 b.Property<byte[]>("RowVersion")
                     .IsConcurrencyToken()
                     .IsRequired()
@@ -804,14 +801,25 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(50)
                     .HasColumnType("nvarchar(50)");
 
+                b.Property<Guid>("SubjectId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("SubjectType")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
                 b.HasKey("Id");
 
-                b.HasIndex("RevisionId")
-                    .IsUnique()
-                    .HasDatabaseName("UX_Reviews_ActiveRevision")
-                    .HasFilter("[Status] = 'InProgress'");
-
                 b.HasIndex("StartedById");
+
+                b.HasIndex("SubjectId", "SubjectType")
+                    .HasDatabaseName("IX_Reviews_Subject");
+
+                b.HasIndex("SubjectType", "SubjectId")
+                    .IsUnique()
+                    .HasDatabaseName("UX_Reviews_ActiveSubject")
+                    .HasFilter("[Status] = 'InProgress'");
 
                 b.ToTable("Reviews");
             });
@@ -1302,12 +1310,6 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Harv.Edc.Domain.Reviews.Review", b =>
             {
-                b.HasOne("Harv.Edc.Domain.Documents.Revision", null)
-                    .WithMany()
-                    .HasForeignKey("RevisionId")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired();
-
                 b.HasOne("Harv.Edc.Domain.Employees.Employee", null)
                     .WithMany()
                     .HasForeignKey("StartedById")

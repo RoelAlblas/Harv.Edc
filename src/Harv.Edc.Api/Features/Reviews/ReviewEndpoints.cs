@@ -3,6 +3,7 @@ using Harv.Edc.Api.Features.Shared;
 using Harv.Edc.Application.Reviews;
 using Harv.Edc.BuildingBlocks.Requests;
 using Harv.Edc.BuildingBlocks.Results;
+using Harv.Edc.Domain.Common;
 using Harv.Edc.Contracts.Reviews;
 using Microsoft.AspNetCore.Mvc;
 
@@ -41,7 +42,7 @@ public static class ReviewEndpoints
         Guid revisionId,
         IRequestHandler<ListReviewsInput, Result<ListReviewsResult>> handler,
         CancellationToken cancellationToken) =>
-        (await handler.HandleAsync(new ListReviewsInput(documentId, revisionId), cancellationToken)).ToOk();
+        (await handler.HandleAsync(new ListReviewsInput(SubjectType.Revision, revisionId, documentId), cancellationToken)).ToOk();
 
     private static async Task<IResult> AddComment(
         Guid documentId,

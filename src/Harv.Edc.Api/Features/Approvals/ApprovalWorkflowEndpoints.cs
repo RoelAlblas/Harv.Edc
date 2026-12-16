@@ -3,6 +3,7 @@ using Harv.Edc.Api.Features.Shared;
 using Harv.Edc.Application.Approvals;
 using Harv.Edc.BuildingBlocks.Requests;
 using Harv.Edc.BuildingBlocks.Results;
+using Harv.Edc.Domain.Common;
 using Harv.Edc.Contracts.Approvals;
 using Microsoft.AspNetCore.Mvc;
 
@@ -38,5 +39,5 @@ public static class ApprovalWorkflowEndpoints
         Guid revisionId,
         IRequestHandler<ListApprovalWorkflowsInput, Result<ListApprovalWorkflowsResult>> handler,
         CancellationToken cancellationToken) =>
-        (await handler.HandleAsync(new ListApprovalWorkflowsInput(documentId, revisionId), cancellationToken)).ToOk();
+        (await handler.HandleAsync(new ListApprovalWorkflowsInput(SubjectType.Revision, revisionId, documentId), cancellationToken)).ToOk();
 }

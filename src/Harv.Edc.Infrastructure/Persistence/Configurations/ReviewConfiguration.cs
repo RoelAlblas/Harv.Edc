@@ -13,20 +13,23 @@ public sealed class ReviewConfiguration : IEntityTypeConfiguration<Review>
         builder.ToTable("Reviews");
         builder.HasKey(review => review.Id);
 
-        builder.HasOne<Revision>()
-            .WithMany()
-            .HasForeignKey(review => review.RevisionId)
-            .OnDelete(DeleteBehavior.Restrict);
-
         builder.HasOne<Employee>()
             .WithMany()
             .HasForeignKey(review => review.StartedById)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasIndex(review => review.RevisionId)
+        builder.Property(review => review.SubjectType)
+            .IsRequired()
+            .HasConversion<string>()
+            .HasMaxLength(50);
+
+        builder.HasIndex(review => new { review.SubjectId, review.SubjectType })
+            .HasDatabaseName("IX_Reviews_Subject");
+
+        builder.HasIndex(review => new { review.SubjectType, review.SubjectId })
             .IsUnique()
             .HasFilter("[Status] = 'InProgress'")
-            .HasDatabaseName("UX_Reviews_ActiveRevision");
+            .HasDatabaseName("UX_Reviews_ActiveSubject");
 
         builder.Property(review => review.Status)
             .IsRequired()

@@ -1,4 +1,5 @@
 using Harv.Edc.Application.Abstractions;
+using Harv.Edc.Domain.Common;
 using Harv.Edc.Domain.Documents;
 using Harv.Edc.Domain.Reviews;
 
@@ -29,6 +30,8 @@ internal static class ReviewGraph
             return null;
 
         var review = await reviews.GetByIdAsync(reviewId, cancellationToken);
-        return review is null || review.RevisionId != revisionId ? null : (graph.Document, graph.Revision, review);
+        return review is null || review.SubjectType != SubjectType.Revision || review.SubjectId != revisionId
+            ? null
+            : (graph.Document, graph.Revision, review);
     }
 }

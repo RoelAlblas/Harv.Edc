@@ -5,17 +5,16 @@ using Harv.Edc.BuildingBlocks.Requests;
 using Harv.Edc.BuildingBlocks.Results;
 using Harv.Edc.Contracts.Approvals;
 using Harv.Edc.Domain.Approvals;
-using Harv.Edc.Domain.Documents;
 using Harv.Edc.Domain.Employees;
 using Harv.Edc.Domain.Specifications;
 
 namespace Harv.Edc.Application.Approvals;
 
 public sealed class ListApprovalWorkflowsHandler(
-    IRepository<ControlledDocument> repositoryDocuments,
     IRepository<ApprovalRoute> repositoryRoutes,
     IRepository<ApprovalWorkflow> repositoryWorkflows,
-    IRepository<Employee> repositoryEmployees)
+    IRepository<Employee> repositoryEmployees,
+    IEnumerable<IReviewSubject> subjects)
     : IRequestHandler<ListApprovalWorkflowsInput, Result<ListApprovalWorkflowsResult>>
 {
     public Task<Result<ListApprovalWorkflowsResult>> HandleAsync(
@@ -23,11 +22,14 @@ public sealed class ListApprovalWorkflowsHandler(
         CancellationToken cancellationToken = default) =>
         ResultExceptionBoundary.ExecuteAsync<ListApprovalWorkflowsResult>(async () =>
         {
-            if (await ReviewGraph.LoadRevisionAsync(repositoryDocuments, input.DocumentId, input.RevisionId, cancellationToken) is null)
+            var subject = subjects.Required(input.SubjectType);
+            if (await subject.LoadAsync(input.SubjectId, cancellationToken) is not { } info)
+                return Result<ListApprovalWorkflowsResult>.NotFound();
+            if (input.ParentId is { } parentId && info.ParentId != parentId)
                 return Result<ListApprovalWorkflowsResult>.NotFound();
 
             var workflows = await repositoryWorkflows.FindAsync(
-                new ApprovalWorkflowsBySubjectSpecification(ApprovalSubjectType.Revision, input.RevisionId), cancellationToken);
+                new ApprovalWorkflowsBySubjectSpecification(input.SubjectType, input.SubjectId), cancellationToken);
 
             var routeIds = workflows.Where(workflow => workflow.RouteId is not null).Select(workflow => workflow.RouteId!.Value).ToArray();
             var routes = (await repositoryRoutes.FindAsync(new EntitiesByIdsSpecification<ApprovalRoute>(routeIds), cancellationToken))

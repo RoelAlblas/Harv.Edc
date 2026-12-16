@@ -4,7 +4,8 @@ namespace Harv.Edc.Domain.Reviews;
 
 public sealed class Review : AggregateRoot
 {
-    public Guid RevisionId { get; private set; }
+    public SubjectType SubjectType { get; private set; }
+    public Guid SubjectId { get; private set; }
     public ReviewStatus Status { get; private set; }
     public Guid StartedById { get; private set; }
     public DateTimeOffset StartedDate { get; private set; }
@@ -15,10 +16,10 @@ public sealed class Review : AggregateRoot
 
     private Review() { }
 
-    public Review(Guid revisionId, IEnumerable<Guid> reviewerIds, Guid startedByEmployeeId, DateTimeOffset? dueDate = null)
+    public Review(SubjectType subjectType, Guid subjectId, IEnumerable<Guid> reviewerIds, Guid startedByEmployeeId, DateTimeOffset? dueDate = null)
     {
-        if (revisionId == Guid.Empty)
-            throw new DomainException("Revision is required.");
+        if (subjectId == Guid.Empty)
+            throw new DomainException("A review subject is required.");
         if (startedByEmployeeId == Guid.Empty)
             throw new DomainException("The employee starting the review is required.");
 
@@ -26,14 +27,15 @@ public sealed class Review : AggregateRoot
         if (distinctReviewerIds.Count == 0)
             throw new DomainException("At least one reviewer is required.");
 
-        RevisionId = revisionId;
+        SubjectType = subjectType;
+        SubjectId = subjectId;
         Status = ReviewStatus.InProgress;
         StartedById = startedByEmployeeId;
         StartedDate = DateTimeOffset.UtcNow;
         DueDate = dueDate;
         Reviewers = distinctReviewerIds.Select(employeeId => new Reviewer(Id, employeeId)).ToList();
 
-        RaiseDomainEvent(new ReviewStarted(Id, revisionId, startedByEmployeeId, distinctReviewerIds));
+        RaiseDomainEvent(new ReviewStarted(Id, subjectType, subjectId, startedByEmployeeId, distinctReviewerIds));
     }
 
     public ReviewComment AddComment(Guid authorEmployeeId, string text, string? anchor = null, Guid? parentCommentId = null)
@@ -44,7 +46,7 @@ public sealed class Review : AggregateRoot
 
         var comment = new ReviewComment(Id, authorEmployeeId, text, anchor, parentCommentId);
         Comments.Add(comment);
-        RaiseDomainEvent(new ReviewCommentAdded(comment.Id, Id, RevisionId, authorEmployeeId));
+        RaiseDomainEvent(new ReviewCommentAdded(comment.Id, Id, SubjectType, SubjectId, authorEmployeeId));
         return comment;
     }
 
@@ -55,7 +57,7 @@ public sealed class Review : AggregateRoot
             ?? throw new DomainException("Review comment was not found.");
 
         comment.Close(status, actorEmployeeId);
-        RaiseDomainEvent(new ReviewCommentClosed(comment.Id, Id, RevisionId, status, actorEmployeeId));
+        RaiseDomainEvent(new ReviewCommentClosed(comment.Id, Id, SubjectType, SubjectId, status, actorEmployeeId));
         EvaluateCompletion(actorEmployeeId);
     }
 
@@ -69,13 +71,13 @@ public sealed class Review : AggregateRoot
             ?? throw new DomainException("The employee is not an assigned reviewer.");
 
         reviewer.RecordDecision(decision);
-        RaiseDomainEvent(new ReviewDecisionSubmitted(Id, RevisionId, employeeId, decision));
+        RaiseDomainEvent(new ReviewDecisionSubmitted(Id, SubjectType, SubjectId, employeeId, decision));
 
         if (decision == ReviewDecision.Rejected)
         {
             Status = ReviewStatus.Rejected;
             CompletedDate = DateTimeOffset.UtcNow;
-            RaiseDomainEvent(new ReviewRejected(Id, RevisionId, employeeId));
+            RaiseDomainEvent(new ReviewRejected(Id, SubjectType, SubjectId, employeeId));
             return;
         }
 
@@ -92,7 +94,7 @@ public sealed class Review : AggregateRoot
 
         Status = ReviewStatus.Completed;
         CompletedDate = DateTimeOffset.UtcNow;
-        RaiseDomainEvent(new ReviewCompleted(Id, RevisionId, actorEmployeeId));
+        RaiseDomainEvent(new ReviewCompleted(Id, SubjectType, SubjectId, actorEmployeeId));
     }
 
     private void EvaluateCompletion(Guid? actorEmployeeId)
@@ -106,7 +108,7 @@ public sealed class Review : AggregateRoot
 
         Status = ReviewStatus.Completed;
         CompletedDate = DateTimeOffset.UtcNow;
-        RaiseDomainEvent(new ReviewCompleted(Id, RevisionId, actorEmployeeId));
+        RaiseDomainEvent(new ReviewCompleted(Id, SubjectType, SubjectId, actorEmployeeId));
     }
 
     private void EnsureInProgress()

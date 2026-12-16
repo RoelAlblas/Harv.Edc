@@ -365,7 +365,7 @@ public sealed class SiteLanguage(IJSRuntime js)
             ["AssigneeKind_Employee"] = ("Employee", "Medewerker"),
             ["AssigneeKind_Initiator"] = ("Initiator", "Initiator"),
             ["AssigneeKind_DocumentOwner"] = ("Document owner", "Documenteigenaar"),
-            ["AssigneeKind_RevisionOwner"] = ("Revision owner", "Revisie-eigenaar"),
+            ["AssigneeKind_SubjectOwner"] = ("Subject owner", "Subject-eigenaar"),
             ["StepStatus_Pending"] = ("Pending", "Wachtend"),
             ["StepStatus_InProgress"] = ("In progress", "Lopend"),
             ["StepStatus_Completed"] = ("Completed", "Voltooid"),

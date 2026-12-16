@@ -17,7 +17,7 @@ public sealed class StartApprovalWorkflowHandler(
     IRepository<ApprovalWorkflow> repositoryWorkflows,
     IRepository<Review> repositoryReviews,
     IRepository<Employee> repositoryEmployees,
-    IEnumerable<IApprovalSubject> subjects,
+    IEnumerable<IReviewSubject> subjects,
     IUnitOfWork unitOfWork,
     IValidator<StartApprovalWorkflowInput> validator)
     : IRequestHandler<StartApprovalWorkflowInput, Result<ApprovalWorkflowResult>>
@@ -34,9 +34,10 @@ public sealed class StartApprovalWorkflowHandler(
             if (actor is null)
                 return new Error.DomainRuleViolation("The current user is not linked to an employee.");
 
-            var subject = subjects.FirstOrDefault(candidate => candidate.SubjectType == ApprovalSubjectType.Revision)
-                ?? throw new InvalidOperationException("No approval subject is registered for revisions.");
-            if (await subject.LoadAsync(input.RevisionId, cancellationToken) is not { } info || info.ParentId != input.DocumentId)
+            var subject = subjects.Required(input.SubjectType);
+            if (await subject.LoadAsync(input.SubjectId, cancellationToken) is not { } info)
+                return Result<ApprovalWorkflowResult>.NotFound();
+            if (input.ParentId is { } parentId && info.ParentId != parentId)
                 return Result<ApprovalWorkflowResult>.NotFound();
 
             ApprovalRoute? route = null;
@@ -56,7 +57,7 @@ public sealed class StartApprovalWorkflowHandler(
                 var routeId = input.RouteId ?? info.RouteId;
                 route = routeId is { } id ? await repositoryRoutes.GetByIdAsync(id, cancellationToken) : null;
                 if (route is null)
-                    return new Error.DomainRuleViolation("The document has no approval route assigned and no custom steps were provided.");
+                    return new Error.DomainRuleViolation("The subject has no approval route assigned and no custom steps were provided.");
                 definitions = route.Steps
                     .OrderBy(step => step.Order)
                     .Select(step => new ApprovalStepDefinition(
@@ -69,17 +70,19 @@ public sealed class StartApprovalWorkflowHandler(
                     .ToArray();
             }
 
-            if (route is not null && (route.ScopeType != ApprovalRouteScopeType.Project || route.ScopeId != info.ProjectId))
-                return new Error.DomainRuleViolation("The approval route does not belong to the document's project.");
+            if (route is not null &&
+                (route.ScopeType != ApprovalRouteScopeType.Global && route.ScopeId != info.ProjectId))
+                return new Error.DomainRuleViolation("The approval route does not apply to this subject.");
 
             var existingWorkflows = await repositoryWorkflows.FindAsync(
-                new ApprovalWorkflowsBySubjectSpecification(ApprovalSubjectType.Revision, input.RevisionId), cancellationToken);
+                new ApprovalWorkflowsBySubjectSpecification(input.SubjectType, input.SubjectId), cancellationToken);
             if (existingWorkflows.Any(workflow => workflow.Status == ApprovalWorkflowStatus.InProgress))
-                return new Error.Conflict("The revision already has an active approval workflow.");
+                return new Error.Conflict("The subject already has an active approval workflow.");
 
-            var existingReviews = await repositoryReviews.FindAsync(new ReviewsByRevisionSpecification(input.RevisionId), cancellationToken);
+            var existingReviews = await repositoryReviews.FindAsync(
+                new ReviewsBySubjectSpecification(input.SubjectType, input.SubjectId), cancellationToken);
             if (existingReviews.Any(review => review.Status == ReviewStatus.InProgress))
-                return new Error.Conflict("The revision already has an active review.");
+                return new Error.Conflict("The subject already has an active review.");
 
             var resolved = new List<ResolvedApprovalStep>();
             foreach (var definition in definitions)
@@ -98,7 +101,7 @@ public sealed class StartApprovalWorkflowHandler(
                 var distinctIds = employeeIds.Distinct().ToArray();
                 if (definition.Kind == ApprovalStepKind.Review &&
                     info.RestrictedReviewerId is { } restrictedId && distinctIds.Contains(restrictedId))
-                    return new Error.DomainRuleViolation("The document owner cannot review their own document.");
+                    return new Error.DomainRuleViolation("The subject owner cannot review their own subject.");
 
                 resolved.Add(new ResolvedApprovalStep(
                     definition.Name, definition.Kind, definition.CompletionRule, definition.OnRejection, definition.ReturnToStepOrder, distinctIds));
@@ -109,8 +112,8 @@ public sealed class StartApprovalWorkflowHandler(
             if (resolved.SelectMany(step => step.AssigneeEmployeeIds).Any(id => !employees.ContainsKey(id)))
                 return Result<ApprovalWorkflowResult>.NotFound();
 
-            await subject.BeginAsync(input.RevisionId, actor.Id, cancellationToken);
-            var workflow = new ApprovalWorkflow(ApprovalSubjectType.Revision, input.RevisionId, route?.Id, resolved, actor.Id);
+            await subject.OnReviewStartedAsync(input.SubjectId, actor.Id, cancellationToken);
+            var workflow = new ApprovalWorkflow(input.SubjectType, input.SubjectId, route?.Id, resolved, actor.Id);
             await repositoryWorkflows.AddAsync(workflow, cancellationToken);
             var review = ApprovalWorkflowSteps.CreateReview(workflow, input.DueDate);
             await repositoryReviews.AddAsync(review, cancellationToken);

@@ -9,7 +9,8 @@ internal static class ReviewResultMapper
     public static ReviewResult Map(Review review, IReadOnlyDictionary<Guid, Employee> employees) =>
         new(
             review.Id,
-            review.RevisionId,
+            review.SubjectType.ToString(),
+            review.SubjectId,
             review.Status.ToString(),
             review.StartedById,
             Name(review.StartedById, employees),

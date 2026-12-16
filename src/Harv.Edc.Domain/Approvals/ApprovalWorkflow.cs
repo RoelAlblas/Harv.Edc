@@ -4,7 +4,7 @@ namespace Harv.Edc.Domain.Approvals;
 
 public sealed class ApprovalWorkflow : AggregateRoot
 {
-    public ApprovalSubjectType SubjectType { get; private set; }
+    public SubjectType SubjectType { get; private set; }
     public Guid SubjectId { get; private set; }
     public Guid? RouteId { get; private set; }
     public ApprovalWorkflowStatus Status { get; private set; }
@@ -15,7 +15,7 @@ public sealed class ApprovalWorkflow : AggregateRoot
 
     private ApprovalWorkflow() { }
 
-    public ApprovalWorkflow(ApprovalSubjectType subjectType, Guid subjectId, Guid? routeId, IEnumerable<ResolvedApprovalStep> steps, Guid startedByEmployeeId)
+    public ApprovalWorkflow(SubjectType subjectType, Guid subjectId, Guid? routeId, IEnumerable<ResolvedApprovalStep> steps, Guid startedByEmployeeId)
     {
         if (subjectId == Guid.Empty)
             throw new DomainException("An approval subject is required.");

@@ -1,6 +1,7 @@
 using Harv.Edc.Contracts.Approvals;
 using Harv.Edc.Domain.Approvals;
 using Harv.Edc.Domain.Employees;
+using Harv.Edc.Domain.Common;
 
 namespace Harv.Edc.Application.Approvals;
 

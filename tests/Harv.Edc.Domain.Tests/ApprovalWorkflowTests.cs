@@ -20,14 +20,14 @@ public sealed class ApprovalWorkflowTests
             assignees.Length > 0 ? assignees : [ReviewerOne]);
 
     private static ApprovalWorkflow NewWorkflow(params ResolvedApprovalStep[] steps) =>
-        new(ApprovalSubjectType.Revision, RevisionId, RouteId, steps, Starter);
+        new(SubjectType.Revision, RevisionId, RouteId, steps, Starter);
 
     [Fact]
     public void Constructor_RequiresSubjectStarterAndSteps()
     {
-        Assert.Throws<DomainException>(() => new ApprovalWorkflow(ApprovalSubjectType.Revision, Guid.Empty, null, [Step()], Starter));
-        Assert.Throws<DomainException>(() => new ApprovalWorkflow(ApprovalSubjectType.Revision, RevisionId, null, [Step()], Guid.Empty));
-        Assert.Throws<DomainException>(() => new ApprovalWorkflow(ApprovalSubjectType.Revision, RevisionId, null, [], Starter));
+        Assert.Throws<DomainException>(() => new ApprovalWorkflow(SubjectType.Revision, Guid.Empty, null, [Step()], Starter));
+        Assert.Throws<DomainException>(() => new ApprovalWorkflow(SubjectType.Revision, RevisionId, null, [Step()], Guid.Empty));
+        Assert.Throws<DomainException>(() => new ApprovalWorkflow(SubjectType.Revision, RevisionId, null, [], Starter));
     }
 
     [Fact]

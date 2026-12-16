@@ -3,6 +3,7 @@ using Harv.Edc.Application.Employees;
 using Harv.Edc.BuildingBlocks.Requests;
 using Harv.Edc.BuildingBlocks.Results;
 using Harv.Edc.Contracts.Revisions;
+using Harv.Edc.Domain.Common;
 using Harv.Edc.Domain.Documents;
 using Harv.Edc.Domain.Employees;
 using Harv.Edc.Domain.Reviews;
@@ -31,7 +32,7 @@ public sealed class DeleteRevisionHandler(
             if (document is null)
                 return Result<DeleteRevisionResult>.NotFound();
 
-            var reviews = await repositoryReviews.FindAsync(new ReviewsByRevisionSpecification(input.Id), cancellationToken);
+            var reviews = await repositoryReviews.FindAsync(new ReviewsBySubjectSpecification(SubjectType.Revision, input.Id), cancellationToken);
             if (reviews.Count > 0)
                 return Result<DeleteRevisionResult>.Fail(new Error.Conflict("Cannot delete a revision that has reviews."));
 

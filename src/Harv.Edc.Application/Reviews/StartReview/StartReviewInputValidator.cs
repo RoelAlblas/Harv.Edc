@@ -6,8 +6,7 @@ public sealed class StartReviewInputValidator : AbstractValidator<StartReviewInp
 {
     public StartReviewInputValidator()
     {
-        RuleFor(input => input.DocumentId).NotEmpty();
-        RuleFor(input => input.RevisionId).NotEmpty();
+        RuleFor(input => input.SubjectId).NotEmpty();
         RuleFor(input => input.ReviewerEmployeeIds).NotEmpty();
         RuleForEach(input => input.ReviewerEmployeeIds).NotEmpty();
         RuleFor(input => input.DueDate)

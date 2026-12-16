@@ -53,10 +53,10 @@ New aggregate root, one active instance per subject. Workflows attach to a
 polymorphic **subject** `(SubjectType, SubjectId)` — starting with `Revision`,
 mirroring [ADR-054](ADR-054-polymorphic-review-subjects.md). Other approvable
 entities (e.g. employee onboarding, third-party application access requests)
-plug in through an `IApprovalSubject` adapter in the application layer that
-owns subject-specific behaviour: loading, symbolic-assignee resolution, the
-restricted reviewer (segregation of duties), and the subject transitions
-`Begin` / `Approve` / `Return` / `Terminate`.
+plug in through the `IReviewSubject` adapter in the application layer
+(ADR-054) that owns subject-specific behaviour: loading, symbolic-assignee
+resolution, the restricted reviewer (segregation of duties), and the subject
+transitions `Begin` / `Approve` / `Return` / `Terminate`.
 
 On start the workflow stores a **snapshot** of the route's steps as
 `ApprovalWorkflowStep` children with symbolic assignees already resolved to
@@ -70,9 +70,9 @@ ReviewId`), reusing reviewers, comments, immutable decisions and per-decision
 signatures. When a step's review completes, the workflow advances to the next
 step and its `Review` is created; when the last step completes the subject's
 `Approve` transition runs (`Revision.Approve()`). Because steps are sequential,
-the one-active-review per-revision invariant is preserved. Step reviews are
-revision-bound until ADR-054 lands; when reviews become polymorphic, step
-materialization follows subjects automatically.
+the one-active-review per-subject invariant is preserved. Reviews are
+polymorphic per ADR-054 (implemented), so step materialization follows
+subjects automatically.
 
 Rejection applies the step's `OnRejection`: `ReturnToDraft` rejects the
 workflow and calls `Revision.Reject()` (→ Draft); `RestartWorkflow` and
@@ -115,7 +115,8 @@ natural completion.
 - Deferred: route assignment per document group, step delegation, per-step
   escalation/reminders (ties into the future Notifications context), workflow
   withdrawal by a coordinator, and non-`Revision` subjects (employee, access
-  requests) once their aggregates and ADR-054 land.
+  requests) once their aggregates land; the ADR-054 polymorphism is already
+  in place.
 - The generic `StateMachine<T>` stays unused; workflow progression is
   data-driven (ordered steps), not a static transition table.
 

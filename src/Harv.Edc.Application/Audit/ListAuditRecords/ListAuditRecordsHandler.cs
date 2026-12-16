@@ -40,7 +40,8 @@ public sealed class ListAuditRecordsHandler(
             subjectIds.Concat(records.Select(record => record.ActorEmployeeId).OfType<Guid>()), cancellationToken);
         var reviews = await repositoryReviews.FindAsync(new AuditSubjectReviewsSpecification(subjectIds), cancellationToken);
         var revisions = await repositoryRevisions.FindAsync(new EntitiesByIdsSpecification<Revision>(
-            subjectIds.Concat(reviews.Select(review => review.RevisionId)).ToArray()), cancellationToken);
+            subjectIds.Concat(reviews.Where(review => review.SubjectType == Domain.Common.SubjectType.Revision)
+                .Select(review => review.SubjectId)).ToArray()), cancellationToken);
         var revisionNames = revisions.ToDictionary(
             revision => revision.Id,
             revision => revision.RevisionNumber);
@@ -64,7 +65,7 @@ public sealed class ListAuditRecordsHandler(
             subjects[project.Id] = ("Project", $"{project.ProjectNumber} - {project.Name}");
         foreach (var review in reviews)
         {
-            var name = revisionNames.GetValueOrDefault(review.RevisionId) ?? "Review";
+            var name = revisionNames.GetValueOrDefault(review.SubjectId) ?? "Review";
             subjects[review.Id] = ("Review", name);
             foreach (var comment in review.Comments)
                 subjects[comment.Id] = ("Comment", name);

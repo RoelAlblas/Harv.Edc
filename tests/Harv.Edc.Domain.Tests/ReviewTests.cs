@@ -10,19 +10,19 @@ public sealed class ReviewTests
     private static readonly Guid ReviewerOne = Guid.NewGuid();
     private static readonly Guid ReviewerTwo = Guid.NewGuid();
 
-    private static Review NewReview(params Guid[] reviewerIds) => new(RevisionId, reviewerIds, Starter);
+    private static Review NewReview(params Guid[] reviewerIds) => new(SubjectType.Revision, RevisionId, reviewerIds, Starter);
 
     [Fact]
     public void Constructor_RequiresRevision() =>
-        Assert.Throws<DomainException>(() => new Review(Guid.Empty, [ReviewerOne], Starter));
+        Assert.Throws<DomainException>(() => new Review(SubjectType.Revision, Guid.Empty, [ReviewerOne], Starter));
 
     [Fact]
     public void Constructor_RequiresAtLeastOneReviewer() =>
-        Assert.Throws<DomainException>(() => new Review(RevisionId, [], Starter));
+        Assert.Throws<DomainException>(() => new Review(SubjectType.Revision, RevisionId, [], Starter));
 
     [Fact]
     public void Constructor_RequiresStartingEmployee() =>
-        Assert.Throws<DomainException>(() => new Review(RevisionId, [ReviewerOne], Guid.Empty));
+        Assert.Throws<DomainException>(() => new Review(SubjectType.Revision, RevisionId, [ReviewerOne], Guid.Empty));
 
     [Fact]
     public void Constructor_DeduplicatesReviewersAndRaisesReviewStarted()

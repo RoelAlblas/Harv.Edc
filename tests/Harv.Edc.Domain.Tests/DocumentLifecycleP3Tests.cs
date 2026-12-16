@@ -125,7 +125,7 @@ public sealed class DocumentLifecycleP3Tests
     public void Review_StoresDueDate()
     {
         var due = DateTimeOffset.UtcNow.AddDays(14);
-        var review = new Review(Guid.NewGuid(), [Guid.NewGuid()], Guid.NewGuid(), due);
+        var review = new Review(SubjectType.Revision, Guid.NewGuid(), [Guid.NewGuid()], Guid.NewGuid(), due);
 
         Assert.Equal(due, review.DueDate);
     }
@@ -133,7 +133,7 @@ public sealed class DocumentLifecycleP3Tests
     [Fact]
     public void AddComment_StoresAnchorAndParent()
     {
-        var review = new Review(Guid.NewGuid(), [Guid.NewGuid()], Guid.NewGuid());
+        var review = new Review(SubjectType.Revision, Guid.NewGuid(), [Guid.NewGuid()], Guid.NewGuid());
         var parent = review.AddComment(Guid.NewGuid(), "First comment");
 
         var reply = review.AddComment(Guid.NewGuid(), "Reply", anchor: "page 3", parentCommentId: parent.Id);
@@ -145,7 +145,7 @@ public sealed class DocumentLifecycleP3Tests
     [Fact]
     public void AddComment_RejectsParentFromAnotherReview()
     {
-        var review = new Review(Guid.NewGuid(), [Guid.NewGuid()], Guid.NewGuid());
+        var review = new Review(SubjectType.Revision, Guid.NewGuid(), [Guid.NewGuid()], Guid.NewGuid());
 
         Assert.Throws<DomainException>(() =>
             review.AddComment(Guid.NewGuid(), "Reply", parentCommentId: Guid.NewGuid()));

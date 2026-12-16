@@ -6,8 +6,7 @@ public sealed class StartApprovalWorkflowInputValidator : AbstractValidator<Star
 {
     public StartApprovalWorkflowInputValidator()
     {
-        RuleFor(input => input.DocumentId).NotEmpty();
-        RuleFor(input => input.RevisionId).NotEmpty();
+        RuleFor(input => input.SubjectId).NotEmpty();
         RuleFor(input => input.ActorUserId).NotEmpty();
         RuleForEach(input => input.Steps)
             .SetValidator(new ApprovalStepDefinitionValidator())

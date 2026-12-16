@@ -4,7 +4,6 @@ using Harv.Edc.Application.Employees;
 using Harv.Edc.BuildingBlocks.Requests;
 using Harv.Edc.BuildingBlocks.Results;
 using Harv.Edc.Contracts.Reviews;
-using Harv.Edc.Domain.Documents;
 using Harv.Edc.Domain.Employees;
 using Harv.Edc.Domain.Reviews;
 using Harv.Edc.Domain.Specifications;
@@ -12,9 +11,9 @@ using Harv.Edc.Domain.Specifications;
 namespace Harv.Edc.Application.Reviews;
 
 public sealed class StartReviewHandler(
-    IRepository<ControlledDocument> repositoryDocuments,
     IRepository<Review> repositoryReviews,
     IRepository<Employee> repositoryEmployees,
+    IEnumerable<IReviewSubject> subjects,
     IUnitOfWork unitOfWork,
     IValidator<StartReviewInput> validator)
     : IRequestHandler<StartReviewInput, Result<ReviewResult>>
@@ -27,7 +26,10 @@ public sealed class StartReviewHandler(
             if (await validator.ValidateErrorAsync(input, cancellationToken) is { } error)
                 return error;
 
-            if (await ReviewGraph.LoadRevisionAsync(repositoryDocuments, input.DocumentId, input.RevisionId, cancellationToken) is not { } graph)
+            var subject = subjects.Required(input.SubjectType);
+            if (await subject.LoadAsync(input.SubjectId, cancellationToken) is not { } info)
+                return Result<ReviewResult>.NotFound();
+            if (input.ParentId is { } parentId && info.ParentId != parentId)
                 return Result<ReviewResult>.NotFound();
 
             var actor = await EmployeeLookup.FindByUserAsync(repositoryEmployees, input.ActorUserId, cancellationToken);
@@ -35,20 +37,21 @@ public sealed class StartReviewHandler(
                 return new Error.DomainRuleViolation("The current user is not linked to an employee.");
 
             var reviewerIds = input.ReviewerEmployeeIds.Distinct().ToArray();
-            if (graph.Document.OwnerId is { } ownerId && reviewerIds.Contains(ownerId))
-                return new Error.DomainRuleViolation("The document owner cannot review their own document.");
+            if (info.RestrictedReviewerId is { } restrictedId && reviewerIds.Contains(restrictedId))
+                return new Error.DomainRuleViolation("The subject owner cannot review their own subject.");
 
             var employees = await EmployeeLookup.FindByIdsAsync(repositoryEmployees,
                 reviewerIds.Append(actor.Id), cancellationToken);
             if (reviewerIds.Any(id => !employees.ContainsKey(id)))
                 return Result<ReviewResult>.NotFound();
 
-            var existing = await repositoryReviews.FindAsync(new ReviewsByRevisionSpecification(input.RevisionId), cancellationToken);
+            var existing = await repositoryReviews.FindAsync(
+                new ReviewsBySubjectSpecification(input.SubjectType, input.SubjectId), cancellationToken);
             if (existing.Any(review => review.Status == ReviewStatus.InProgress))
-                return new Error.Conflict("The revision already has an active review.");
+                return new Error.Conflict("The subject already has an active review.");
 
-            graph.Revision.StartReview(actor.Id);
-            var review = new Review(input.RevisionId, reviewerIds, actor.Id, input.DueDate);
+            await subject.OnReviewStartedAsync(input.SubjectId, actor.Id, cancellationToken);
+            var review = new Review(input.SubjectType, input.SubjectId, reviewerIds, actor.Id, input.DueDate);
             await repositoryReviews.AddAsync(review, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
 

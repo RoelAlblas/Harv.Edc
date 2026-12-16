@@ -128,7 +128,7 @@ public sealed class ReviewApiTests
         await AuthorizeAsync(client, factory, fixture.CoordinatorUser.Id, "reviews.manage");
         var review = await StartReviewAsync(client, fixture);
         Assert.Equal("InProgress", review.Status);
-        Assert.Equal(fixture.RevisionId, review.RevisionId);
+        Assert.Equal(fixture.RevisionId, review.SubjectId);
         Assert.Equal(fixture.Coordinator.Id, review.StartedById);
         var reviewerEntry = Assert.Single(review.Reviewers);
         Assert.Equal(fixture.Reviewer.Id, reviewerEntry.EmployeeId);

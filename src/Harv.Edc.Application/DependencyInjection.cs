@@ -40,7 +40,7 @@ public static class DependencyInjection
         services.AddScoped<IValidator<CreateDocumentInput>, CreateDocumentInputValidator>();
         services.AddScoped<IValidator<PatchDocumentInput>, PatchDocumentInputValidator>();
         services.AddScoped<IValidator<StartReviewInput>, StartReviewInputValidator>();
-        services.AddScoped<IApprovalSubject, RevisionApprovalSubject>();
+        services.AddScoped<IReviewSubject, RevisionReviewSubject>();
         services.AddScoped<IValidator<CreateApprovalRouteInput>, CreateApprovalRouteInputValidator>();
         services.AddScoped<IValidator<UpdateApprovalRouteInput>, UpdateApprovalRouteInputValidator>();
         services.AddScoped<IValidator<StartApprovalWorkflowInput>, StartApprovalWorkflowInputValidator>();

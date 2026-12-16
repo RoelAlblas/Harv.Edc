@@ -11,6 +11,7 @@ internal static class ApprovalWorkflowSteps
         var step = workflow.CurrentStep
             ?? throw new DomainException("The approval workflow has no active step.");
         var review = new Review(
+            workflow.SubjectType,
             workflow.SubjectId,
             step.Assignees.Select(assignee => assignee.EmployeeId),
             workflow.StartedById,

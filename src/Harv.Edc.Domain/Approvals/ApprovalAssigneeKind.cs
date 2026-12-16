@@ -5,5 +5,5 @@ public enum ApprovalAssigneeKind
     Employee,
     Initiator,
     DocumentOwner,
-    RevisionOwner
+    SubjectOwner
 }

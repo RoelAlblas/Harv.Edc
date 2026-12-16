@@ -21,7 +21,8 @@ public sealed record ReviewCommentResult(
 
 public sealed record ReviewResult(
     Guid Id,
-    Guid RevisionId,
+    string SubjectType,
+    Guid SubjectId,
     string Status,
     Guid StartedById,
     string? StartedByName,

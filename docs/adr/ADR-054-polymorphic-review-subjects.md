@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Implementation pending.
+Implemented. The motivating second subject (`PasswordResetRequest`) remains future work; the polymorphism itself is in place.
 
 ## Context
 
@@ -27,6 +27,14 @@ Reviews attach to a polymorphic **subject** instead of a `Revision`.
 - The review flow is reusable without duplicating aggregate internals; a new subject costs one adapter implementation and its own aggregate.
 - `ReviewComment.Anchor` is revision-specific; it remains optional and simply goes unused for other subjects.
 - Alternatives considered: per-subject review tables (full FK integrity — rejected, it fragments the shared flow the organization cares about), and driving subject transitions purely through asynchronous domain events per [ADR-006](ADR-006-domain-events-for-cross-context-communication.md) — rejected, because synchronous consistency between review outcome and subject state suits the audit trail better.
+
+## Implementation notes
+
+- Shared `SubjectType` enum lives in `Domain/Common` and is also used by `ApprovalWorkflow` (ADR-055); the workflow-only `ApprovalSubjectType` was removed.
+- `Review` carries `(SubjectType, SubjectId)`; all review domain events carry the pair. `ReviewsBySubjectSpecification` and the filtered unique index `UX_Reviews_ActiveSubject` on `(SubjectType, SubjectId)` preserve the one-active-review invariant; the `Revision` foreign key was dropped.
+- The `IReviewSubject` adapter merged with ADR-055's `IApprovalSubject` into one interface (`Application/Reviews/Common`): `LoadAsync` returns a `ReviewSubjectInfo` (parent, assigned route, project scope, owners, restricted reviewer — covering `ValidateStartAsync`); `ResolveAssigneeAsync` resolves symbolic assignees; `OnReviewStartedAsync`, `OnDecisionSignedAsync`, `OnReviewCompletedAsync`, `OnReviewRejectedAsync`, and `OnWorkflowTerminatedAsync` own the subject transitions. `RevisionReviewSubject` holds the document/revision logic.
+- `StartReviewInput`, `ListReviewsInput`, `StartApprovalWorkflowInput`, and `ListApprovalWorkflowsInput` take `(SubjectType, SubjectId, ParentId?)`; the existing document-nested routes keep working by passing `(Revision, revisionId, documentId)`. Review comment/decision inputs keep their route context fields.
+- `ApprovalRouteScopeType` gained `Global` for routes not bound to a project (needed once subjects are not project-bound).
 
 ## Related decisions
 

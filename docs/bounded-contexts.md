@@ -144,7 +144,7 @@ Conduct substantive reviews.
 
 ```text
 ReviewProcess
- ├─ RevisionId
+ ├─ SubjectType + SubjectId  (polymorphic subject, ADR-054; e.g. Revision)
  ├─ Reviewers
  └─ Status
 ```
@@ -199,7 +199,7 @@ Provide formal approval of documents.
 
 ```text
 ApprovalRoute
- ├─ ProjectId
+ ├─ Scope (ScopeType, ScopeId)  (Project | Global)
  ├─ Name
  └─ Steps (ApprovalRouteStep: kind, completion rule, rejection action, assignees)
 ```
@@ -208,7 +208,7 @@ ApprovalRoute
 
 ```text
 ApprovalWorkflow
- ├─ RevisionId
+ ├─ SubjectType + SubjectId  (polymorphic subject, ADR-054; e.g. Revision)
  ├─ RouteId
  ├─ Steps (ApprovalWorkflowStep: resolved assignees, status, active Review)
  └─ Status

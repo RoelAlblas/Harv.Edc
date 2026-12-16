@@ -19,6 +19,7 @@ public sealed class SubmitReviewDecisionHandler(
     IRepository<Review> repositoryReviews,
     IRepository<ApprovalWorkflow> repositoryWorkflows,
     IRepository<Employee> repositoryEmployees,
+    IEnumerable<IReviewSubject> subjects,
     IUnitOfWork unitOfWork,
     IValidator<SubmitReviewDecisionInput> validator)
     : IRequestHandler<SubmitReviewDecisionInput, Result<ReviewResult>>
@@ -38,6 +39,8 @@ public sealed class SubmitReviewDecisionHandler(
             if (actor is null)
                 return new Error.DomainRuleViolation("The current user is not linked to an employee.");
 
+            var subject = subjects.Required(graph.Review.SubjectType);
+
             graph.Review.SubmitDecision(actor.Id, input.Decision);
 
             var workflowId = (await repositoryWorkflows.FindAsync(
@@ -53,24 +56,25 @@ public sealed class SubmitReviewDecisionHandler(
                 (_, ReviewDecision.Accepted) => SignatureMeaning.ReviewAcceptance,
                 _ => SignatureMeaning.ReviewRejection
             };
-            graph.Revision.Sign(actor.Id, meaning);
+            await subject.OnDecisionSignedAsync(graph.Review.SubjectId, actor.Id, meaning, cancellationToken);
 
             if (workflow is null || step is null)
             {
                 if (graph.Review.Status == ReviewStatus.Completed)
-                    graph.Revision.Approve(actor.Id);
+                    await subject.OnReviewCompletedAsync(graph.Review.SubjectId, actor.Id, cancellationToken);
                 else if (graph.Review.Status == ReviewStatus.Rejected)
-                    graph.Revision.Reject(actor.Id);
+                    await subject.OnReviewRejectedAsync(graph.Review.SubjectId, actor.Id, cancellationToken);
             }
             else if (input.Decision == ReviewDecision.Rejected)
             {
                 switch (workflow.AdvanceOnReviewRejected(graph.Review.Id, actor.Id))
                 {
                     case ApprovalAdvancement.ReturnedToDraft:
-                        graph.Revision.Reject(actor.Id);
+                        await subject.OnReviewRejectedAsync(graph.Review.SubjectId, actor.Id, cancellationToken);
                         break;
                     case ApprovalAdvancement.Terminated:
-                        graph.Revision.Cancel(input.Reason ?? $"Rejected during approval step '{step.Name}'.", actor.Id);
+                        await subject.OnWorkflowTerminatedAsync(graph.Review.SubjectId,
+                            input.Reason ?? $"Rejected during approval step '{step.Name}'.", actor.Id, cancellationToken);
                         break;
                     case ApprovalAdvancement.Restarted:
                     case ApprovalAdvancement.ReturnedToStep:
@@ -90,7 +94,7 @@ public sealed class SubmitReviewDecisionHandler(
                             await repositoryReviews.AddAsync(ApprovalWorkflowSteps.CreateReview(workflow), cancellationToken);
                             break;
                         case ApprovalAdvancement.WorkflowCompleted:
-                            graph.Revision.Approve(actor.Id);
+                            await subject.OnReviewCompletedAsync(graph.Review.SubjectId, actor.Id, cancellationToken);
                             break;
                     }
                 }

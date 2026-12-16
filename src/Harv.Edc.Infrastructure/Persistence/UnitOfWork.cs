@@ -66,7 +66,7 @@ public sealed class UnitOfWork(EdcDbContext dbContext, IDomainEventDispatcher di
                 if (error.Message.Contains("UX_Users_Email", StringComparison.Ordinal)) return "Email is already in use.";
                 if (error.Message.Contains("UX_Permissions_Key", StringComparison.Ordinal)) return "Permission key is already in use.";
                 if (error.Message.Contains("UX_UserRoles_UserId_RoleId", StringComparison.Ordinal)) return "User already has this role.";
-                if (error.Message.Contains("UX_Reviews_ActiveRevision", StringComparison.Ordinal)) return "The revision already has an active review.";
+                if (error.Message.Contains("UX_Reviews_ActiveSubject", StringComparison.Ordinal)) return "The subject already has an active review.";
                 if (error.Message.Contains("UX_Reviewers_ReviewId_EmployeeId", StringComparison.Ordinal)) return "The employee is already a reviewer on this review.";
                 if (error.Message.Contains("UX_DistributionReceipts_DistributionId_EmployeeId", StringComparison.Ordinal)) return "The employee is already a recipient of this distribution.";
             }

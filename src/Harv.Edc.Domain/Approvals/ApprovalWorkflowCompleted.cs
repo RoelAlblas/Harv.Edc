@@ -4,7 +4,7 @@ namespace Harv.Edc.Domain.Approvals;
 
 public sealed record ApprovalWorkflowCompleted(
     Guid WorkflowId,
-    ApprovalSubjectType SubjectType,
+    SubjectType SubjectType,
     Guid SubjectId,
     Guid? ActorEmployeeId) : IAuditedActorEvent
 {

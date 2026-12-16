@@ -1,4 +1,5 @@
 using Harv.Edc.Application.Approvals;
+using Harv.Edc.Domain.Common;
 
 namespace Harv.Edc.Api.Features.Approvals;
 
@@ -8,5 +9,5 @@ public sealed record StartApprovalWorkflowRequest(
     DateTimeOffset? DueDate = null)
 {
     public StartApprovalWorkflowInput ToInput(Guid documentId, Guid revisionId, Guid actorUserId) =>
-        new(documentId, revisionId, actorUserId, RouteId, Steps?.Select(step => step.ToDefinition()).ToArray(), DueDate);
+        new(SubjectType.Revision, revisionId, documentId, actorUserId, RouteId, Steps?.Select(step => step.ToDefinition()).ToArray(), DueDate);
 }

@@ -13,7 +13,7 @@ public sealed class ApprovalRoute : AggregateRoot
 
     public ApprovalRoute(ApprovalRouteScopeType scopeType, Guid scopeId, string name, IEnumerable<ApprovalStepDefinition> steps, Guid? actorEmployeeId = null)
     {
-        if (scopeId == Guid.Empty)
+        if (scopeType != ApprovalRouteScopeType.Global && scopeId == Guid.Empty)
             throw new DomainException("An approval route scope is required.");
 
         ScopeType = scopeType;

@@ -5,7 +5,7 @@ namespace Harv.Edc.Domain.Approvals;
 public sealed record ApprovalWorkflowStepStarted(
     Guid StepId,
     Guid WorkflowId,
-    ApprovalSubjectType SubjectType,
+    SubjectType SubjectType,
     Guid SubjectId,
     int Order,
     string Name,

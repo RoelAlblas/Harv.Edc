@@ -1,5 +1,6 @@
 using Harv.Edc.Api.Features.Shared;
 using Harv.Edc.Application.Reviews;
+using Harv.Edc.Domain.Common;
 using Harv.Edc.Domain.Reviews;
 
 namespace Harv.Edc.Api.Features.Reviews;
@@ -7,7 +8,7 @@ namespace Harv.Edc.Api.Features.Reviews;
 public sealed record StartReviewRequest(IReadOnlyList<Guid> ReviewerEmployeeIds, DateTimeOffset? DueDate = null)
 {
     public StartReviewInput ToInput(Guid documentId, Guid revisionId, Guid actorUserId) =>
-        new(documentId, revisionId, ReviewerEmployeeIds, actorUserId, DueDate);
+        new(SubjectType.Revision, revisionId, documentId, ReviewerEmployeeIds, actorUserId, DueDate);
 }
 
 public sealed record AddReviewCommentRequest([property: NonBlank] string Text, string? Anchor = null, Guid? ParentCommentId = null)
