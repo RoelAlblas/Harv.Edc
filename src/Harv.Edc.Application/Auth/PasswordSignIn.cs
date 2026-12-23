@@ -29,7 +29,7 @@ public sealed class PasswordSignInHandler(IPasswordAuthService passwordAuth, IVa
         return outcome.Status switch
         {
             PasswordSignInStatus.Success => Result<PasswordSignInResult>.Ok(
-                new PasswordSignInResult(false, null, outcome.Token!.Token, outcome.Token.ExpiresInSeconds)),
+                new PasswordSignInResult(false, null, outcome.Token!.Token, outcome.Token.ExpiresInSeconds, outcome.Token.UserId)),
             PasswordSignInStatus.RequiresTwoFactor => Result<PasswordSignInResult>.Ok(
                 new PasswordSignInResult(true, outcome.ChallengeId, null, 0)),
             PasswordSignInStatus.LockedOut => new Error.InvalidCredentials(),

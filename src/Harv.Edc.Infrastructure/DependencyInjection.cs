@@ -31,6 +31,7 @@ public static class DependencyInjection
         services.AddSingleton<ITotpService, TotpService>();
         services.AddSingleton<ISecretProtector, AesSecretProtector>();
         services.AddScoped<ITokenDenylist, TokenDenylist>();
+        services.AddScoped<IRefreshTokenService, RefreshTokenService>();
         services.AddScoped<ISettingsStore, SettingsStore>();
         services.AddScoped<ICompanyNameProvider, CompanyNameProvider>();
         services.AddOptions<BrandingOptions>()

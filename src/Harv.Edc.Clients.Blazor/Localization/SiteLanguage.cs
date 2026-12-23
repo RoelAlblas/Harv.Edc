@@ -13,7 +13,7 @@ public sealed class SiteLanguage(IJSRuntime js)
             ["Retry"] = ("Retry", "Opnieuw proberen"),
             ["Home"] = ("Home", "Startpagina"),
             ["SignedIn"] = ("Signed in", "Aangemeld"),
-            ["SessionDescription"] = ("You are signed in for this browser tab. Reloading the page ends this session.", "Je bent aangemeld voor dit browsertabblad. Als je de pagina vernieuwt, eindigt deze sessie."),
+            ["SessionDescription"] = ("You stay signed in on this device for up to 24 hours. Signing out ends the session.", "Je blijft op dit apparaat aangemeld (maximaal 24 uur). Afmelden beëindigt de sessie."),
             ["SignOut"] = ("Sign out", "Afmelden"),
             ["SignIn"] = ("Sign in", "Aanmelden"),
             ["SignInDescription"] = ("Enter your e-mail address and we’ll send you a sign-in link.", "Vul je e-mailadres in. We sturen je een aanmeldlink."),

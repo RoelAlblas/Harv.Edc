@@ -43,6 +43,6 @@ public sealed class JwtAuthenticator(IConfiguration configuration) : ITokenIssue
             signingCredentials: credentials);
 
         var jwt = new JwtSecurityTokenHandler().WriteToken(token);
-        return Task.FromResult(new AuthToken(jwt, expirySeconds));
+        return Task.FromResult(new AuthToken(jwt, expirySeconds, userId));
     }
 }

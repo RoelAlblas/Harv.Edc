@@ -1,5 +1,6 @@
 ﻿@inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
 @inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
+@inject Harv.Edc.Clients.Blazor.Authentication.AuthClient Auth
 @inject ILogger<App> Logger
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
@@ -63,6 +64,7 @@ else
             await JS.InvokeVoidAsync("harvBranding.apply", Branding.FaviconUrl, Branding.LoginBackgroundUrl);
             await Harv.Edc.Clients.Blazor.Branding.SiteBranding.ApplyThemeAsync(JS, settings);
             await Language.ApplyDefaultAsync(Branding.DefaultLanguage);
+            await Auth.TryRestoreSessionAsync();
             _ready = true;
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or InvalidOperationException or JSException)

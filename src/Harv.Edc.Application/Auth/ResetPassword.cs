@@ -28,6 +28,6 @@ public sealed class ResetPasswordHandler(IPasswordAuthService passwordAuth, IVal
 
         if (await passwordAuth.ResetPasswordAsync(input.Token, input.NewPassword, cancellationToken) is not { } outcome)
             return new Error.InvalidCredentials();
-        return Result<ResetPasswordResult>.Ok(new ResetPasswordResult(outcome.Token?.Token, outcome.Token?.ExpiresInSeconds ?? 0));
+        return Result<ResetPasswordResult>.Ok(new ResetPasswordResult(outcome.Token?.Token, outcome.Token?.ExpiresInSeconds ?? 0, outcome.Token?.UserId ?? Guid.Empty));
     }
 }

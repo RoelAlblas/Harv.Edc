@@ -28,6 +28,6 @@ public sealed class TwoFactorSignInHandler(IPasswordAuthService passwordAuth, IV
         var token = await passwordAuth.CompleteTwoFactorAsync(input.ChallengeId, input.Code, cancellationToken);
         if (token is null)
             return new Error.InvalidCredentials();
-        return Result<ExchangeLoginLinkResult>.Ok(new ExchangeLoginLinkResult(token.Token, token.ExpiresInSeconds));
+        return Result<ExchangeLoginLinkResult>.Ok(new ExchangeLoginLinkResult(token.Token, token.ExpiresInSeconds, token.UserId));
     }
 }

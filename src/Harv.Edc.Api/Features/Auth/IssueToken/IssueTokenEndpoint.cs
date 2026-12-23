@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Harv.Edc.Api.Features.Shared;
+using Harv.Edc.Application.Abstractions;
 using Harv.Edc.Application.Auth;
 using Harv.Edc.BuildingBlocks.Requests;
 using Harv.Edc.BuildingBlocks.Results;
@@ -18,12 +19,18 @@ public static class IssueTokenEndpoint
     private static async Task<Results<Ok<ExchangeLoginLinkResult>, UnauthorizedHttpResult, ProblemHttpResult>> Handle(
         [FromBody] IssueTokenRequest request,
         IRequestHandler<TokenRequest, Result<ExchangeLoginLinkResult>> handler,
+        IRefreshTokenService refreshTokens,
+        HttpContext context,
         CancellationToken cancellationToken)
     {
         var result = await handler.HandleAsync(new TokenRequest(request.Token!), cancellationToken);
+        if (result is Result<ExchangeLoginLinkResult>.Success success)
+        {
+            RefreshSessionCookies.Set(context.Response, await refreshTokens.IssueAsync(success.Value.UserId, cancellationToken));
+            return TypedResults.Ok(success.Value);
+        }
         return result switch
         {
-            Result<ExchangeLoginLinkResult>.Success success => TypedResults.Ok(success.Value),
             Result<ExchangeLoginLinkResult>.Failure { Error: Error.InvalidCredentials } => TypedResults.Unauthorized(),
             Result<ExchangeLoginLinkResult>.Failure failure => failure.Error.ToHttpResult(),
             _ => throw new UnreachableException(),

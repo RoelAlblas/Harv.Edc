@@ -2,11 +2,19 @@ namespace Harv.Edc.Contracts;
 
 public sealed record AuthMethodsResult(bool LoginLink, bool Password, bool TwoFactor);
 
-public sealed record PasswordSignInResult(bool RequiresTwoFactor, Guid? ChallengeId, string? Token, int ExpiresInSeconds);
+public sealed record PasswordSignInResult(
+    bool RequiresTwoFactor,
+    Guid? ChallengeId,
+    string? Token,
+    int ExpiresInSeconds,
+    [property: System.Text.Json.Serialization.JsonIgnore] Guid UserId = default);
 
 public sealed record RequestPasswordResetResult;
 
-public sealed record ResetPasswordResult(string? Token, int ExpiresInSeconds);
+public sealed record ResetPasswordResult(
+    string? Token,
+    int ExpiresInSeconds,
+    [property: System.Text.Json.Serialization.JsonIgnore] Guid UserId = default);
 
 public sealed record ChangePasswordResult;
 

@@ -16,7 +16,7 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217145551_RenameRejectionActionReturnForRevision";
+    public override string LastMigrationId => "20261223125910_AddRefreshTokens";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -974,6 +974,49 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("PasswordResetTokens");
             });
 
+        modelBuilder.Entity("Harv.Edc.Domain.Users.RefreshToken", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("CreatedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<DateTimeOffset>("ExpiresAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<Guid>("FamilyId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid?>("ReplacedById")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset?>("RevokedAtUtc")
+                    .HasColumnType("datetimeoffset");
+
+                b.Property<string>("TokenHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("FamilyId")
+                    .HasDatabaseName("IX_RefreshTokens_FamilyId");
+
+                b.HasIndex("TokenHash")
+                    .IsUnique()
+                    .HasDatabaseName("UX_RefreshTokens_TokenHash");
+
+                b.HasIndex("UserId");
+
+                b.ToTable("RefreshTokens");
+            });
+
         modelBuilder.Entity("Harv.Edc.Domain.Users.TwoFactorChallenge", b =>
             {
                 b.Property<Guid>("Id")
@@ -1367,6 +1410,15 @@ partial class EdcDbContextModelSnapshot : ModelSnapshot
             });
 
         modelBuilder.Entity("Harv.Edc.Domain.Users.PasswordResetToken", b =>
+            {
+                b.HasOne("Harv.Edc.Domain.Users.User", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Harv.Edc.Domain.Users.RefreshToken", b =>
             {
                 b.HasOne("Harv.Edc.Domain.Users.User", null)
                     .WithMany()

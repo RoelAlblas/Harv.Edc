@@ -16,6 +16,6 @@ public sealed class ExchangeLoginLink(ILoginLinkService loginLinks, IValidator<T
         var token = await loginLinks.ExchangeAsync(input.Token, cancellationToken);
         if (token is null)
             return new Error.InvalidCredentials();
-        return Result<ExchangeLoginLinkResult>.Ok(new ExchangeLoginLinkResult(token.Token, token.ExpiresInSeconds));
+        return Result<ExchangeLoginLinkResult>.Ok(new ExchangeLoginLinkResult(token.Token, token.ExpiresInSeconds, token.UserId));
     }
 }

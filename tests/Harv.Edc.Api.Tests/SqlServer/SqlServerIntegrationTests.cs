@@ -154,7 +154,7 @@ public sealed class SqlServerIntegrationTests
         public Task<AuthToken> CreateTokenAsync(Guid userId, string username, string email,
             IReadOnlyCollection<string> roles, IReadOnlyCollection<string> permissions,
             CancellationToken cancellationToken = default) =>
-            Task.FromResult(new AuthToken("jwt", 3600));
+            Task.FromResult(new AuthToken("jwt", 3600, userId));
     }
 
     private sealed class StubCompanyNameProvider : ICompanyNameProvider

@@ -49,20 +49,29 @@ public static class PasswordAuthEndpoints
         me.MapPost("/two-factor/confirm", ConfirmTwoFactorSetup);
         me.MapDelete("/two-factor", DisableTwoFactor);
 
+        routes.MapPost("/api/auth/refresh", Refresh)
+            .WithTags("Auth")
+            .AllowAnonymous()
+            .RequireRateLimiting("token-exchange");
+
         routes.MapPost("/api/auth/logout", Logout)
             .WithTags("Auth")
-            .RequireAuthorization(AuthorizationPolicies.SelfService);
+            .AllowAnonymous();
     }
 
     private static async Task<Results<Ok<PasswordSignInResult>, UnauthorizedHttpResult, ProblemHttpResult>> PasswordSignIn(
         [FromBody] PasswordSignInRequest request,
         IRequestHandler<PasswordSignInInput, Result<PasswordSignInResult>> handler,
+        IRefreshTokenService refreshTokens,
+        HttpContext context,
         CancellationToken cancellationToken)
     {
         var result = await handler.HandleAsync(new PasswordSignInInput(request.UsernameOrEmail!, request.Password!), cancellationToken);
+        if (result is Result<PasswordSignInResult>.Success { Value.RequiresTwoFactor: false, Value.Token: not null } success)
+            RefreshSessionCookies.Set(context.Response, await refreshTokens.IssueAsync(success.Value.UserId, cancellationToken));
         return result switch
         {
-            Result<PasswordSignInResult>.Success success => TypedResults.Ok(success.Value),
+            Result<PasswordSignInResult>.Success ok => TypedResults.Ok(ok.Value),
             Result<PasswordSignInResult>.Failure { Error: Error.InvalidCredentials } => TypedResults.Unauthorized(),
             Result<PasswordSignInResult>.Failure failure => failure.Error.ToHttpResult(),
             _ => throw new System.Diagnostics.UnreachableException(),
@@ -72,16 +81,36 @@ public static class PasswordAuthEndpoints
     private static async Task<Results<Ok<ExchangeLoginLinkResult>, UnauthorizedHttpResult, ProblemHttpResult>> TwoFactorSignIn(
         [FromBody] TwoFactorSignInRequest request,
         IRequestHandler<TwoFactorSignInInput, Result<ExchangeLoginLinkResult>> handler,
+        IRefreshTokenService refreshTokens,
+        HttpContext context,
         CancellationToken cancellationToken)
     {
         var result = await handler.HandleAsync(new TwoFactorSignInInput(request.ChallengeId, request.Code!), cancellationToken);
+        if (result is Result<ExchangeLoginLinkResult>.Success success)
+            RefreshSessionCookies.Set(context.Response, await refreshTokens.IssueAsync(success.Value.UserId, cancellationToken));
         return result switch
         {
-            Result<ExchangeLoginLinkResult>.Success success => TypedResults.Ok(success.Value),
+            Result<ExchangeLoginLinkResult>.Success ok => TypedResults.Ok(ok.Value),
             Result<ExchangeLoginLinkResult>.Failure { Error: Error.InvalidCredentials } => TypedResults.Unauthorized(),
             Result<ExchangeLoginLinkResult>.Failure failure => failure.Error.ToHttpResult(),
             _ => throw new System.Diagnostics.UnreachableException(),
         };
+    }
+
+    private static async Task<IResult> Refresh(
+        HttpContext context,
+        IRefreshTokenService refreshTokens,
+        CancellationToken cancellationToken)
+    {
+        var raw = context.Request.Cookies[RefreshSessionCookies.CookieName];
+        var outcome = raw is null ? null : await refreshTokens.RefreshAsync(raw, cancellationToken);
+        if (outcome is null)
+        {
+            RefreshSessionCookies.Clear(context.Response);
+            return TypedResults.Unauthorized();
+        }
+        RefreshSessionCookies.Set(context.Response, outcome.Refresh);
+        return TypedResults.Ok(new ExchangeLoginLinkResult(outcome.AccessToken.Token, outcome.AccessToken.ExpiresInSeconds));
     }
 
     private static async Task<Results<Ok, ProblemHttpResult>> ForgotPassword(
@@ -101,12 +130,16 @@ public static class PasswordAuthEndpoints
     private static async Task<Results<Ok<ResetPasswordResult>, UnauthorizedHttpResult, ProblemHttpResult>> ResetPassword(
         [FromBody] ResetPasswordRequest request,
         IRequestHandler<ResetPasswordInput, Result<ResetPasswordResult>> handler,
+        IRefreshTokenService refreshTokens,
+        HttpContext context,
         CancellationToken cancellationToken)
     {
         var result = await handler.HandleAsync(new ResetPasswordInput(request.Token!, request.NewPassword!), cancellationToken);
+        if (result is Result<ResetPasswordResult>.Success { Value.Token: not null } success)
+            RefreshSessionCookies.Set(context.Response, await refreshTokens.IssueAsync(success.Value.UserId, cancellationToken));
         return result switch
         {
-            Result<ResetPasswordResult>.Success success => TypedResults.Ok(success.Value),
+            Result<ResetPasswordResult>.Success ok => TypedResults.Ok(ok.Value),
             Result<ResetPasswordResult>.Failure { Error: Error.InvalidCredentials } => TypedResults.Unauthorized(),
             Result<ResetPasswordResult>.Failure failure => failure.Error.ToHttpResult(),
             _ => throw new System.Diagnostics.UnreachableException(),
@@ -195,14 +228,19 @@ public static class PasswordAuthEndpoints
 
     private static async Task<IResult> Logout(
         ClaimsPrincipal principal,
+        HttpContext context,
         ITokenDenylist tokenDenylist,
+        IRefreshTokenService refreshTokens,
         CancellationToken cancellationToken)
     {
+        if (context.Request.Cookies[RefreshSessionCookies.CookieName] is { } raw)
+            await refreshTokens.RevokeAsync(raw, cancellationToken);
+        RefreshSessionCookies.Clear(context.Response);
+
         var jti = principal.FindFirst(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Jti)?.Value;
         var expires = principal.FindFirst("exp")?.Value;
-        if (jti is null || !long.TryParse(expires, out var expSeconds))
-            return TypedResults.Unauthorized();
-        await tokenDenylist.RevokeAsync(jti, DateTimeOffset.FromUnixTimeSeconds(expSeconds), cancellationToken);
+        if (jti is not null && long.TryParse(expires, out var expSeconds))
+            await tokenDenylist.RevokeAsync(jti, DateTimeOffset.FromUnixTimeSeconds(expSeconds), cancellationToken);
         return TypedResults.Ok();
     }
 }

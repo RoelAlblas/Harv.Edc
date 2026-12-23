@@ -29,7 +29,7 @@ The JSON user store and username/password login are retired. Do not silently fal
 - The database must persist login-link token records; SQL configuration and schema deployment are separate operational prerequisites.
 - JWT role claims reflect roles assigned when the token is issued; role changes do not alter already-issued JWTs.
 - The SendGrid adapter can be replaced without changing use cases or API contracts.
-- The Blazor client keeps its JWT in memory only; reloading the application ends the client session.
+- The Blazor client keeps its access JWT in memory only. Sessions persist through a rotating refresh token in an `HttpOnly; Secure; SameSite=None` cookie scoped to `/api/auth` (`edc_refresh`, 24h absolute lifetime via `Jwt:RefreshExpiryMinutes`): JS can never read it. `POST /api/auth/refresh` rotates the token per use with family-revocation on reuse (theft detection); `POST /api/auth/logout` revokes it and clears the cookie. The access JWT stays short-lived (`Jwt:ExpiryMinutes`, 60m) and the client handler transparently refreshes on 401. Server-side revocation (token denylist, deactivated users) still applies on every request.
 - Login emails use the language negotiated for the request, as described in [ADR-026](ADR-026-english-and-dutch-localization.md).
 - The company name and verified SendGrid sender are configured per installation. This branding does not provide multi-company data isolation.
 

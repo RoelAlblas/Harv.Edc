@@ -50,7 +50,8 @@ builder.Services.AddCors(options =>
     options.AddPolicy("BlazorClient", policy =>
         policy.WithOrigins(corsOrigins)
             .AllowAnyHeader()
-            .AllowAnyMethod()));
+            .AllowAnyMethod()
+            .AllowCredentials()));
 
 var jwt = builder.Configuration.GetSection("Jwt");
 
