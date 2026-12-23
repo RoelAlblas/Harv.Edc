@@ -51,35 +51,38 @@
                 @if (Session.HasPermission("projects.view"))
                 {
                     <NavLink href="/projects"><MudIcon Icon="@Icons.Material.Filled.Folder" Size="Size.Small" aria-hidden="true" /><span>@Language["Projects"]</span></NavLink>
-                    <NavLink href="/approval-routes"><MudIcon Icon="@Icons.Material.Filled.Route" Size="Size.Small" aria-hidden="true" /><span>@Language["ApprovalRoutes"]</span></NavLink>
                 }
                 @if (Session.HasPermission("documents.view"))
                 {
                     <NavLink href="/documents"><MudIcon Icon="@Icons.Material.Filled.Description" Size="Size.Small" aria-hidden="true" /><span>@Language["Documents"]</span></NavLink>
                     <NavLink href="/revisions"><MudIcon Icon="@Icons.Material.Filled.History" Size="Size.Small" aria-hidden="true" /><span>@Language["Revisions"]</span></NavLink>
                 }
+                @if (Session.HasPermission("projects.view"))
+                {
+                    <NavLink href="/approval-routes"><MudIcon Icon="@Icons.Material.Filled.Route" Size="Size.Small" aria-hidden="true" /><span>@Language["ApprovalRoutes"]</span></NavLink>
+                }
                 @if (Session.IsAdministrator)
                 {
-                    <NavLink href="/audit"><MudIcon Icon="@Icons.Material.Filled.FactCheck" Size="Size.Small" aria-hidden="true" /><span>@Language["Audit"]</span></NavLink>
                     <NavLink href="/employees"><MudIcon Icon="@Icons.Material.Filled.Badge" Size="Size.Small" aria-hidden="true" /><span>@Language["Employees"]</span></NavLink>
+                    <NavLink href="/audit"><MudIcon Icon="@Icons.Material.Filled.FactCheck" Size="Size.Small" aria-hidden="true" /><span>@Language["Audit"]</span></NavLink>
                 }
                 @if (Session.IsAdministrator)
                 {
                 <details class="nav-group" open="@IsAccessManagementRoute">
                     <summary>@Language["AccessManagement"]</summary>
                     <NavLink href="/admin/users"><MudIcon Icon='@AdministrationIcons.ForSection("users")' Size="Size.Small" aria-hidden="true" /><span>@Language["Users"]</span></NavLink>
-                    <NavLink href="/admin/roles"><MudIcon Icon='@AdministrationIcons.ForSection("roles")' Size="Size.Small" aria-hidden="true" /><span>@Language["Roles"]</span></NavLink>
-                    <NavLink href="/admin/permissions"><MudIcon Icon='@AdministrationIcons.ForSection("permissions")' Size="Size.Small" aria-hidden="true" /><span>@Language["Permissions"]</span></NavLink>
                     <NavLink href="/admin/user-roles"><MudIcon Icon='@AdministrationIcons.ForSection("user-roles")' Size="Size.Small" aria-hidden="true" /><span>@Language["UserRoles"]</span></NavLink>
+                    <NavLink href="/admin/roles"><MudIcon Icon='@AdministrationIcons.ForSection("roles")' Size="Size.Small" aria-hidden="true" /><span>@Language["Roles"]</span></NavLink>
                     <NavLink href="/admin/role-permissions"><MudIcon Icon='@AdministrationIcons.ForSection("role-permissions")' Size="Size.Small" aria-hidden="true" /><span>@Language["RolePermissions"]</span></NavLink>
+                    <NavLink href="/admin/permissions"><MudIcon Icon='@AdministrationIcons.ForSection("permissions")' Size="Size.Small" aria-hidden="true" /><span>@Language["Permissions"]</span></NavLink>
                 </details>
                 <NavLink href="/admin/settings"><MudIcon Icon="@Icons.Material.Filled.Settings" Size="Size.Small" aria-hidden="true" /><span>@Language["Settings"]</span></NavLink>
                 }
             </nav>
             <div class="application-sidebar-footer">
                 <LanguageSelector OnChanged="StateHasChanged" />
-                <a class="app-button app-button-inverse application-signout" href="/account"><MudIcon Icon="@Icons.Material.Filled.ManageAccounts" Size="Size.Small" aria-hidden="true" />@Language["MyAccount"]</a>
                 <button type="button" class="app-button app-button-inverse application-signout" @onclick="SignOut"><MudIcon Icon="@Icons.Material.Filled.Logout" Size="Size.Small" aria-hidden="true" />@Language["SignOut"]</button>
+                <a class="app-button app-button-inverse application-signout" href="/account"><MudIcon Icon="@Icons.Material.Filled.ManageAccounts" Size="Size.Small" aria-hidden="true" />@Language["MyAccount"]</a>
             </div>
         </aside>
         <main class="application-main">

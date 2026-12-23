@@ -21,63 +21,6 @@
     }
 
     <MudGrid>
-        @if (Session.IsAdministrator)
-        {
-        <MudItem xs="12" sm="6" md="4">
-            <MudPaper Class="pa-5 dashboard-card" Elevation="1">
-                <div class="dashboard-card-icon"><MudIcon Icon="@Icons.Material.Filled.People" Size="Size.Large" /></div>
-                <div>
-                    <p class="dashboard-card-label">@Language["Users"]</p>
-                    @if (_loading)
-                    {
-                        <MudProgressCircular Size="Size.Small" Indeterminate="true" aria-label="@Language["Users"]" />
-                    }
-                    else
-                    {
-                        <p class="dashboard-card-value">@(_userCount?.ToString("N0") ?? "–")</p>
-                    }
-                    <p class="dashboard-card-hint">@Language["UsersMetricHint"]</p>
-                    <MudLink Href="/admin/users">@Language["ViewUsers"]</MudLink>
-                </div>
-            </MudPaper>
-        </MudItem>
-        <MudItem xs="12" sm="6" md="4">
-            <MudPaper Class="pa-5 dashboard-card" Elevation="1">
-                <div class="dashboard-card-icon"><MudIcon Icon="@Icons.Material.Filled.Badge" Size="Size.Large" /></div>
-                <div>
-                    <p class="dashboard-card-label">@Language["Employees"]</p>
-                    @if (_loading)
-                    {
-                        <MudProgressCircular Size="Size.Small" Indeterminate="true" aria-label="@Language["Employees"]" />
-                    }
-                    else
-                    {
-                        <p class="dashboard-card-value">@(_employeeCount?.ToString("N0") ?? "–")</p>
-                    }
-                    <p class="dashboard-card-hint">@Language["EmployeesMetricHint"]</p>
-                    <MudLink Href="/employees">@Language["ViewEmployees"]</MudLink>
-                </div>
-            </MudPaper>
-        </MudItem>
-        <MudItem xs="12" sm="6" md="4">
-            <MudPaper Class="pa-5 dashboard-card" Elevation="1">
-                <div class="dashboard-card-icon"><MudIcon Icon="@Icons.Material.Filled.FactCheck" Size="Size.Large" /></div>
-                <div>
-                    <p class="dashboard-card-label">@Language["Audit"]</p>
-                    @if (_loading)
-                    {
-                        <MudProgressCircular Size="Size.Small" Indeterminate="true" aria-label="@Language["Audit"]" />
-                    }
-                    else
-                    {
-                        <p class="dashboard-card-value">@(_auditCount?.ToString("N0") ?? "–")</p>
-                    }
-                    <p class="dashboard-card-hint">@Language["AuditMetricHint"]</p>
-                    <MudLink Href="/audit">@Language["ViewAudit"]</MudLink>
-                </div>
-            </MudPaper>
-        </MudItem>
-        }
         @if (Session.HasPermission("projects.view"))
         {
         <MudItem xs="12" sm="6" md="4">
@@ -134,6 +77,63 @@
                     }
                     <p class="dashboard-card-hint">@Language["RevisionsMetricHint"]</p>
                     <MudLink Href="/revisions">@Language["ViewRevisions"]</MudLink>
+                </div>
+            </MudPaper>
+        </MudItem>
+        }
+        @if (Session.IsAdministrator)
+        {
+        <MudItem xs="12" sm="6" md="4">
+            <MudPaper Class="pa-5 dashboard-card" Elevation="1">
+                <div class="dashboard-card-icon"><MudIcon Icon="@Icons.Material.Filled.Badge" Size="Size.Large" /></div>
+                <div>
+                    <p class="dashboard-card-label">@Language["Employees"]</p>
+                    @if (_loading)
+                    {
+                        <MudProgressCircular Size="Size.Small" Indeterminate="true" aria-label="@Language["Employees"]" />
+                    }
+                    else
+                    {
+                        <p class="dashboard-card-value">@(_employeeCount?.ToString("N0") ?? "–")</p>
+                    }
+                    <p class="dashboard-card-hint">@Language["EmployeesMetricHint"]</p>
+                    <MudLink Href="/employees">@Language["ViewEmployees"]</MudLink>
+                </div>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="4">
+            <MudPaper Class="pa-5 dashboard-card" Elevation="1">
+                <div class="dashboard-card-icon"><MudIcon Icon="@Icons.Material.Filled.People" Size="Size.Large" /></div>
+                <div>
+                    <p class="dashboard-card-label">@Language["Users"]</p>
+                    @if (_loading)
+                    {
+                        <MudProgressCircular Size="Size.Small" Indeterminate="true" aria-label="@Language["Users"]" />
+                    }
+                    else
+                    {
+                        <p class="dashboard-card-value">@(_userCount?.ToString("N0") ?? "–")</p>
+                    }
+                    <p class="dashboard-card-hint">@Language["UsersMetricHint"]</p>
+                    <MudLink Href="/admin/users">@Language["ViewUsers"]</MudLink>
+                </div>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="4">
+            <MudPaper Class="pa-5 dashboard-card" Elevation="1">
+                <div class="dashboard-card-icon"><MudIcon Icon="@Icons.Material.Filled.FactCheck" Size="Size.Large" /></div>
+                <div>
+                    <p class="dashboard-card-label">@Language["Audit"]</p>
+                    @if (_loading)
+                    {
+                        <MudProgressCircular Size="Size.Small" Indeterminate="true" aria-label="@Language["Audit"]" />
+                    }
+                    else
+                    {
+                        <p class="dashboard-card-value">@(_auditCount?.ToString("N0") ?? "–")</p>
+                    }
+                    <p class="dashboard-card-hint">@Language["AuditMetricHint"]</p>
+                    <MudLink Href="/audit">@Language["ViewAudit"]</MudLink>
                 </div>
             </MudPaper>
         </MudItem>
