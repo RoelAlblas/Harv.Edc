@@ -109,11 +109,11 @@ else
                             }
                             else if (_document.Status == "Withdrawn")
                             {
-                                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="@_busy" OnClick='() => _confirmingTransition = "Reactivate"'>@Language["Reactivate"]</MudButton>
+                                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Class="mt-3" Disabled="@_busy" OnClick='() => _confirmingTransition = "Reactivate"'>@Language["Reactivate"]</MudButton>
                             }
                             else
                             {
-                                <MudButton Variant="Variant.Outlined" Color="Color.Warning" Disabled="@_busy" OnClick='() => _confirmingTransition = "Withdraw"'>@Language["Withdraw"]</MudButton>
+                                <MudButton Variant="Variant.Outlined" Color="Color.Warning" Class="mt-3" Disabled="@_busy" OnClick='() => _confirmingTransition = "Withdraw"'>@Language["Withdraw"]</MudButton>
                             }
                         }
                     </MudPaper>
