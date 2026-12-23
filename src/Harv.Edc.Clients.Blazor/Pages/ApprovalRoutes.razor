@@ -54,12 +54,14 @@ else
         {
             <MudTable Items="_routes" Dense="true" Hover="true" Elevation="1">
                 <HeaderContent>
+                    <MudTh aria-label="@Language["ViewDetails"]"></MudTh>
                     <MudTh>@Language["Name"]</MudTh>
                     <MudTh>@Language["Project"]</MudTh>
                     <MudTh>@Language["Owner"]</MudTh>
                     <MudTh>@Language["Steps"]</MudTh>
                 </HeaderContent>
                 <RowTemplate>
+                    <MudTd><MudIconButton Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" Color="Color.Primary" Href="@($"/approval-routes/{context.Id}")" aria-label="@($"{Language["ViewDetails"]}: {context.Name}")" /></MudTd>
                     <MudTd><a href="/approval-routes/@context.Id" class="relation-details-link">@context.Name</a></MudTd>
                     <MudTd>@ProjectName(context.ScopeId)</MudTd>
                     <MudTd>@(context.OwnerDisplayName ?? "—")</MudTd>
