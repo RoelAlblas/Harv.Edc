@@ -96,7 +96,7 @@ public sealed class ProjectsClient(HttpClient http)
     private static void EnsureSuccess(HttpResponseMessage response)
     {
         if (!response.IsSuccessStatusCode)
-            throw new AdministrationException(response.StatusCode);
+            throw new ApiException(response.StatusCode);
     }
 }
 

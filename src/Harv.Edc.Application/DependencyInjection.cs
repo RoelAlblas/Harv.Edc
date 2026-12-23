@@ -65,6 +65,7 @@ public static class DependencyInjection
         services.AddScoped<IValidator<CreateUserInput>, CreateUserInputValidator>();
         services.AddScoped<IValidator<UpdateUserInput>, UpdateUserInputValidator>();
         services.AddScoped<IValidator<ListUsersInput>, ListUsersInputValidator>();
+        services.AddScoped<IValidator<ListDocumentsInput>, ListDocumentsInputValidator>();
         services.AddScoped<IValidator<ListRolesInput>, ListRolesInputValidator>();
         services.AddScoped<IValidator<ListPermissionsInput>, ListPermissionsInputValidator>();
         services.AddScoped<IValidator<ListUserRolesInput>, PagedInputValidator<ListUserRolesInput>>();

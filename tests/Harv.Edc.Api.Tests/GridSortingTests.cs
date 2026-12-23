@@ -113,15 +113,56 @@ public sealed class GridSortingTests : BunitContext, IAsyncLifetime
                     new { id = Ids[1], projectNumber = "P-A", name = "Zulu", description = "Third" },
                     new { id = Ids[2], projectNumber = "P-B", name = "Middle", description = "First" }
                 } }),
-                "/api/documents" => JsonContent.Create(new { documents = new[]
-                {
-                    new { id = Ids[0], documentNumber = "D-C", title = "Alpha", classification = "Second", projectId = Ids[0], projectNumber = "P-B", projectName = "Project", revisionCount = 10 },
-                    new { id = Ids[1], documentNumber = "D-A", title = "Zulu", classification = "Third", projectId = Ids[0], projectNumber = "P-C", projectName = "Project", revisionCount = 2 },
-                    new { id = Ids[2], documentNumber = "D-B", title = "Middle", classification = "First", projectId = Ids[0], projectNumber = "P-A", projectName = "Project", revisionCount = 3 }
-                } }),
+                "/api/documents" => DocumentsPage(request.RequestUri!),
                 _ => throw new InvalidOperationException(request.RequestUri.AbsolutePath)
             };
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+        }
+
+        // Mimics the API's server-side filter/sort/page semantics so the tests exercise
+        // the parameters the client sends rather than the client's own logic.
+        private static HttpContent DocumentsPage(Uri uri)
+        {
+            var rows = new (Guid Id, string DocumentNumber, string Title, string Classification, string ProjectNumber, int RevisionCount)[]
+            {
+                (Ids[0], "D-C", "Alpha", "Second", "P-B", 10),
+                (Ids[1], "D-A", "Zulu", "Third", "P-C", 2),
+                (Ids[2], "D-B", "Middle", "First", "P-A", 3)
+            }.AsEnumerable();
+
+            var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query);
+            if (query.TryGetValue("search", out var search) && !string.IsNullOrWhiteSpace(search))
+                rows = rows.Where(row => row.DocumentNumber.Contains(search!, StringComparison.OrdinalIgnoreCase)
+                    || row.Title.Contains(search!, StringComparison.OrdinalIgnoreCase));
+
+            var descending = query.TryGetValue("descending", out var descendingValue) && descendingValue == "true";
+            Func<(Guid Id, string DocumentNumber, string Title, string Classification, string ProjectNumber, int RevisionCount), IComparable> keySelector =
+                query.TryGetValue("sortBy", out var sortBy) && sortBy.ToString().ToLowerInvariant() is { } sortKey ? sortKey switch
+                {
+                    "title" => row => row.Title,
+                    "classification" => row => row.Classification,
+                    "projectnumber" => row => row.ProjectNumber,
+                    "ownerdisplayname" => row => "",
+                    "revisioncount" => row => row.RevisionCount,
+                    _ => row => row.DocumentNumber
+                } : row => row.DocumentNumber;
+            rows = (descending ? rows.OrderByDescending(keySelector) : rows.OrderBy(keySelector)).ThenBy(row => row.Id);
+
+            var totalCount = rows.Count();
+            var page = query.TryGetValue("page", out var pageValue) && int.TryParse(pageValue, out var p) ? p : 1;
+            var pageSize = query.TryGetValue("pageSize", out var pageSizeValue) && int.TryParse(pageSizeValue, out var size) ? size : 25;
+            var items = rows.Skip((page - 1) * pageSize).Take(pageSize).Select(row => new
+            {
+                id = row.Id,
+                documentNumber = row.DocumentNumber,
+                title = row.Title,
+                classification = row.Classification,
+                projectId = Ids[0],
+                projectNumber = row.ProjectNumber,
+                projectName = "Project",
+                revisionCount = row.RevisionCount
+            });
+            return JsonContent.Create(new { documents = items, totalCount, page, pageSize });
         }
     }
 }

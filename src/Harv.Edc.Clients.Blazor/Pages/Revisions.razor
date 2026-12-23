@@ -13,7 +13,6 @@
 @using Harv.Edc.Clients.Blazor.Documents
 @using Harv.Edc.Clients.Blazor.Employees
 @using Harv.Edc.Clients.Blazor.Revisions
-@using System.Net
 
 <PageTitle>@Language["Revisions"] - @Branding.CompanyName</PageTitle>
 @inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
@@ -171,11 +170,11 @@ else
         {
             _rows = (await Client.ListAsync()).ToList();
         }
-        catch (Exception ex) when (IsRequestFailure(ex))
+        catch (Exception ex) when (ApiErrors.IsRequestFailure(ex))
         {
             Logger.LogWarning(ex, "Could not load revisions");
             _rows = [];
-            _error = ErrorKey(ex);
+            _error = ApiErrors.ErrorKey(ex);
         }
     }
 
@@ -189,11 +188,11 @@ else
             var page = await DocumentsClient.LoadPageAsync(new DocumentQuery(1, int.MaxValue));
             _documents = page.Documents.ToList();
         }
-        catch (Exception ex) when (IsRequestFailure(ex))
+        catch (Exception ex) when (ApiErrors.IsRequestFailure(ex))
         {
             Logger.LogWarning(ex, "Could not load documents for revision selection");
             _documents = [];
-            _documentsError = ErrorKey(ex);
+            _documentsError = ApiErrors.ErrorKey(ex);
         }
         finally
         {
@@ -210,11 +209,11 @@ else
         {
             _employees = (await EmployeesClient.LookupAsync()).ToList();
         }
-        catch (Exception ex) when (IsRequestFailure(ex))
+        catch (Exception ex) when (ApiErrors.IsRequestFailure(ex))
         {
             Logger.LogWarning(ex, "Could not load employees for owner selection");
             _employees = [];
-            _employeesError = ErrorKey(ex);
+            _employeesError = ApiErrors.ErrorKey(ex);
         }
         finally
         {
@@ -254,10 +253,10 @@ else
             CancelEdit();
             await LoadAsync();
         }
-        catch (Exception ex) when (IsRequestFailure(ex))
+        catch (Exception ex) when (ApiErrors.IsRequestFailure(ex))
         {
             Logger.LogWarning(ex, "Could not save revision");
-            _formError = ErrorKey(ex);
+            _formError = ApiErrors.ErrorKey(ex);
         }
         finally { _busy = false; }
     }
@@ -271,7 +270,7 @@ else
         if (result is null || result.Canceled || !Session.IsAuthenticated) return;
         _busy = true;
         try { await Client.DeleteAsync(row.Id); if (Session.IsAuthenticated) { _focusPage = true; await LoadAsync(); } }
-        catch (Exception ex) when (IsRequestFailure(ex)) { Logger.LogWarning(ex, "Could not delete revision"); if (Session.IsAuthenticated) _error = ErrorKey(ex); }
+        catch (Exception ex) when (ApiErrors.IsRequestFailure(ex)) { Logger.LogWarning(ex, "Could not delete revision"); if (Session.IsAuthenticated) _error = ApiErrors.ErrorKey(ex); }
         finally { _busy = false; }
     }
 
@@ -285,6 +284,4 @@ else
         _ => Color.Default
     };
 
-    private static bool IsRequestFailure(Exception ex) => ex is AdministrationException or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException;
-    private static string ErrorKey(Exception ex) => ex is AdministrationException { StatusCode: HttpStatusCode.Forbidden } ? "Forbidden" : ex is AdministrationException { StatusCode: HttpStatusCode.Unauthorized } ? "SessionExpired" : "AdministrationError";
 }

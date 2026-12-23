@@ -255,7 +255,7 @@ public sealed class AdministrationVisibilityTests : BunitContext, IAsyncLifetime
                 {
                     new { id = Guid.NewGuid(), documentNumber = "D-1", title = "First", classification = "Internal", projectId = Guid.NewGuid(), projectNumber = "P-1", projectName = "Project", revisionCount = 0 },
                     new { id = Guid.NewGuid(), documentNumber = "D-2", title = "Second", classification = "Internal", projectId = Guid.NewGuid(), projectNumber = "P-1", projectName = "Project", revisionCount = 0 }
-                } }) };
+                }, totalCount = 2 }) };
             }
             if (request.RequestUri!.AbsolutePath == "/api/revisions")
             {

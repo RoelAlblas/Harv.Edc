@@ -19,7 +19,7 @@ public sealed class AuditClient(HttpClient http)
         if (actorEmployeeId is { } actorId) path += $"{(path.Contains('?') ? "&" : "?")}actorEmployeeId={actorId}";
         using var response = await http.GetAsync(path, cancellationToken);
         if (!response.IsSuccessStatusCode)
-            throw new AdministrationException(response.StatusCode);
+            throw new ApiException(response.StatusCode);
         var result = await response.Content.ReadFromJsonAsync(Json.ListAuditRecordsResult, cancellationToken) ?? throw new JsonException("The API returned an empty response.");
         return result.Records
             .Select(x => new AuditRow(x.Id, x.EventType, x.SubjectId, x.SubjectType, x.SubjectName, x.ActorEmployeeId, x.ActorName, x.OccurredAt, x.Payload))

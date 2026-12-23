@@ -12,6 +12,7 @@ namespace Harv.Edc.Application.Distributions;
 
 public sealed class CreateDistributionHandler(
     IRepository<Revision> repositoryRevisions,
+    IRepository<ControlledDocument> repositoryDocuments,
     IRepository<Distribution> repositoryDistributions,
     IRepository<Employee> repositoryEmployees,
     IUnitOfWork unitOfWork,
@@ -29,8 +30,10 @@ public sealed class CreateDistributionHandler(
             var revision = await repositoryRevisions.GetByIdAsync(input.RevisionId, cancellationToken);
             if (revision is null)
                 return Result<DistributionResult>.NotFound();
-            if (revision.Status != RevisionStatus.Released)
-                return new Error.DomainRuleViolation("Only a released revision can be distributed.");
+            var document = await repositoryDocuments.GetByIdAsync(revision.ControlledDocumentId, cancellationToken);
+            if (document is null)
+                return Result<DistributionResult>.NotFound();
+            DistributionPolicy.EnsureDistributable(document, revision);
 
             var actor = await EmployeeLookup.FindByUserAsync(repositoryEmployees, input.ActorUserId, cancellationToken);
             if (actor is null)

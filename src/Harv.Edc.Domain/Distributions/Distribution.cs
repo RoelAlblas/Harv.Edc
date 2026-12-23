@@ -4,11 +4,13 @@ namespace Harv.Edc.Domain.Distributions;
 
 public sealed class Distribution : AggregateRoot
 {
+    private readonly List<DistributionReceipt> _recipients = new();
+
     public Guid RevisionId { get; private set; }
     public Guid DistributedById { get; private set; }
     public DateTimeOffset DistributedDate { get; private set; }
     public string? Note { get; private set; }
-    public List<DistributionReceipt> Recipients { get; private set; } = new();
+    public IReadOnlyCollection<DistributionReceipt> Recipients => _recipients;
 
     private Distribution() { }
 
@@ -27,7 +29,7 @@ public sealed class Distribution : AggregateRoot
         DistributedById = distributedByEmployeeId;
         DistributedDate = DateTimeOffset.UtcNow;
         Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
-        Recipients = distinctRecipientIds.Select(employeeId => new DistributionReceipt(Id, employeeId)).ToList();
+        _recipients.AddRange(distinctRecipientIds.Select(employeeId => new DistributionReceipt(Id, employeeId)));
 
         RaiseDomainEvent(new DistributionCreated(Id, revisionId, distributedByEmployeeId, distinctRecipientIds));
     }

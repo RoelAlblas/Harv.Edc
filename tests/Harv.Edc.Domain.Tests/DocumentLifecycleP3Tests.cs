@@ -1,4 +1,5 @@
 using Harv.Edc.Domain.Common;
+using Harv.Edc.Domain.Distributions;
 using Harv.Edc.Domain.Documents;
 using Harv.Edc.Domain.Projects;
 using Harv.Edc.Domain.Reviews;
@@ -119,6 +120,29 @@ public sealed class DocumentLifecycleP3Tests
         Assert.Equal(RevisionStatus.Obsolete, first.Status);
         Assert.NotNull(first.ObsoletedDate);
         Assert.Equal(first.Id, second.ReplacesRevisionId);
+    }
+
+    [Fact]
+    public void DistributionPolicy_RejectsUnreleasedAndWithdrawn()
+    {
+        var document = NewDocument();
+        var actor = Guid.NewGuid();
+        var revision = document.AddRevision("A", "files/a");
+        revision.StartReview();
+        revision.Approve();
+        document.ReleaseRevision(revision.Id, "initial release", actor);
+
+        // Released revisions of an active document are distributable.
+        DistributionPolicy.EnsureDistributable(document, revision);
+
+        // Withdrawal cascades logically: the released revision can no longer be distributed.
+        document.Withdraw("superseded", actor);
+        Assert.Throws<DomainException>(() => DistributionPolicy.EnsureDistributable(document, revision));
+
+        // Non-released revisions are never distributable.
+        document.Reactivate("needed again", actor);
+        var draft = document.AddRevision("B", "files/b");
+        Assert.Throws<DomainException>(() => DistributionPolicy.EnsureDistributable(document, draft));
     }
 
     [Fact]

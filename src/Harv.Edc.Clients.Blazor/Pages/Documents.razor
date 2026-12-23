@@ -12,7 +12,6 @@
 @using Harv.Edc.Clients.Blazor.Documents
 @using Harv.Edc.Clients.Blazor.Employees
 @using Harv.Edc.Clients.Blazor.Administration
-@using System.Net
 
 <PageTitle>@Language["Documents"] - @Branding.CompanyName</PageTitle>
 @inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
@@ -224,10 +223,10 @@ else
             if (Session.Version == version && Session.IsAuthenticated) _projects = page.Projects.ToList();
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
-        catch (Exception ex) when (IsRequestFailure(ex))
+        catch (Exception ex) when (ApiErrors.IsRequestFailure(ex))
         {
             Logger.LogWarning(ex, "Could not load projects for document selection");
-            if (Session.Version == version && Session.IsAuthenticated) _projectsError = ErrorKey(ex);
+            if (Session.Version == version && Session.IsAuthenticated) _projectsError = ApiErrors.ErrorKey(ex);
         }
         finally
         {
@@ -249,10 +248,10 @@ else
             if (Session.Version == version && Session.IsAuthenticated) _employees = page.Employees.ToList();
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
-        catch (Exception ex) when (IsRequestFailure(ex))
+        catch (Exception ex) when (ApiErrors.IsRequestFailure(ex))
         {
             Logger.LogWarning(ex, "Could not load employees for owner selection");
-            if (Session.Version == version && Session.IsAuthenticated) _employeesError = ErrorKey(ex);
+            if (Session.Version == version && Session.IsAuthenticated) _employeesError = ApiErrors.ErrorKey(ex);
         }
         finally
         {
@@ -278,10 +277,10 @@ else
             return new GridData<DocumentRow> { Items = page.Documents, TotalItems = page.TotalCount };
         }
         catch (OperationCanceledException) when (requestCancellation.IsCancellationRequested) { return empty; }
-        catch (Exception ex) when (IsRequestFailure(ex))
+        catch (Exception ex) when (ApiErrors.IsRequestFailure(ex))
         {
             Logger.LogWarning(ex, "Could not load documents");
-            if (Session.Version == version && Session.IsAuthenticated && Session.HasPermission("documents.view")) { _loadFailed = true; _error = ErrorKey(ex); }
+            if (Session.Version == version && Session.IsAuthenticated && Session.HasPermission("documents.view")) { _loadFailed = true; _error = ApiErrors.ErrorKey(ex); }
             return empty;
         }
         finally { if (!_disposed) _ = InvokeAsync(StateHasChanged); }
@@ -356,10 +355,10 @@ else
             }
             if (Session.Version == version && Session.IsAuthenticated) { CancelEdit(); await ReloadAsync(); }
         }
-        catch (Exception ex) when (IsRequestFailure(ex))
+        catch (Exception ex) when (ApiErrors.IsRequestFailure(ex))
         {
             Logger.LogWarning(ex, "Could not save document");
-            if (Session.Version == version && Session.IsAuthenticated) _formError = ErrorKey(ex);
+            if (Session.Version == version && Session.IsAuthenticated) _formError = ApiErrors.ErrorKey(ex);
         }
         finally { _busy = false; }
     }
@@ -374,7 +373,7 @@ else
         if (result is null || result.Canceled || Session.Version != version || !Session.IsAuthenticated) return;
         _busy = true;
         try { await Client.DeleteAsync(row.Id); if (Session.Version == version && Session.IsAuthenticated) { _focusPage = true; await ReloadAfterDeleteAsync(); } }
-        catch (Exception ex) when (IsRequestFailure(ex)) { Logger.LogWarning(ex, "Could not delete document"); if (Session.Version == version && Session.IsAuthenticated) _error = ErrorKey(ex); }
+        catch (Exception ex) when (ApiErrors.IsRequestFailure(ex)) { Logger.LogWarning(ex, "Could not delete document"); if (Session.Version == version && Session.IsAuthenticated) _error = ApiErrors.ErrorKey(ex); }
         finally { _busy = false; }
     }
 
@@ -385,6 +384,4 @@ else
         else await _grid.ReloadServerData();
     }
 
-    private static bool IsRequestFailure(Exception ex) => ex is AdministrationException or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException;
-    private static string ErrorKey(Exception ex) => ex is AdministrationException { StatusCode: HttpStatusCode.Forbidden } ? "Forbidden" : ex is AdministrationException { StatusCode: HttpStatusCode.Unauthorized } ? "SessionExpired" : "AdministrationError";
 }

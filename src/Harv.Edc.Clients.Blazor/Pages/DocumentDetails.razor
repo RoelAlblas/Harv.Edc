@@ -191,7 +191,7 @@ else
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             _document = null;
-            _error = "DocumentLoadFailed";
+            _error = ApiErrors.IsNotFound(exception) ? "NotFound" : "DocumentLoadFailed";
         }
         finally
         {

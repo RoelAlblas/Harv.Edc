@@ -10,7 +10,6 @@
 @using Harv.Edc.Clients.Blazor.Employees
 @using Harv.Edc.Clients.Blazor.Users
 @using Harv.Edc.Clients.Blazor.Administration
-@using System.Net
 
 <PageTitle>@Language["Employees"] - @Branding.CompanyName</PageTitle>
 @inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
@@ -151,10 +150,10 @@ else
             if (Session.Version == version && Session.IsAuthenticated && Session.IsAdministrator) _users = users.ToList();
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
-        catch (Exception ex) when (IsRequestFailure(ex))
+        catch (Exception ex) when (ApiErrors.IsRequestFailure(ex))
         {
             Logger.LogWarning(ex, "Could not load users for employee link selection");
-            if (Session.Version == version && Session.IsAuthenticated && Session.IsAdministrator) _usersError = ErrorKey(ex);
+            if (Session.Version == version && Session.IsAuthenticated && Session.IsAdministrator) _usersError = ApiErrors.ErrorKey(ex);
         }
         finally
         {
@@ -180,10 +179,10 @@ else
             return new GridData<EmployeeRow> { Items = page.Employees, TotalItems = page.TotalCount };
         }
         catch (OperationCanceledException) when (requestCancellation.IsCancellationRequested) { return empty; }
-        catch (Exception ex) when (IsRequestFailure(ex))
+        catch (Exception ex) when (ApiErrors.IsRequestFailure(ex))
         {
             Logger.LogWarning(ex, "Could not load employees");
-            if (Session.Version == version && Session.IsAuthenticated && Session.IsAdministrator) { _loadFailed = true; _error = ErrorKey(ex); }
+            if (Session.Version == version && Session.IsAuthenticated && Session.IsAdministrator) { _loadFailed = true; _error = ApiErrors.ErrorKey(ex); }
             return empty;
         }
         finally { if (!_disposed) _ = InvokeAsync(StateHasChanged); }
@@ -222,10 +221,10 @@ else
             else await Client.CreateAsync(request);
             if (Session.Version == version && Session.IsAdministrator) { CancelEdit(); await ReloadAsync(); }
         }
-        catch (Exception ex) when (IsRequestFailure(ex))
+        catch (Exception ex) when (ApiErrors.IsRequestFailure(ex))
         {
             Logger.LogWarning(ex, "Could not save employee");
-            if (Session.Version == version && Session.IsAdministrator) _formError = ErrorKey(ex);
+            if (Session.Version == version && Session.IsAdministrator) _formError = ApiErrors.ErrorKey(ex);
         }
         finally { _busy = false; }
     }
@@ -240,7 +239,7 @@ else
         if (result is null || result.Canceled || Session.Version != version || !Session.IsAdministrator) return;
         _busy = true;
         try { await Client.DeleteAsync(row.Id); if (Session.Version == version && Session.IsAdministrator) { _focusPage = true; await ReloadAfterDeleteAsync(); } }
-        catch (Exception ex) when (IsRequestFailure(ex)) { Logger.LogWarning(ex, "Could not delete employee"); if (Session.Version == version && Session.IsAdministrator) _error = ErrorKey(ex); }
+        catch (Exception ex) when (ApiErrors.IsRequestFailure(ex)) { Logger.LogWarning(ex, "Could not delete employee"); if (Session.Version == version && Session.IsAdministrator) _error = ApiErrors.ErrorKey(ex); }
         finally { _busy = false; }
     }
 
@@ -252,6 +251,4 @@ else
         else await _grid.ReloadServerData();
     }
 
-    private static bool IsRequestFailure(Exception ex) => ex is AdministrationException or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException;
-    private static string ErrorKey(Exception ex) => ex is AdministrationException { StatusCode: HttpStatusCode.Forbidden } ? "Forbidden" : ex is AdministrationException { StatusCode: HttpStatusCode.Unauthorized } ? "SessionExpired" : "AdministrationError";
 }

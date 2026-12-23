@@ -152,7 +152,7 @@ else
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             _project = null;
-            _error = "ProjectLoadFailed";
+            _error = ApiErrors.IsNotFound(exception) ? "NotFound" : "ProjectLoadFailed";
         }
         finally
         {

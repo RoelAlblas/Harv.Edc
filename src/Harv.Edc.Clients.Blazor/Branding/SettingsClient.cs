@@ -26,7 +26,7 @@ public sealed class SettingsClient(HttpClient http)
     private static void EnsureSuccess(HttpResponseMessage response)
     {
         if (!response.IsSuccessStatusCode)
-            throw new AdministrationException(response.StatusCode);
+            throw new ApiException(response.StatusCode);
     }
 
     private static SiteSettings Validate(SiteSettings? settings) =>

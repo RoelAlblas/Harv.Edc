@@ -43,6 +43,8 @@ public sealed class ApprovalWorkflowConfiguration : IEntityTypeConfiguration<App
             .HasForeignKey(step => step.WorkflowId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.Navigation(workflow => workflow.Steps).AutoInclude();
+        builder.Navigation(workflow => workflow.Steps)
+            .UsePropertyAccessMode(PropertyAccessMode.Field)
+            .AutoInclude();
     }
 }

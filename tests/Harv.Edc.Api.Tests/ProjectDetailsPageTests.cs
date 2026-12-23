@@ -51,7 +51,7 @@ public sealed class ProjectDetailsPageTests : BunitContext, IAsyncLifetime
         Assert.Contains("1", relationIcon.TextContent);
         relationIcon.Click();
         page.WaitForAssertion(() => Assert.Contains("D-1", page.Markup));
-        Assert.Equal($"documents?projectId={ProjectId}", _handler.LastDocumentsQuery);
+        Assert.Equal($"documents?page=1&pageSize=1000&projectId={ProjectId}", _handler.LastDocumentsQuery);
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public sealed class ProjectDetailsPageTests : BunitContext, IAsyncLifetime
         _handler.FailProject = true;
         _session.SignIn(AdministrationTestTokens.WithPayload("{\"permission\":[\"projects.view\"]}"), 60);
         var page = Render<ProjectDetails>(p => p.Add(x => x.Id, ProjectId));
-        page.WaitForAssertion(() => Assert.Contains("could not be loaded", page.Find("[role='alert']").TextContent));
+        page.WaitForAssertion(() => Assert.Contains("Not found", page.Find("[role='alert']").TextContent));
     }
 
     [Fact]

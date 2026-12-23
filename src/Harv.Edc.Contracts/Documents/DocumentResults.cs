@@ -28,7 +28,7 @@ public sealed record DocumentResult(
     DateTimeOffset? NextReviewDate,
     int? RetentionDays,
     Guid? ApprovalRouteId);
-public sealed record ListDocumentsResult(IReadOnlyList<ListDocumentsResult.Item> Documents)
+public sealed record ListDocumentsResult(IReadOnlyList<ListDocumentsResult.Item> Documents, int TotalCount, int Page, int PageSize)
 {
     public sealed record Item(
         Guid Id,

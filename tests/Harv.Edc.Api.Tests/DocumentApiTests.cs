@@ -126,6 +126,62 @@ public sealed class DocumentApiTests
     }
 
     [Fact]
+    public async Task Documents_ListSupportsServerSidePagingSearchAndSort()
+    {
+        using var root = new ProjectApiFactory();
+        using var factory = root.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IRepository<Project>>();
+            services.AddScoped<IRepository<Project>, GenericRepository<Project>>();
+        }));
+        using var client = factory.CreateClient();
+        var token = await root.GetTokenForAsync("user@example.test", "user", [],
+            ["documents.view", "documents.create"]);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var project = new Project("P-1", "Project one", "Description");
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<EdcDbContext>();
+            db.Projects.Add(project);
+            await db.SaveChangesAsync();
+        }
+
+        foreach (var (number, title) in new[] { ("D-A", "Alpha"), ("D-B", "Middle"), ("D-C", "Zulu") })
+        {
+            using var response = await client.PostAsJsonAsync("/api/documents", new
+            {
+                documentNumber = number, title, classification = "Internal", projectId = project.Id
+            });
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        }
+
+        using var pageResponse = await client.GetAsync("/api/documents?page=2&pageSize=2&sortBy=documentnumber");
+        Assert.Equal(HttpStatusCode.OK, pageResponse.StatusCode);
+        var page = await pageResponse.Content.ReadFromJsonAsync<ListDocumentsResult>();
+        Assert.NotNull(page);
+        Assert.Equal(3, page.TotalCount);
+        Assert.Equal(2, page.Page);
+        Assert.Equal(2, page.PageSize);
+        Assert.Equal("D-C", Assert.Single(page.Documents).DocumentNumber);
+
+        using var sortedResponse = await client.GetAsync("/api/documents?sortBy=title&descending=true");
+        var sorted = await sortedResponse.Content.ReadFromJsonAsync<ListDocumentsResult>();
+        Assert.NotNull(sorted);
+        Assert.Equal("Zulu", sorted.Documents[0].Title);
+
+        using var searchResponse = await client.GetAsync("/api/documents?search=Alpha");
+        var searched = await searchResponse.Content.ReadFromJsonAsync<ListDocumentsResult>();
+        Assert.NotNull(searched);
+        Assert.Equal(1, searched.TotalCount);
+        Assert.Equal("D-A", Assert.Single(searched.Documents).DocumentNumber);
+
+        using var invalidSort = await client.GetAsync("/api/documents?sortBy=bogus");
+        Assert.Equal(HttpStatusCode.BadRequest, invalidSort.StatusCode);
+        using var invalidPage = await client.GetAsync("/api/documents?page=0");
+        Assert.Equal(HttpStatusCode.BadRequest, invalidPage.StatusCode);
+    }
+
+    [Fact]
     public async Task PatchDocument_ReassignsProjectWithEfRepositories()
     {
         using var root = new ProjectApiFactory();

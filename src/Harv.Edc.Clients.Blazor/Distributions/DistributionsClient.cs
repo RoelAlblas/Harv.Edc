@@ -23,7 +23,8 @@ public sealed class DistributionsClient(HttpClient http)
     public async Task<DistributionResult> CreateAsync(Guid revisionId, IReadOnlyList<Guid> recipientIds, string? note, CancellationToken cancellationToken = default)
     {
         using var response = await http.PostAsJsonAsync($"api/revisions/{revisionId}/distributions", new CreateDistributionRequest(recipientIds, note), Json.CreateDistributionRequest, cancellationToken);
-        EnsureSuccess(response);
+        if (!response.IsSuccessStatusCode)
+            await ApiException.ThrowAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync(Json.DistributionResult, cancellationToken) ?? throw new JsonException("The API returned an empty response.");
     }
 
@@ -37,7 +38,7 @@ public sealed class DistributionsClient(HttpClient http)
     private static void EnsureSuccess(HttpResponseMessage response)
     {
         if (!response.IsSuccessStatusCode)
-            throw new AdministrationException(response.StatusCode);
+            throw new ApiException(response.StatusCode);
     }
 }
 

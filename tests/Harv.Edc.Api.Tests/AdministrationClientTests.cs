@@ -129,7 +129,7 @@ public sealed class AdministrationClientTests
     public async Task LoadPageAsync_ReportsForbidden()
     {
         using var http = new HttpClient(new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.Forbidden))) { BaseAddress = new Uri("https://example.test/") };
-        var exception = await Assert.ThrowsAsync<AdministrationException>(() => new AdministrationClient(http).LoadPageAsync("users", new AdministrationQuery(1, 25), AdministrationOptions.Empty));
+        var exception = await Assert.ThrowsAsync<ApiException>(() => new AdministrationClient(http).LoadPageAsync("users", new AdministrationQuery(1, 25), AdministrationOptions.Empty));
         Assert.Equal(HttpStatusCode.Forbidden, exception.StatusCode);
     }
 

@@ -159,7 +159,7 @@ public sealed class DocumentsPageTests : BunitContext, IAsyncLifetime
             if (request.RequestUri.AbsolutePath == "/api/documents" && request.Method == HttpMethod.Get)
             {
                 var documents = IncludeDocument ? new[] { new { id = DocumentId, documentNumber = "D-1", title = "Document title", classification = "Internal", projectId = ProjectId, projectNumber = "P-1", projectName = "Project", revisionCount = 0 } } : [];
-                return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { documents }) };
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { documents, totalCount = documents.Length }) };
             }
             if (request.RequestUri.AbsolutePath == $"/api/documents/{DocumentId}" && request.Method == HttpMethod.Patch)
             {

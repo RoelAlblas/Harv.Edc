@@ -18,12 +18,12 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        services.AddDbContext<EdcDbContext>(options =>
-        {
-            var connectionString = configuration.GetConnectionString("Edc");
-            if (!string.IsNullOrWhiteSpace(connectionString))
-                options.UseSqlServer(connectionString);
-        });
+        services.AddOptions<EdcDatabaseOptions>()
+            .Configure(options => options.Edc = configuration.GetConnectionString("Edc") ?? string.Empty)
+            .Validate(options => !string.IsNullOrWhiteSpace(options.Edc), "Connection string 'Edc' is not configured.")
+            .ValidateOnStart();
+        services.AddDbContext<EdcDbContext>((provider, options) =>
+            options.UseSqlServer(provider.GetRequiredService<IOptions<EdcDatabaseOptions>>().Value.Edc));
         services.AddSingleton<ITokenIssuer, JwtAuthenticator>();
         services.AddScoped<ILoginLinkService, LoginLinkService>();
         services.AddScoped<IPasswordAuthService, PasswordAuthService>();
@@ -64,7 +64,8 @@ public static class DependencyInjection
                 options.SenderAddress = section[nameof(SendGridEmailOptions.SenderAddress)] ?? string.Empty;
             })
             .Validate(options => !string.IsNullOrWhiteSpace(options.ApiKey), "Email:SendGrid:ApiKey is required.")
-            .Validate(options => !string.IsNullOrWhiteSpace(options.SenderAddress), "Email:SendGrid:SenderAddress is required.");
+            .Validate(options => !string.IsNullOrWhiteSpace(options.SenderAddress), "Email:SendGrid:SenderAddress is required.")
+            .ValidateOnStart();
         services.AddScoped<ISendGridClient>(provider =>
             new SendGridClient(provider.GetRequiredService<IOptions<SendGridEmailOptions>>().Value.ApiKey));
         services.AddScoped<IEmailService, SendGridEmailService>();

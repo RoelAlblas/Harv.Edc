@@ -4,6 +4,9 @@ namespace Harv.Edc.Domain.Reviews;
 
 public sealed class Review : AggregateRoot
 {
+    private readonly List<Reviewer> _reviewers = new();
+    private readonly List<ReviewComment> _comments = new();
+
     public SubjectType SubjectType { get; private set; }
     public Guid SubjectId { get; private set; }
     public ReviewStatus Status { get; private set; }
@@ -11,12 +14,12 @@ public sealed class Review : AggregateRoot
     public DateTimeOffset StartedDate { get; private set; }
     public DateTimeOffset? CompletedDate { get; private set; }
     public DateTimeOffset? DueDate { get; private set; }
-    public List<Reviewer> Reviewers { get; private set; } = new();
-    public List<ReviewComment> Comments { get; private set; } = new();
+    public IReadOnlyCollection<Reviewer> Reviewers => _reviewers;
+    public IReadOnlyCollection<ReviewComment> Comments => _comments;
 
     private Review() { }
 
-    public Review(SubjectType subjectType, Guid subjectId, IEnumerable<Guid> reviewerIds, Guid startedByEmployeeId, DateTimeOffset? dueDate = null)
+    public Review(SubjectType subjectType, Guid subjectId, IEnumerable<Guid> reviewerIds, Guid startedByEmployeeId, DateTimeOffset? dueDate = null, Guid? restrictedReviewerId = null)
     {
         if (subjectId == Guid.Empty)
             throw new DomainException("A review subject is required.");
@@ -26,6 +29,8 @@ public sealed class Review : AggregateRoot
         var distinctReviewerIds = (reviewerIds ?? []).Distinct().ToList();
         if (distinctReviewerIds.Count == 0)
             throw new DomainException("At least one reviewer is required.");
+        if (restrictedReviewerId is { } restricted && distinctReviewerIds.Contains(restricted))
+            throw new DomainException("The subject owner cannot review their own subject.");
 
         SubjectType = subjectType;
         SubjectId = subjectId;
@@ -33,7 +38,7 @@ public sealed class Review : AggregateRoot
         StartedById = startedByEmployeeId;
         StartedDate = DateTimeOffset.UtcNow;
         DueDate = dueDate;
-        Reviewers = distinctReviewerIds.Select(employeeId => new Reviewer(Id, employeeId)).ToList();
+        _reviewers.AddRange(distinctReviewerIds.Select(employeeId => new Reviewer(Id, employeeId)));
 
         RaiseDomainEvent(new ReviewStarted(Id, subjectType, subjectId, startedByEmployeeId, distinctReviewerIds));
     }
@@ -45,7 +50,7 @@ public sealed class Review : AggregateRoot
             throw new DomainException("The parent comment does not belong to this review.");
 
         var comment = new ReviewComment(Id, authorEmployeeId, text, anchor, parentCommentId);
-        Comments.Add(comment);
+        _comments.Add(comment);
         RaiseDomainEvent(new ReviewCommentAdded(comment.Id, Id, SubjectType, SubjectId, authorEmployeeId));
         return comment;
     }

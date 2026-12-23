@@ -185,7 +185,7 @@ else
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             _employee = null;
-            _error = "EmployeeLoadFailed";
+            _error = ApiErrors.IsNotFound(exception) ? "NotFound" : "EmployeeLoadFailed";
         }
         finally
         {

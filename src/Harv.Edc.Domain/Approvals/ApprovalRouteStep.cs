@@ -4,6 +4,8 @@ namespace Harv.Edc.Domain.Approvals;
 
 public sealed class ApprovalRouteStep : Entity
 {
+    private readonly List<ApprovalRouteAssignee> _assignees = new();
+
     public Guid RouteId { get; private set; }
     public int Order { get; private set; }
     public string Name { get; private set; } = string.Empty;
@@ -11,7 +13,7 @@ public sealed class ApprovalRouteStep : Entity
     public ApprovalCompletionRule CompletionRule { get; private set; }
     public ApprovalRejectionAction OnRejection { get; private set; }
     public int? ReturnToStepOrder { get; private set; }
-    public List<ApprovalRouteAssignee> Assignees { get; private set; } = new();
+    public IReadOnlyCollection<ApprovalRouteAssignee> Assignees => _assignees;
 
     private ApprovalRouteStep() { }
 
@@ -32,7 +34,7 @@ public sealed class ApprovalRouteStep : Entity
         ReturnToStepOrder = definition.OnRejection == ApprovalRejectionAction.ReturnToStep
             ? definition.ReturnToStepOrder
             : null;
-        Assignees = (definition.Assignees ?? []).Select(assignee => new ApprovalRouteAssignee(Id, assignee)).ToList();
+        _assignees.AddRange((definition.Assignees ?? []).Select(assignee => new ApprovalRouteAssignee(Id, assignee)));
 
         if (Assignees.Count == 0)
             throw new DomainException("Each approval step requires at least one assignee.");

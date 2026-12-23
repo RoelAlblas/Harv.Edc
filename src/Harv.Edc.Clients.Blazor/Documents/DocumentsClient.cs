@@ -21,49 +21,30 @@ public sealed class DocumentsClient(HttpClient http)
 
     public async Task<DocumentPage> LoadPageAsync(DocumentQuery query, CancellationToken cancellationToken = default)
     {
-        var parameters = new List<string>();
+        var parameters = new List<string>
+        {
+            "page=" + query.Page,
+            "pageSize=" + query.PageSize
+        };
         if (query.ProjectId is { } projectId)
             parameters.Add("projectId=" + projectId);
         if (query.OwnerId is { } ownerId)
             parameters.Add("ownerId=" + ownerId);
         if (query.ApprovalRouteId is { } approvalRouteId)
             parameters.Add("approvalRouteId=" + approvalRouteId);
-        var queryString = parameters.Count == 0 ? "" : "?" + string.Join("&", parameters);
-        var result = await GetAsync("api/documents" + queryString, Json.ListDocumentsResult, cancellationToken);
+        if (!string.IsNullOrWhiteSpace(query.Search))
+            parameters.Add("search=" + Uri.EscapeDataString(query.Search.Trim()));
+        if (query.SortBy is { } sortBy)
+            parameters.Add("sortBy=" + Uri.EscapeDataString(sortBy));
+        if (query.Descending)
+            parameters.Add("descending=true");
+
+        var result = await GetAsync("api/documents?" + string.Join("&", parameters), Json.ListDocumentsResult, cancellationToken);
         if (result.Documents is null)
             throw new JsonException("The API response is missing its document list.");
-        var allDocuments = result.Documents.Select(x => new DocumentRow(x.Id, x.DocumentNumber, x.Title, x.Classification, x.Origin, x.ProjectId, x.ProjectNumber, x.ProjectName, x.RevisionCount, x.OwnerId, x.OwnerDisplayName, Status: x.Status, NextReviewDate: x.NextReviewDate, RetentionDays: x.RetentionDays, ApprovalRouteId: x.ApprovalRouteId)).ToList();
-
-        // Client-side pagination since API doesn't support it yet
-        if (!string.IsNullOrWhiteSpace(query.Search))
-        {
-            allDocuments = allDocuments.Where(x => x.DocumentNumber.Contains(query.Search!, StringComparison.OrdinalIgnoreCase) ||
-                                                  x.Title.Contains(query.Search!, StringComparison.OrdinalIgnoreCase)).ToList();
-        }
-
-        var totalCount = allDocuments.Count;
-        IEnumerable<DocumentRow> ordered = query.SortBy switch
-        {
-            null => allDocuments,
-            nameof(DocumentRow.DocumentNumber) => SortText(allDocuments, row => row.DocumentNumber, query.Descending),
-            nameof(DocumentRow.Title) => SortText(allDocuments, row => row.Title, query.Descending),
-            nameof(DocumentRow.Classification) => SortText(allDocuments, row => row.Classification, query.Descending),
-            nameof(DocumentRow.ProjectNumber) => SortText(allDocuments, row => row.ProjectNumber, query.Descending),
-            nameof(DocumentRow.OwnerDisplayName) => SortText(allDocuments, row => row.OwnerDisplayName ?? "", query.Descending),
-            nameof(DocumentRow.RevisionCount) => (query.Descending ? allDocuments.OrderByDescending(row => row.RevisionCount) : allDocuments.OrderBy(row => row.RevisionCount)).ThenBy(row => row.Id),
-            _ => throw new ArgumentOutOfRangeException(nameof(query), query.SortBy, "Unsupported document sort field.")
-        };
-        var pagedDocuments = ordered
-            .Skip((query.Page - 1) * query.PageSize)
-            .Take(query.PageSize)
-            .ToList();
-
-        return new(pagedDocuments, totalCount);
+        var documents = result.Documents.Select(x => new DocumentRow(x.Id, x.DocumentNumber, x.Title, x.Classification, x.Origin, x.ProjectId, x.ProjectNumber, x.ProjectName, x.RevisionCount, x.OwnerId, x.OwnerDisplayName, Status: x.Status, NextReviewDate: x.NextReviewDate, RetentionDays: x.RetentionDays, ApprovalRouteId: x.ApprovalRouteId)).ToList();
+        return new(documents, result.TotalCount);
     }
-
-    private static IOrderedEnumerable<DocumentRow> SortText(IEnumerable<DocumentRow> rows, Func<DocumentRow, string> key, bool descending) =>
-        (descending ? rows.OrderByDescending(key, StringComparer.CurrentCultureIgnoreCase) : rows.OrderBy(key, StringComparer.CurrentCultureIgnoreCase))
-            .ThenBy(row => row.Id);
 
     public async Task<DocumentRow> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
@@ -128,7 +109,7 @@ public sealed class DocumentsClient(HttpClient http)
     private static void EnsureSuccess(HttpResponseMessage response)
     {
         if (!response.IsSuccessStatusCode)
-            throw new AdministrationException(response.StatusCode);
+            throw new ApiException(response.StatusCode);
     }
 }
 

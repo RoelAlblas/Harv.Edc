@@ -19,7 +19,7 @@ public sealed class ApprovalsClient(HttpClient http)
     {
         var query = projectId is { } id ? $"?projectId={id}" : "";
         using var response = await http.GetAsync($"api/approval-routes{query}", cancellationToken);
-        if (!response.IsSuccessStatusCode) await AdministrationException.ThrowAsync(response, cancellationToken);
+        if (!response.IsSuccessStatusCode) await ApiException.ThrowAsync(response, cancellationToken);
         var result = await response.Content.ReadFromJsonAsync(Json.ListApprovalRoutesResult, cancellationToken) ?? throw new JsonException("The API returned an empty response.");
         return result.Routes;
     }
@@ -27,41 +27,41 @@ public sealed class ApprovalsClient(HttpClient http)
     public async Task<ApprovalRouteResult> GetRouteAsync(Guid routeId, CancellationToken cancellationToken = default)
     {
         using var response = await http.GetAsync($"api/approval-routes/{routeId}", cancellationToken);
-        if (!response.IsSuccessStatusCode) await AdministrationException.ThrowAsync(response, cancellationToken);
+        if (!response.IsSuccessStatusCode) await ApiException.ThrowAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync(Json.ApprovalRouteResult, cancellationToken) ?? throw new JsonException("The API returned an empty response.");
     }
 
     public async Task<ApprovalRouteResult> GetRouteAsync(Guid projectId, Guid routeId, CancellationToken cancellationToken = default)
     {
         using var response = await http.GetAsync($"api/projects/{projectId}/approval-routes/{routeId}", cancellationToken);
-        if (!response.IsSuccessStatusCode) await AdministrationException.ThrowAsync(response, cancellationToken);
+        if (!response.IsSuccessStatusCode) await ApiException.ThrowAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync(Json.ApprovalRouteResult, cancellationToken) ?? throw new JsonException("The API returned an empty response.");
     }
 
     public async Task<ApprovalRouteResult> CreateRouteAsync(Guid projectId, ApprovalRouteRequest request, CancellationToken cancellationToken = default)
     {
         using var response = await http.PostAsJsonAsync($"api/projects/{projectId}/approval-routes", request, Json.ApprovalRouteRequest, cancellationToken);
-        if (!response.IsSuccessStatusCode) await AdministrationException.ThrowAsync(response, cancellationToken);
+        if (!response.IsSuccessStatusCode) await ApiException.ThrowAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync(Json.ApprovalRouteResult, cancellationToken) ?? throw new JsonException("The API returned an empty response.");
     }
 
     public async Task<ApprovalRouteResult> UpdateRouteAsync(Guid projectId, Guid routeId, ApprovalRouteRequest request, CancellationToken cancellationToken = default)
     {
         using var response = await http.PatchAsJsonAsync($"api/projects/{projectId}/approval-routes/{routeId}", request, Json.ApprovalRouteRequest, cancellationToken);
-        if (!response.IsSuccessStatusCode) await AdministrationException.ThrowAsync(response, cancellationToken);
+        if (!response.IsSuccessStatusCode) await ApiException.ThrowAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync(Json.ApprovalRouteResult, cancellationToken) ?? throw new JsonException("The API returned an empty response.");
     }
 
     public async Task DeleteRouteAsync(Guid projectId, Guid routeId, CancellationToken cancellationToken = default)
     {
         using var response = await http.DeleteAsync($"api/projects/{projectId}/approval-routes/{routeId}", cancellationToken);
-        if (!response.IsSuccessStatusCode) await AdministrationException.ThrowAsync(response, cancellationToken);
+        if (!response.IsSuccessStatusCode) await ApiException.ThrowAsync(response, cancellationToken);
     }
 
     public async Task<IReadOnlyList<ApprovalWorkflowResult>> ListWorkflowsAsync(Guid documentId, Guid revisionId, CancellationToken cancellationToken = default)
     {
         using var response = await http.GetAsync(Url(documentId, revisionId), cancellationToken);
-        if (!response.IsSuccessStatusCode) await AdministrationException.ThrowAsync(response, cancellationToken);
+        if (!response.IsSuccessStatusCode) await ApiException.ThrowAsync(response, cancellationToken);
         var result = await response.Content.ReadFromJsonAsync(Json.ListApprovalWorkflowsResult, cancellationToken) ?? throw new JsonException("The API returned an empty response.");
         return result.Workflows;
     }
@@ -69,7 +69,7 @@ public sealed class ApprovalsClient(HttpClient http)
     public async Task<ApprovalWorkflowResult> StartWorkflowAsync(Guid documentId, Guid revisionId, StartWorkflowRequest request, CancellationToken cancellationToken = default)
     {
         using var response = await http.PostAsJsonAsync(Url(documentId, revisionId), request, Json.StartWorkflowRequest, cancellationToken);
-        if (!response.IsSuccessStatusCode) await AdministrationException.ThrowAsync(response, cancellationToken);
+        if (!response.IsSuccessStatusCode) await ApiException.ThrowAsync(response, cancellationToken);
         return await response.Content.ReadFromJsonAsync(Json.ApprovalWorkflowResult, cancellationToken) ?? throw new JsonException("The API returned an empty response.");
     }
 

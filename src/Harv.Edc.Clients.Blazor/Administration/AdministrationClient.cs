@@ -1,4 +1,3 @@
-using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -19,30 +18,6 @@ public sealed record RoleRequest(string Name, string Description, bool IsSystemR
 public sealed record PermissionRequest(string Key, string Description);
 public sealed record UserRoleRequest(Guid UserId, Guid RoleId);
 public sealed record RolePermissionRequest(Guid RoleId, Guid PermissionId);
-
-public sealed class AdministrationException(HttpStatusCode statusCode, string? detail = null)
-    : Exception(detail ?? $"Administration request failed with HTTP {(int)statusCode}.")
-{
-    public HttpStatusCode StatusCode { get; } = statusCode;
-    public string? Detail { get; } = detail;
-
-    public static async Task ThrowAsync(HttpResponseMessage response, CancellationToken cancellationToken)
-    {
-        string? detail = null;
-        try
-        {
-            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
-            if (document.RootElement.TryGetProperty("detail", out var detailElement))
-                detail = detailElement.GetString();
-            if (detail is null && document.RootElement.TryGetProperty("errors", out var errors) && errors.ValueKind == JsonValueKind.Object)
-                detail = string.Join(" ", errors.EnumerateObject()
-                    .SelectMany(property => property.Value.EnumerateArray())
-                    .Select(element => element.GetString()));
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException) { }
-        throw new AdministrationException(response.StatusCode, detail);
-    }
-}
 
 public sealed class AdministrationClient(HttpClient http)
 {
@@ -200,7 +175,7 @@ public sealed class AdministrationClient(HttpClient http)
     private static void EnsureSuccess(HttpResponseMessage response)
     {
         if (!response.IsSuccessStatusCode)
-            throw new AdministrationException(response.StatusCode);
+            throw new ApiException(response.StatusCode);
     }
 
     private static string Label(IEnumerable<AdministrationOption> options, Guid id) =>

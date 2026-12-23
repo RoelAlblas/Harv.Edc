@@ -127,7 +127,10 @@ public sealed class Revision : AggregateRoot
         Sign(actorEmployeeId.Value, SignatureMeaning.Release);
     }
 
-    public string ComputeContentHash()
+    /// <summary>
+    /// Hash over the revision's identifying metadata (not the file bytes — file hashing lands with file storage).
+    /// </summary>
+    public string ComputeMetadataHash()
     {
         var material = string.Join('|', Id, ControlledDocumentId, RevisionNumber, FileReference, Metadata ?? "");
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(material)));
@@ -137,7 +140,7 @@ public sealed class Revision : AggregateRoot
     {
         if (signedById == Guid.Empty)
             throw new DomainException("A signer is required for signing.");
-        RaiseDomainEvent(new RevisionSigned(Id, ControlledDocumentId, signedById, meaning, ComputeContentHash()));
+        RaiseDomainEvent(new RevisionSigned(Id, ControlledDocumentId, signedById, meaning, ComputeMetadataHash()));
     }
 
     internal void MarkReplaces(Guid previousReleasedRevisionId)

@@ -43,9 +43,16 @@ public sealed class GenericRepository<T>(EdcDbContext dbContext) : IRepository<T
     public async Task AddAsync(T entity, CancellationToken cancellationToken = default) =>
         await _entities.AddAsync(entity, cancellationToken);
 
+    /// <summary>
+    /// Marks only the aggregate root as modified. <see cref="DbSet{T}.Update"/> cascades to reachable
+    /// untracked entities and would silently mark detached children (e.g. revisions) modified;
+    /// actual changes on tracked children are picked up by change detection on SaveChanges.
+    /// </summary>
     public Task UpdateAsync(T entity, CancellationToken cancellationToken = default)
     {
-        _entities.Update(entity);
+        var entry = dbContext.Entry(entity);
+        if (entry.State == EntityState.Detached)
+            entry.State = EntityState.Modified;
         return Task.CompletedTask;
     }
 

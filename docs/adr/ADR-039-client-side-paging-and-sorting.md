@@ -17,4 +17,6 @@ List clients fetch the full collection once and perform search, sorting, and pag
 
 ## Current implementation
 
-`EmployeesClient.LoadPageAsync` is the reference implementation: filter by search term, project to `EmployeeRow`, order by the mapped `SortBy` key, then `Skip`/`Take` for the requested page and return `EmployeePage(items, totalCount)`. The same pattern is used for projects and documents.
+Superseded for documents: `GET /api/documents` now accepts `page`, `pageSize`, `search`, `sortBy` and `descending` parameters implemented through `IPagedReader<ControlledDocument>` (plus the existing `projectId`/`ownerId`/`approvalRouteId` filters). `DocumentsClient.LoadPageAsync` forwards the grid state verbatim and consumes `ListDocumentsResult.TotalCount`. The administration lists (`/api/users` and the admin grid endpoints) were server-paged from the start.
+
+`ProjectsClient.LoadPageAsync` and `EmployeesClient.LoadPageAsync` still page client-side, same deliberate debt as before; when volumes grow they can adopt the `IPagedReader` pattern without markup changes.

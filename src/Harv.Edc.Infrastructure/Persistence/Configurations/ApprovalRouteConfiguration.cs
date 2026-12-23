@@ -26,6 +26,8 @@ public sealed class ApprovalRouteConfiguration : IEntityTypeConfiguration<Approv
             .HasForeignKey(step => step.RouteId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.Navigation(route => route.Steps).AutoInclude();
+        builder.Navigation(route => route.Steps)
+            .UsePropertyAccessMode(PropertyAccessMode.Field)
+            .AutoInclude();
     }
 }

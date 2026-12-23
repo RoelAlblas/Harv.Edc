@@ -6,7 +6,6 @@
 @inject ILogger<Audit> Logger
 @using Harv.Edc.Clients.Blazor.Administration
 @using Harv.Edc.Clients.Blazor.Audit
-@using System.Net
 
 <PageTitle>@Language["Audit"] - @Branding.CompanyName</PageTitle>
 @inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
@@ -103,15 +102,13 @@ else
         {
             _rows = (await Client.ListAsync()).ToList();
         }
-        catch (Exception ex) when (IsRequestFailure(ex))
+        catch (Exception ex) when (ApiErrors.IsRequestFailure(ex))
         {
             Logger.LogWarning(ex, "Could not load audit records");
             _rows = [];
-            _error = ErrorKey(ex);
+            _error = ApiErrors.ErrorKey(ex);
         }
         finally { _busy = false; }
     }
 
-    private static bool IsRequestFailure(Exception ex) => ex is AdministrationException or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException;
-    private static string ErrorKey(Exception ex) => ex is AdministrationException { StatusCode: HttpStatusCode.Forbidden } ? "Forbidden" : ex is AdministrationException { StatusCode: HttpStatusCode.Unauthorized } ? "SessionExpired" : "AdministrationError";
 }

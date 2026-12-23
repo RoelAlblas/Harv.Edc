@@ -179,6 +179,28 @@ public sealed class DistributionApiTests
     }
 
     [Fact]
+    public async Task Distributions_RejectReleasedRevisionOfWithdrawnDocument()
+    {
+        using var factory = new ProjectApiFactory();
+        using var client = factory.CreateClient();
+        var distributor = await SeedEmployeeAsync(factory, "Distributor");
+        var recipient = await SeedEmployeeAsync(factory, "Recipient");
+        await AuthorizeAsync(client, factory, distributor,
+            "documents.view", "documents.create", "documents.update", "distributions.create");
+        var revision = await CreateReleasedRevisionAsync(factory, client);
+
+        using var withdrawResponse = await client.PostAsJsonAsync($"/api/documents/{revision.DocumentId}/withdraw", new { reason = "Superseded" });
+        Assert.Equal(HttpStatusCode.OK, withdrawResponse.StatusCode);
+
+        // Withdrawal cascades logically: released revisions stay released but cannot be distributed.
+        using var distributeResponse = await client.PostAsJsonAsync($"/api/revisions/{revision.Id}/distributions", new
+        {
+            recipientEmployeeIds = new[] { recipient.Id }
+        });
+        Assert.Equal(HttpStatusCode.Conflict, distributeResponse.StatusCode);
+    }
+
+    [Fact]
     public async Task DistributionEndpoints_RequireTheirOwnPermissions()
     {
         using var factory = new ProjectApiFactory();

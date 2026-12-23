@@ -30,6 +30,9 @@ public sealed class ProjectApiFactory : WebApplicationFactory<Program>
         {
             ["Jwt:Key"] = "test-only-key-not-for-production-1234567890",
             ["Security:MasterKey"] = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+            ["ConnectionStrings:Edc"] = "Server=tests;Database=EdcTests",
+            ["Email:SendGrid:ApiKey"] = "test-key",
+            ["Email:SendGrid:SenderAddress"] = "test@example.com",
         }));
         builder.ConfigureServices(services =>
         {

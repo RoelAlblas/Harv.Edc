@@ -50,7 +50,11 @@ public sealed class ReviewConfiguration : IEntityTypeConfiguration<Review>
             .HasForeignKey(comment => comment.ReviewId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.Navigation(review => review.Reviewers).AutoInclude();
-        builder.Navigation(review => review.Comments).AutoInclude();
+        builder.Navigation(review => review.Reviewers)
+            .UsePropertyAccessMode(PropertyAccessMode.Field)
+            .AutoInclude();
+        builder.Navigation(review => review.Comments)
+            .UsePropertyAccessMode(PropertyAccessMode.Field)
+            .AutoInclude();
     }
 }

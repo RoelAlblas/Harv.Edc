@@ -18,4 +18,4 @@ This decision supersedes the nested `ControlledDocument → Revisions` aggregate
 
 ## Current implementation
 
-The current Domain project contains the `Project` aggregate but no Revision model. This aggregate boundary is a target decision and has not yet been implemented for Revision.
+Implemented: `Revision` is a sealed `AggregateRoot` with its own `DbSet`/`IRepository<Revision>` and owns its lifecycle state (transitions in `Revision`, persistence via the revision repository). `ControlledDocument` keeps a read-only `IReadOnlyCollection<Revision>` navigation for membership: `AddRevision`/`RemoveRevision` own creation and removal, and `ReleaseRevision` enforces the BR-004 "one released revision per document" rule (the single cross-revision invariant the document legitimately coordinates). Review/workflow handlers reach the revision through the `IReviewSubject` adapter rather than mutating it via the document. `GenericRepository.UpdateAsync` marks only the aggregate root modified, so updating a document cannot cascade-update detached revisions.

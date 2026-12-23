@@ -196,12 +196,11 @@
             }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
-        catch (Exception exception) when (exception is HttpRequestException or Harv.Edc.Clients.Blazor.Administration.AdministrationException or System.Text.Json.JsonException or TaskCanceledException)
+        catch (Exception exception) when (ApiErrors.IsRequestFailure(exception))
         {
             Logger.LogWarning(exception, "The dashboard metrics could not be loaded.");
             if (!cancellation.IsCancellationRequested && Session.Token == token && CanLoadMetrics())
-                _error = exception is Harv.Edc.Clients.Blazor.Administration.AdministrationException { StatusCode: System.Net.HttpStatusCode.Forbidden } ? "Forbidden" :
-                    exception is Harv.Edc.Clients.Blazor.Administration.AdministrationException { StatusCode: System.Net.HttpStatusCode.Unauthorized } ? "SessionExpired" : "AdministrationError";
+                _error = ApiErrors.ErrorKey(exception);
         }
         finally
         {

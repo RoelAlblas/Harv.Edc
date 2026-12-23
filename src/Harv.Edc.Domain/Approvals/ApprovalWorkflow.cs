@@ -4,6 +4,8 @@ namespace Harv.Edc.Domain.Approvals;
 
 public sealed class ApprovalWorkflow : AggregateRoot
 {
+    private readonly List<ApprovalWorkflowStep> _steps = new();
+
     public SubjectType SubjectType { get; private set; }
     public Guid SubjectId { get; private set; }
     public Guid? RouteId { get; private set; }
@@ -11,7 +13,7 @@ public sealed class ApprovalWorkflow : AggregateRoot
     public Guid StartedById { get; private set; }
     public DateTimeOffset StartedDate { get; private set; }
     public DateTimeOffset? CompletedDate { get; private set; }
-    public List<ApprovalWorkflowStep> Steps { get; private set; } = new();
+    public IReadOnlyList<ApprovalWorkflowStep> Steps => _steps;
 
     private ApprovalWorkflow() { }
 
@@ -32,11 +34,10 @@ public sealed class ApprovalWorkflow : AggregateRoot
         Status = ApprovalWorkflowStatus.InProgress;
         StartedById = startedByEmployeeId;
         StartedDate = DateTimeOffset.UtcNow;
-        Steps = definitions
-            .Select((step, index) => new ApprovalWorkflowStep(Id, index + 1, step))
-            .ToList();
+        _steps.AddRange(definitions
+            .Select((step, index) => new ApprovalWorkflowStep(Id, index + 1, step)));
 
-        var first = Steps[0];
+        var first = _steps[0];
         first.Activate();
         RaiseDomainEvent(new ApprovalWorkflowStarted(Id, subjectType, subjectId, routeId, startedByEmployeeId));
         RaiseDomainEvent(new ApprovalWorkflowStepStarted(first.Id, Id, subjectType, subjectId, first.Order, first.Name, startedByEmployeeId));

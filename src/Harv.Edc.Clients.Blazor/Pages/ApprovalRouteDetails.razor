@@ -247,7 +247,7 @@ else
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            _error = "ApprovalRouteLoadFailed";
+            _error = ApiErrors.IsNotFound(exception) ? "NotFound" : "ApprovalRouteLoadFailed";
         }
         finally
         {

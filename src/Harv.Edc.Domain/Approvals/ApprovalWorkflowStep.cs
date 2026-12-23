@@ -4,6 +4,8 @@ namespace Harv.Edc.Domain.Approvals;
 
 public sealed class ApprovalWorkflowStep : Entity
 {
+    private readonly List<ApprovalWorkflowAssignee> _assignees = new();
+
     public Guid WorkflowId { get; private set; }
     public int Order { get; private set; }
     public string Name { get; private set; } = string.Empty;
@@ -13,7 +15,7 @@ public sealed class ApprovalWorkflowStep : Entity
     public int? ReturnToStepOrder { get; private set; }
     public ApprovalStepStatus Status { get; private set; }
     public Guid? ReviewId { get; private set; }
-    public List<ApprovalWorkflowAssignee> Assignees { get; private set; } = new();
+    public IReadOnlyCollection<ApprovalWorkflowAssignee> Assignees => _assignees;
 
     private ApprovalWorkflowStep() { }
 
@@ -39,7 +41,7 @@ public sealed class ApprovalWorkflowStep : Entity
             ? step.ReturnToStepOrder
             : null;
         Status = ApprovalStepStatus.Pending;
-        Assignees = assigneeIds.Select(employeeId => new ApprovalWorkflowAssignee(Id, employeeId)).ToList();
+        _assignees.AddRange(assigneeIds.Select(employeeId => new ApprovalWorkflowAssignee(Id, employeeId)));
     }
 
     internal void Activate()

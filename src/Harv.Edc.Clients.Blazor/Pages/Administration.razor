@@ -7,7 +7,6 @@
 @inject IDialogService Dialogs
 @using Harv.Edc.Clients.Blazor.Administration
 @using Harv.Edc.Clients.Blazor.Components
-@using System.Net
 
 <PageTitle>@Language[TitleKey] - @Branding.CompanyName</PageTitle>
 @inject Harv.Edc.Clients.Blazor.Branding.SiteBranding Branding
@@ -212,10 +211,10 @@ else
             return new GridData<AdministrationRow> { Items = page.Rows, TotalItems = page.TotalCount };
         }
         catch (OperationCanceledException) when (requestCancellation.IsCancellationRequested) { return empty; }
-        catch (Exception ex) when (IsRequestFailure(ex))
+        catch (Exception ex) when (ApiErrors.IsRequestFailure(ex))
         {
             Logger.LogWarning(ex, "Could not load administration data for {Section}", section);
-            if (Section == section && Session.Version == version && Session.IsAdministrator) { _loadFailed = true; _error = ErrorKey(ex); }
+            if (Section == section && Session.Version == version && Session.IsAdministrator) { _loadFailed = true; _error = ApiErrors.ErrorKey(ex); }
             return empty;
         }
         finally { if (!_disposed) _ = InvokeAsync(StateHasChanged); }
@@ -268,10 +267,10 @@ else
             await Client.SaveAsync(section, _id, _name, _detail, _extra, _active, _systemRole, _firstId, _secondId);
             if (Section == section && Session.Version == version && Session.IsAdministrator) { CancelEdit(); await ReloadAsync(); }
         }
-        catch (Exception ex) when (IsRequestFailure(ex))
+        catch (Exception ex) when (ApiErrors.IsRequestFailure(ex))
         {
             Logger.LogWarning(ex, "Could not save administration data for {Section}", section);
-            if (Section == section && Session.Version == version && Session.IsAdministrator) _formError = ErrorKey(ex);
+            if (Section == section && Session.Version == version && Session.IsAdministrator) _formError = ApiErrors.ErrorKey(ex);
         }
         finally { _busy = false; }
     }
@@ -287,7 +286,7 @@ else
         if (result is null || result.Canceled || Section != section || Session.Version != version || !Session.IsAdministrator) return;
         _busy = true;
         try { await Client.DeleteAsync(section, row.Id); if (Section == section && Session.Version == version && Session.IsAdministrator) { _focusPage = true; await ReloadAfterDeleteAsync(); } }
-        catch (Exception ex) when (IsRequestFailure(ex)) { Logger.LogWarning(ex, "Could not delete administration data for {Section}", section); if (Section == section && Session.Version == version && Session.IsAdministrator) _error = ErrorKey(ex); }
+        catch (Exception ex) when (ApiErrors.IsRequestFailure(ex)) { Logger.LogWarning(ex, "Could not delete administration data for {Section}", section); if (Section == section && Session.Version == version && Session.IsAdministrator) _error = ApiErrors.ErrorKey(ex); }
         finally { _busy = false; }
     }
 
@@ -299,6 +298,4 @@ else
         else await _grid.ReloadServerData();
     }
 
-    private static bool IsRequestFailure(Exception ex) => ex is AdministrationException or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException;
-    private static string ErrorKey(Exception ex) => ex is AdministrationException { StatusCode: HttpStatusCode.Forbidden } ? "Forbidden" : ex is AdministrationException { StatusCode: HttpStatusCode.Unauthorized } ? "SessionExpired" : "AdministrationError";
 }

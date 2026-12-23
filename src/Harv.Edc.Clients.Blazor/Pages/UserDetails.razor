@@ -106,7 +106,7 @@ else
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             _user = null;
-            _error = "UserLoadFailed";
+            _error = ApiErrors.IsNotFound(exception) ? "NotFound" : "UserLoadFailed";
         }
         finally
         {
@@ -127,7 +127,7 @@ else
             else
                 _activationError = "ActivationNotPending";
         }
-        catch (AdministrationException exception)
+        catch (ApiException exception)
         {
             _activationError = exception.StatusCode == HttpStatusCode.NotFound ? "UserLoadFailed" : "ActivationSendFailed";
         }
@@ -157,7 +157,7 @@ else
             await Client.DeleteAsync(_user.Id);
             Navigation.NavigateTo("/admin/users");
         }
-        catch (AdministrationException exception)
+        catch (ApiException exception)
         {
             _deleteError = exception.StatusCode == HttpStatusCode.Conflict ? "UserDeleteConflict" : "UserDeleteFailed";
         }

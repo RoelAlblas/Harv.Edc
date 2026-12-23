@@ -14,6 +14,7 @@ public sealed class CloseReviewCommentHandler(
     IRepository<ControlledDocument> repositoryDocuments,
     IRepository<Review> repositoryReviews,
     IRepository<Employee> repositoryEmployees,
+    IEnumerable<IReviewSubject> subjects,
     IUnitOfWork unitOfWork,
     IValidator<CloseReviewCommentInput> validator)
     : IRequestHandler<CloseReviewCommentInput, Result<ReviewCommentResult>>
@@ -36,12 +37,11 @@ public sealed class CloseReviewCommentHandler(
             var comment = graph.Review.Comments.FirstOrDefault(candidate => candidate.Id == input.CommentId);
             if (comment is null)
                 return Result<ReviewCommentResult>.NotFound();
-            if (comment.AuthorId != actor.Id && graph.Document.OwnerId != actor.Id)
-                return new Error.DomainRuleViolation("Only the comment author or the document owner may close a review comment.");
+            ReviewPolicy.EnsureCanCloseComment(comment, graph.Document.OwnerId, actor.Id);
 
             graph.Review.CloseComment(input.CommentId, input.Status, actor.Id);
             if (graph.Review.Status == ReviewStatus.Completed)
-                graph.Revision.Approve(actor.Id);
+                await subjects.Required(graph.Review.SubjectType).OnReviewCompletedAsync(graph.Review.SubjectId, actor.Id, cancellationToken);
 
             await unitOfWork.SaveChangesAsync(cancellationToken);
 

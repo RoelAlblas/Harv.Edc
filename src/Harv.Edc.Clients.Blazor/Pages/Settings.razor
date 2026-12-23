@@ -11,7 +11,6 @@
 @using Harv.Edc.Clients.Blazor.Authentication
 @using Harv.Edc.Clients.Blazor.Branding
 @using Harv.Edc.Clients.Blazor.Components
-@using System.Net
 
 <PageTitle>@Language["Settings"] - @Branding.CompanyName</PageTitle>
 
@@ -131,10 +130,10 @@ else
             _loaded = true;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        catch (Exception exception) when (exception is HttpRequestException or AdministrationException or System.Text.Json.JsonException or TaskCanceledException)
+        catch (Exception exception) when (exception is HttpRequestException or ApiException or System.Text.Json.JsonException or TaskCanceledException)
         {
             Logger.LogWarning(exception, "Unable to load settings.");
-            if (version == Session.Version && !_disposed) _error = ErrorKey(exception);
+            if (version == Session.Version && !_disposed) _error = ApiErrors.ErrorKey(exception);
         }
         finally { if (version == Session.Version && !_disposed) _busy = false; }
     }
@@ -165,10 +164,10 @@ else
             _saved = true;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        catch (Exception exception) when (exception is HttpRequestException or AdministrationException or System.Text.Json.JsonException or TaskCanceledException or InvalidOperationException or JSException)
+        catch (Exception exception) when (exception is HttpRequestException or ApiException or System.Text.Json.JsonException or TaskCanceledException or InvalidOperationException or JSException)
         {
             Logger.LogWarning(exception, "Unable to save settings.");
-            if (version == Session.Version && !_disposed) _error = ErrorKey(exception);
+            if (version == Session.Version && !_disposed) _error = ApiErrors.ErrorKey(exception);
         }
         finally { if (version == Session.Version && !_disposed) _busy = false; }
     }
@@ -191,10 +190,10 @@ else
             _authPassword = result.Password;
             _authTwoFactor = result.TwoFactor;
         }
-        catch (Exception exception) when (exception is HttpRequestException or AdministrationException or System.Text.Json.JsonException or TaskCanceledException or InvalidOperationException)
+        catch (Exception exception) when (exception is HttpRequestException or ApiException or System.Text.Json.JsonException or TaskCanceledException or InvalidOperationException)
         {
             Logger.LogWarning(exception, "Unable to save authentication methods.");
-            if (version == Session.Version && !_disposed) _error = ErrorKey(exception);
+            if (version == Session.Version && !_disposed) _error = ApiErrors.ErrorKey(exception);
         }
         finally { if (version == Session.Version && !_disposed) _busy = false; }
     }
@@ -238,8 +237,6 @@ else
         _themeSurfaceText = settings.ThemeSurfaceText;
     }
 
-    private static string ErrorKey(Exception exception) => exception is AdministrationException { StatusCode: HttpStatusCode.Forbidden } ? "Forbidden" :
-        exception is AdministrationException { StatusCode: HttpStatusCode.Unauthorized } ? "SessionExpired" : "AdministrationError";
     private void OnLanguageChanged() => _ = InvokeAsync(StateHasChanged);
     private void OnSessionChanged() => _ = InvokeAsync(async () =>
     {

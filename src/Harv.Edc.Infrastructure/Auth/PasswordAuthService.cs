@@ -277,6 +277,9 @@ public sealed class PasswordAuthService(
 
     public async Task<TwoFactorConfirmOutcome?> ConfirmTwoFactorSetupAsync(Guid userId, string code, CancellationToken cancellationToken = default)
     {
+        if (!await IsMethodEnabledAsync(SettingKeys.AuthMethodTwoFactor, cancellationToken))
+            return null;
+
         var user = await dbContext.Users.SingleOrDefaultAsync(
             candidate => candidate.Id == userId && candidate.IsActive, cancellationToken);
         if (user is null || user.TwoFactorSecret is null || !totpService.Validate(secretProtector.Unprotect(user.TwoFactorSecret), code))

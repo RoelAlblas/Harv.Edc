@@ -79,15 +79,15 @@ A change request has been approved
 The current implementation records the following on domain events (persisted to
 the audit trail as JSON payloads; see ADR-034):
 
-- Lifecycle transitions (`RevisionReleased`, `RevisionObsoleted`,
-  `RevisionArchived`, `RevisionCancelled`) carry a required `Reason` and the
-  acting `ActorEmployeeId`.
+- Lifecycle transitions raise a single `RevisionStatusChanged` event carrying
+  `FromStatus`/`ToStatus`, the acting `ActorEmployeeId` and a `Reason`
+  (required for release/obsolete/archive/cancel).
 - `RevisionUpdated` and `DocumentUpdated` carry before/after values for the
   changed fields.
 - `DocumentStatusChanged` carries `FromStatus`/`ToStatus`, an optional `Reason`
   and the acting `ActorEmployeeId` (document withdraw/reactivate).
-- `RevisionSubmitted` (start of review) is the only transition without a
-  reason: the review itself documents the motivation.
+- Starting a review transitions Draft → InReview without a reason: the review
+  itself documents the motivation.
 
 ---
 

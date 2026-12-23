@@ -31,6 +31,8 @@ public sealed class DistributionConfiguration : IEntityTypeConfiguration<Distrib
             .HasForeignKey(recipient => recipient.DistributionId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.Navigation(distribution => distribution.Recipients).AutoInclude();
+        builder.Navigation(distribution => distribution.Recipients)
+            .UsePropertyAccessMode(PropertyAccessMode.Field)
+            .AutoInclude();
     }
 }

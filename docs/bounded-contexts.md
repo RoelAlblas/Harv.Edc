@@ -109,10 +109,13 @@ Revision
 
 ```text
 DocumentCreated
+DocumentUpdated
+DocumentStatusChanged
 RevisionCreated
 RevisionUpdated
-RevisionReleased
-RevisionArchived
+RevisionDeleted
+RevisionStatusChanged
+RevisionSigned
 ```
 
 ## Owned Concepts
@@ -370,12 +373,13 @@ orchestrates the sequence of reviews and approvals (ADR-055).
 ```text
 ApprovalGranted
     ↓
-RevisionReleased
+RevisionStatusChanged (→ Released)
     ↓
 DistributionCreated
 ```
 
-Only released documents may be distributed.
+Only released revisions may be distributed, and only while the owning document
+is not withdrawn (`DistributionPolicy`).
 
 ---
 

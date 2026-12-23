@@ -37,6 +37,34 @@ public sealed class ReviewTests
     }
 
     [Fact]
+    public void Constructor_RejectsRestrictedReviewer() =>
+        Assert.Throws<DomainException>(() =>
+            new Review(SubjectType.Revision, RevisionId, [ReviewerOne, ReviewerTwo], Starter, restrictedReviewerId: ReviewerTwo));
+
+    [Fact]
+    public void ReviewPolicy_CommentRequiresReviewerOrDocumentOwner()
+    {
+        var review = NewReview(ReviewerOne);
+
+        ReviewPolicy.EnsureCanComment(review, documentOwnerId: Starter, actorEmployeeId: ReviewerOne);
+        ReviewPolicy.EnsureCanComment(review, documentOwnerId: Starter, actorEmployeeId: Starter);
+        Assert.Throws<DomainException>(() =>
+            ReviewPolicy.EnsureCanComment(review, documentOwnerId: Starter, actorEmployeeId: ReviewerTwo));
+    }
+
+    [Fact]
+    public void ReviewPolicy_CloseCommentRequiresAuthorOrDocumentOwner()
+    {
+        var review = NewReview(ReviewerOne);
+        var comment = review.AddComment(ReviewerOne, "Fix the typo.");
+
+        ReviewPolicy.EnsureCanCloseComment(comment, documentOwnerId: Starter, actorEmployeeId: ReviewerOne);
+        ReviewPolicy.EnsureCanCloseComment(comment, documentOwnerId: Starter, actorEmployeeId: Starter);
+        Assert.Throws<DomainException>(() =>
+            ReviewPolicy.EnsureCanCloseComment(comment, documentOwnerId: Starter, actorEmployeeId: ReviewerTwo));
+    }
+
+    [Fact]
     public void AddComment_AppendsOpenCommentAndRaisesEvent()
     {
         var review = NewReview(ReviewerOne);

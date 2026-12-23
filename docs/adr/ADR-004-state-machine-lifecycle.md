@@ -28,4 +28,4 @@ The domain model, not the API or persistence layer, enforces these transitions a
 
 ## Current implementation
 
-Domain provides a reusable `StateMachine<TState, TTrigger, TContext>` with explicit transitions and optional guards; invalid transitions and failed guards raise a domain error. Tests demonstrate transitions with example states. It returns a target state and does not persist state, create audit records, enforce cross-aggregate constraints, or implement the Revision lifecycle. Those remain requirements for a future Revision aggregate.
+The Revision lifecycle is implemented as explicit guarded methods on the `Revision` aggregate (`StartReview`, `Approve`, `Reject`, `Release`, `Obsolete`, `Archive`, `Cancel`); each permitted transition raises a `RevisionStatusChanged` audited event with `FromStatus`/`ToStatus`, `Reason` and `ActorEmployeeId`. A reusable `StateMachine<T>` type existed early on but was removed as dead code — the hand-rolled guards turned out to express the lifecycle rules (required reasons, per-status preconditions, cross-revision supersede in `ControlledDocument.ReleaseRevision` for BR-004) more clearly than a generic table would.

@@ -77,19 +77,19 @@ Uit de code review; alle security-restpunten zijn doorgevoerd.
 
 ## Code review restpunten (kwaliteit)
 
-- [ ] **P2** Publiek muteerbare child-collecties afschermen: `Revisions`, `Reviewers`, `Comments`, `Recipients` zijn `public List<T>` — invarianten (duplicate-check, draft-only, `EnsureInProgress`) zijn zo te omzeilen. Maak er `IReadOnlyCollection<T>` met private backing lists (EF Core ondersteunt dit).
-- [ ] **P2** Cross-aggregate invarianten verplaatsen naar het domein of bewust als domain-service neerzetten: "owner mag niet reviewen", "alleen released distribueren", "`Approve` vereist completed review" zitten nu los in handlers.
+- [x] **P2** Publiek muteerbare child-collecties afgeschermd: `ControlledDocument.Revisions`, `Review.Reviewers`/`Comments`, `Distribution.Recipients`, `ApprovalRoute.Steps`, `ApprovalWorkflow.Steps`, `ApprovalRouteStep.Assignees` en `ApprovalWorkflowStep.Assignees` zijn nu `IReadOnlyCollection<T>`/`IReadOnlyList<T>` met private backing lists (`UsePropertyAccessMode(Field)` op de navigaties).
+- [x] **P2** Cross-aggregate invarianten naar het domein verplaatst: "owner mag niet reviewen" zit in de `Review`-ctor (`restrictedReviewerId`), comment-rechten in `ReviewPolicy` (domain-service), distributeerbaarheid in `DistributionPolicy`, en `CloseReviewCommentHandler` routeert review-completion via de `IReviewSubject`-adapter in plaats van `graph.Revision.Approve()` rechtstreeks.
 - [x] **P2** Review-flow generaliseren naar polymorf subject: `Review.RevisionId` → `(SubjectType, SubjectId)` met een `IReviewSubject`-adapter per type (`LoadAsync`/`ResolveAssignee`/`OnReviewStarted`/`OnDecisionSigned`/`OnReviewCompleted`/`OnReviewRejected`/`OnWorkflowTerminated`), zodat dezelfde flow voor andere entiteiten bruikbaar is. Geïmplementeerd (ADR-054); tweede subject (bv. `PasswordResetRequest`) blijft nieuw werk — kost nu één aggregate + één adapter.
-- [ ] **P2** Withdraw-cascade uitdenken: een withdrawn document houdt `Released` revisions die distribueerbaar blijven; `CreateDistributionHandler` checkt alleen de revision-status. Beslissen: cascade of expliciete check.
-- [ ] **P2** Client-side full-table paging/search vervangen door server-side parameters (`DocumentsClient`, "API doesn't support it yet" — elke debounced toetsaanslag haalt alles opnieuw).
-- [ ] **P2** `RevisionDetails.razor` (~790 regels) splitsen en de 4x gekopieerde `_busy`/try-catch-blokken abstraheren; `ErrorKey`-helper duplicatie over 8 pagina's wegwerken (gedeelde component/base).
-- [ ] **P3** `StateMachine<T>` verwijderen of daadwerkelijk gebruiken — ADR-004 claimt hem, alle lifecycles zijn handgerolde ifs. Nu dead code.
-- [ ] **P3** Dode event types `RevisionReleased`/`RevisionArchived` verwijderen of raisen (nu nooit geraised).
-- [ ] **P3** `Revision` is tegelijk child-entity van `ControlledDocument` én `AggregateRoot` — dubbel eigenaarschap is een EF-tracking-valkuil; één rol kiezen.
-- [ ] **P3** `GenericRepository.UpdateAsync` is een footgun (markeert detached entities niet expliciet); documenteren of afschermen.
-- [ ] **P3** Hernoemingen: `AdministrationException` → `ApiException` (is de gedeelde client-exception), `ComputeContentHash` hasht metadata niet de file-bytes (misleidende naam).
-- [ ] **P3** `EdcDbContext` fail-fast bij ontbrekende connection string; `ValidateOnStart` toevoegen aan SendGrid-options; `ConfirmTwoFactorSetupAsync` op setting-check verifiëren.
-- [ ] **P3** `JsonException`-catch in `Home.razor` aanscherpen; 404 vs andere fouten differentiëren waar relevant.
+- [x] **P2** Withdraw-cascade: expliciete check gekozen — `DistributionPolicy.EnsureDistributable` weigert distributie van een released revisie zodra het document `Withdrawn` is (revisies behouden hun status voor traceerbaarheid); de UI verbergt de distribute-knop en toont de API-detail bij een mislukte poging.
+- [x] **P2** Server-side paging/search voor `DocumentsClient`: `GET /api/documents` accepteert `page`/`pageSize`/`search`/`sortBy`/`descending` via `IPagedReader` + `PagedInputValidator`; `ListDocumentsResult` krijgt `TotalCount`/`Page`/`PageSize`. Projects/employees blijven client-side (ADR-039 bijgewerkt).
+- [x] **P2** `RevisionDetails.razor` gesplitst in markup (`.razor`) + code-behind (`.razor.cs`, `.Reviews.cs`, `.Distributions.cs`); de `_busy`/try-catch-blokken lopen via één `RunBusyAsync`. De `ErrorKey`/`IsRequestFailure`-duplicatie is vervangen door gedeelde `ApiErrors` (incl. 404 → `NotFound`).
+- [x] **P3** `StateMachine<T>`/`StateTransition` + tests verwijderd (dead code); ADR-004 bijgewerkt naar de werkelijke aanpak (expliciete guarded methods op `Revision`).
+- [x] **P3** Dode event types `RevisionReleased`/`RevisionArchived` verwijderd — `RevisionStatusChanged` dekt alle transities met reden/actor; `domain-events.md`, `bounded-contexts.md` en ADR-032 bijgewerkt.
+- [x] **P3** `Revision` blijft aggregate root (ADR-002 vastgelegd): `Revisions` op `ControlledDocument` is een read-only lidmaatschaps-navigatie, lifecycle-mutaties lopen via `Revision` zelf en `GenericRepository.UpdateAsync` markeert alleen de root (geen cascade naar detached children meer).
+- [x] **P3** `GenericRepository.UpdateAsync` markeert nu expliciet alleen de root-entiteit `Modified` (`DbSet.Update` cascadede ook bereikbare detached children).
+- [x] **P3** Hernoemingen doorgevoerd: `AdministrationException` → `ApiException` (eigen bestand), `ComputeContentHash` → `ComputeMetadataHash`.
+- [x] **P3** `EdcDbContext` faalt nu direct bij registratie als `ConnectionStrings:Edc` ontbreekt; SendGrid-options hebben `ValidateOnStart`; `ConfirmTwoFactorSetupAsync` controleert nu ook `AuthMethodTwoFactor`.
+- [x] **P3** `JsonException`-afhandeling loopt via `ApiErrors.IsRequestFailure` (gedeeld, met `InvalidOperationException`/`JSException` waar lokaal nodig); 404 vs andere fouten gedifferentieerd via `ApiErrors.ErrorKey` (`NotFound`-key) op de detail-pagina's.
 
 ## Structuur en documentatie
 

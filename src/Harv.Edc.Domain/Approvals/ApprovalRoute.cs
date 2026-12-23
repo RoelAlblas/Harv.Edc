@@ -4,10 +4,12 @@ namespace Harv.Edc.Domain.Approvals;
 
 public sealed class ApprovalRoute : AggregateRoot
 {
+    private List<ApprovalRouteStep> _steps = new();
+
     public ApprovalRouteScopeType ScopeType { get; private set; }
     public Guid ScopeId { get; private set; }
     public string Name { get; private set; } = string.Empty;
-    public List<ApprovalRouteStep> Steps { get; private set; } = new();
+    public IReadOnlyList<ApprovalRouteStep> Steps => _steps;
 
     private ApprovalRoute() { }
 
@@ -19,7 +21,7 @@ public sealed class ApprovalRoute : AggregateRoot
         ScopeType = scopeType;
         ScopeId = scopeId;
         Name = Required(name);
-        Steps = BuildSteps(steps);
+        _steps = BuildSteps(steps);
         RaiseDomainEvent(new ApprovalRouteCreated(Id, scopeType, scopeId, actorEmployeeId, Name));
     }
 
@@ -27,7 +29,7 @@ public sealed class ApprovalRoute : AggregateRoot
     {
         var previous = (Name, StepCount: Steps.Count);
         Name = Required(name);
-        Steps = BuildSteps(steps);
+        _steps = BuildSteps(steps);
         if (previous != (Name, Steps.Count))
             RaiseDomainEvent(new ApprovalRouteUpdated(Id, actorEmployeeId, Name, previous.Name, Steps.Count, previous.StepCount));
     }

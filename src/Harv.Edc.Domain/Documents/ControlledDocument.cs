@@ -6,6 +6,8 @@ namespace Harv.Edc.Domain.Documents;
 
 public sealed class ControlledDocument : AggregateRoot
 {
+    private readonly List<Revision> _revisions = new();
+
     public string DocumentNumber { get; private set; } = string.Empty;
     public string Title { get; private set; } = string.Empty;
     public string Classification { get; private set; } = string.Empty;
@@ -18,7 +20,10 @@ public sealed class ControlledDocument : AggregateRoot
     public Guid ProjectId { get; private set; }
     public Employee? Owner { get; private set; }
     public Guid? OwnerId { get; private set; }
-    public List<Revision> Revisions { get; private set; } = new();
+    /// <summary>
+    /// Revision membership is owned by this aggregate; lifecycle state lives on <see cref="Revision"/> itself (ADR-002).
+    /// </summary>
+    public IReadOnlyCollection<Revision> Revisions => _revisions;
 
     private ControlledDocument() { }
 
@@ -44,7 +49,7 @@ public sealed class ControlledDocument : AggregateRoot
             throw new DomainException($"Revision {revisionNumber} already exists for document {DocumentNumber}.");
 
         var revision = new Revision(Id, revisionNumber, fileReference, owner, changeReason);
-        Revisions.Add(revision);
+        _revisions.Add(revision);
         RaiseDomainEvent(new RevisionCreated(revision.Id, Id, actorEmployeeId));
         return revision;
     }
@@ -66,7 +71,7 @@ public sealed class ControlledDocument : AggregateRoot
         ArgumentNullException.ThrowIfNull(revision);
         if (revision.Status is not (RevisionStatus.Draft or RevisionStatus.Rejected))
             throw new DomainException("Only draft or rejected revisions can be removed. Cancel the revision instead.");
-        if (!Revisions.Remove(revision))
+        if (!_revisions.Remove(revision))
             throw new DomainException("Revision does not belong to this document.");
         RaiseDomainEvent(new RevisionDeleted(revision.Id, Id, revision.RevisionNumber, actorEmployeeId));
     }

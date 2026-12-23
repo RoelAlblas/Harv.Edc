@@ -52,6 +52,8 @@ public sealed class ControlledDocumentConfiguration : IEntityTypeConfiguration<C
 
         builder.Navigation(document => document.Project).AutoInclude();
         builder.Navigation(document => document.Owner).AutoInclude();
-        builder.Navigation(document => document.Revisions).AutoInclude();
+        builder.Navigation(document => document.Revisions)
+            .UsePropertyAccessMode(PropertyAccessMode.Field)
+            .AutoInclude();
     }
 }

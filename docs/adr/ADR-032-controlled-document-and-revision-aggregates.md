@@ -40,9 +40,9 @@ The Revision aggregate contains:
 Revision raises domain events:
 - `RevisionCreated`
 - `RevisionUpdated`
-- `RevisionReleased`
-- `RevisionArchived`
-- `RevisionCancelled`
+- `RevisionDeleted`
+- `RevisionStatusChanged` (all lifecycle transitions, with `FromStatus`/`ToStatus`/`Reason`/`ActorEmployeeId`)
+- `RevisionSigned` (audit-based signatures, ADR-047)
 
 ### Business Rules
 
@@ -63,11 +63,9 @@ Revision raises domain events:
 
 ## Current implementation
 
-ControlledDocument and Revision aggregates are documented but not yet implemented in C#. The Project aggregate is implemented and ready to receive Document associations.
+Both aggregates are implemented:
 
-Implementation will require:
-- Domain entities for ControlledDocument and Revision
-- State machine for Revision lifecycle
-- File storage abstraction (IFileStorage)
-- Integration with Review, Approval, and Distribution contexts
-- Audit trail infrastructure
+- `ControlledDocument` owns revision membership through `AddRevision`/`RemoveRevision` and the BR-004 single-released invariant in `ReleaseRevision`; `Revisions` is a read-only `IReadOnlyCollection<Revision>` backed by a private list (EF Core field access, cascade delete).
+- `Revision` owns lifecycle state; transitions are explicit guarded methods raising `RevisionStatusChanged` (see ADR-004, ADR-044).
+- Review, approval-workflow and distribution integration runs through the `IReviewSubject` adapter (ADR-054) and `DistributionPolicy` (withdrawn documents block distribution of released revisions).
+- File storage (`IFileStorage`/`StoredFile`) is still open — see docs/TODO.md; `Revision.FileReference` is a placeholder string and `ComputeMetadataHash` covers metadata only.

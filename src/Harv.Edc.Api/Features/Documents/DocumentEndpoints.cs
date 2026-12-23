@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Harv.Edc.Api.Features.Shared;
+using Harv.Edc.Application.Abstractions;
 using Harv.Edc.Application.Documents;
 using Harv.Edc.Domain.Documents;
 using Harv.Edc.BuildingBlocks.Requests;
@@ -35,12 +36,17 @@ public static class DocumentEndpoints
     }
 
     private static async Task<Results<Ok<Harv.Edc.Contracts.Documents.ListDocumentsResult>, ProblemHttpResult>> List(
-        [FromQuery] Guid? projectId,
-        [FromQuery] Guid? ownerId,
-        [FromQuery] Guid? approvalRouteId,
         IRequestHandler<ListDocumentsInput, Result<Harv.Edc.Contracts.Documents.ListDocumentsResult>> handler,
-        CancellationToken cancellationToken) =>
-        (await handler.HandleAsync(new ListDocumentsInput(projectId, ownerId, approvalRouteId), cancellationToken)).ToOk();
+        CancellationToken cancellationToken,
+        int page = 1,
+        int pageSize = PagingDefaults.PageSize,
+        string? search = null,
+        string? sortBy = null,
+        bool descending = false,
+        [FromQuery] Guid? projectId = null,
+        [FromQuery] Guid? ownerId = null,
+        [FromQuery] Guid? approvalRouteId = null) =>
+        (await handler.HandleAsync(new ListDocumentsInput(page, pageSize, search, sortBy, descending, projectId, ownerId, approvalRouteId), cancellationToken)).ToOk();
 
     private static async Task<Results<Ok<Harv.Edc.Contracts.Documents.DocumentResult>, ProblemHttpResult>> Get(
         Guid id,

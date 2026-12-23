@@ -44,9 +44,6 @@ public sealed class StartReviewHandler(
                 return new Error.DomainRuleViolation("The current user is not linked to an employee.");
 
             var reviewerIds = input.ReviewerEmployeeIds.Distinct().ToArray();
-            if (info.RestrictedReviewerId is { } restrictedId && reviewerIds.Contains(restrictedId))
-                return new Error.DomainRuleViolation("The subject owner cannot review their own subject.");
-
             var employees = await EmployeeLookup.FindByIdsAsync(repositoryEmployees,
                 reviewerIds.Append(actor.Id), cancellationToken);
             if (reviewerIds.Any(id => !employees.ContainsKey(id)))
@@ -58,7 +55,7 @@ public sealed class StartReviewHandler(
                 return new Error.Conflict("The subject already has an active review.");
 
             await subject.OnReviewStartedAsync(input.SubjectId, actor.Id, cancellationToken);
-            var review = new Review(input.SubjectType, input.SubjectId, reviewerIds, actor.Id, input.DueDate);
+            var review = new Review(input.SubjectType, input.SubjectId, reviewerIds, actor.Id, input.DueDate, info.RestrictedReviewerId);
             await repositoryReviews.AddAsync(review, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
 

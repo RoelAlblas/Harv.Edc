@@ -46,21 +46,21 @@ public sealed class UsersClient(HttpClient http)
             return true;
         if (response.StatusCode is HttpStatusCode.Conflict)
             return false;
-        throw new AdministrationException(response.StatusCode);
+        throw new ApiException(response.StatusCode);
     }
 
     public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
     {
         using var response = await http.DeleteAsync($"api/users/{id}", cancellationToken);
         if (!response.IsSuccessStatusCode)
-            throw new AdministrationException(response.StatusCode);
+            throw new ApiException(response.StatusCode);
     }
 
     private async Task<T> GetAsync<T>(string path, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type, CancellationToken cancellationToken)
     {
         using var response = await http.GetAsync(path, cancellationToken);
         if (!response.IsSuccessStatusCode)
-            throw new AdministrationException(response.StatusCode);
+            throw new ApiException(response.StatusCode);
         var result = await response.Content.ReadFromJsonAsync(type, cancellationToken) ?? throw new JsonException("The API returned an empty response.");
         if (result is ListUsersResult { Users: null })
             throw new JsonException("The API response is missing its record list.");
