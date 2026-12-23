@@ -8,7 +8,7 @@ namespace Harv.Edc.Clients.Blazor.Approvals;
 
 public sealed record ApprovalAssigneeRequest(string Kind, Guid? EmployeeId = null);
 public sealed record ApprovalStepRequest(string Name, string Kind, string CompletionRule, string OnRejection, int? ReturnToStepOrder, IReadOnlyList<ApprovalAssigneeRequest> Assignees);
-public sealed record ApprovalRouteRequest(string Name, IReadOnlyList<ApprovalStepRequest> Steps);
+public sealed record ApprovalRouteRequest(string Name, IReadOnlyList<ApprovalStepRequest> Steps, Guid? OwnerId = null);
 public sealed record StartWorkflowRequest(Guid? RouteId = null, IReadOnlyList<ApprovalStepRequest>? Steps = null, DateTimeOffset? DueDate = null);
 
 public sealed class ApprovalsClient(HttpClient http)

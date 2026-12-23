@@ -1,4 +1,5 @@
 using Harv.Edc.Domain.Common;
+using Harv.Edc.Domain.Employees;
 
 namespace Harv.Edc.Domain.Approvals;
 
@@ -9,11 +10,13 @@ public sealed class ApprovalRoute : AggregateRoot
     public ApprovalRouteScopeType ScopeType { get; private set; }
     public Guid ScopeId { get; private set; }
     public string Name { get; private set; } = string.Empty;
+    public Employee? Owner { get; private set; }
+    public Guid? OwnerId { get; private set; }
     public IReadOnlyList<ApprovalRouteStep> Steps => _steps;
 
     private ApprovalRoute() { }
 
-    public ApprovalRoute(ApprovalRouteScopeType scopeType, Guid scopeId, string name, IEnumerable<ApprovalStepDefinition> steps, Guid? actorEmployeeId = null)
+    public ApprovalRoute(ApprovalRouteScopeType scopeType, Guid scopeId, string name, IEnumerable<ApprovalStepDefinition> steps, Employee? owner = null, Guid? actorEmployeeId = null)
     {
         if (scopeType != ApprovalRouteScopeType.Global && scopeId == Guid.Empty)
             throw new DomainException("An approval route scope is required.");
@@ -21,14 +24,18 @@ public sealed class ApprovalRoute : AggregateRoot
         ScopeType = scopeType;
         ScopeId = scopeId;
         Name = Required(name);
+        Owner = owner;
+        OwnerId = owner?.Id;
         _steps = BuildSteps(steps);
         RaiseDomainEvent(new ApprovalRouteCreated(Id, scopeType, scopeId, actorEmployeeId, Name));
     }
 
-    public void Update(string name, IEnumerable<ApprovalStepDefinition> steps, Guid? actorEmployeeId = null)
+    public void Update(string name, IEnumerable<ApprovalStepDefinition> steps, Employee? owner = null, Guid? actorEmployeeId = null)
     {
         var previous = (Name, StepCount: Steps.Count);
         Name = Required(name);
+        Owner = owner;
+        OwnerId = owner?.Id;
         _steps = BuildSteps(steps);
         if (previous != (Name, Steps.Count))
             RaiseDomainEvent(new ApprovalRouteUpdated(Id, actorEmployeeId, Name, previous.Name, Steps.Count, previous.StepCount));

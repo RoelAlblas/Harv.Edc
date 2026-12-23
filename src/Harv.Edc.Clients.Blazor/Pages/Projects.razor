@@ -2,6 +2,7 @@
 @implements IDisposable
 @inject Harv.Edc.Clients.Blazor.Projects.ProjectsClient Client
 @inject Harv.Edc.Clients.Blazor.Employees.EmployeesClient EmployeesClient
+@inject Harv.Edc.Clients.Blazor.Users.UsersClient UsersClient
 @inject Harv.Edc.Clients.Blazor.Authentication.LoginSession Session
 @inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
 @inject ILogger<Projects> Logger
@@ -153,6 +154,7 @@ else
     private Guid? _ownerId, _originalOwnerId;
     private string _projectNumber = "", _name = "", _description = "";
     private List<EmployeeRow> _employees = [];
+    private Guid? _myEmployeeId;
     private Dictionary<string, object> GridAttributes => new() { ["aria-label"] = Language["Projects"] };
     private string RowActionLabel(string action, ProjectRow row) => $"{Language[action]}: {row.ProjectNumber} - {row.Name}";
     private void NavigateToProjectClick(TableRowClickEventArgs<ProjectRow> args)
@@ -177,6 +179,9 @@ else
         {
             var page = await EmployeesClient.LoadPageAsync(new EmployeeQuery(1, int.MaxValue), cancellation);
             if (Session.Version == version && Session.IsAuthenticated) _employees = page.Employees.ToList();
+            try { _myEmployeeId = (await UsersClient.GetMeAsync(cancellation)).EmployeeId; }
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+            catch (Exception ex) when (ApiErrors.IsRequestFailure(ex)) { }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
         catch (Exception ex) when (ApiErrors.IsRequestFailure(ex))
@@ -232,7 +237,7 @@ else
 
     private Task ClearSearchAsync() => OnSearchChanged(null);
 
-    private void BeginCreate() { _id = null; _projectNumber = _name = _description = ""; _ownerId = _originalOwnerId = null; _formError = null; _editing = _focusEditor = true; }
+    private void BeginCreate() { _id = null; _projectNumber = _name = _description = ""; _ownerId = _myEmployeeId; _originalOwnerId = null; _formError = null; _editing = _focusEditor = true; }
     private void BeginEdit(ProjectRow row) { _id = row.Id; _projectNumber = row.ProjectNumber; _name = row.Name; _description = row.Description; _ownerId = _originalOwnerId = row.OwnerId; _formError = null; _editing = _focusEditor = true; }
     private void CancelEdit() { _editing = false; _focusEditor = false; _focusPage = true; }
 

@@ -3,6 +3,7 @@
 @inject Harv.Edc.Clients.Blazor.Documents.DocumentsClient Client
 @inject Harv.Edc.Clients.Blazor.Projects.ProjectsClient ProjectsClient
 @inject Harv.Edc.Clients.Blazor.Employees.EmployeesClient EmployeesClient
+@inject Harv.Edc.Clients.Blazor.Users.UsersClient UsersClient
 @inject Harv.Edc.Clients.Blazor.Authentication.LoginSession Session
 @inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
 @inject ILogger<Documents> Logger
@@ -196,6 +197,7 @@ else
     private IReadOnlyList<string> _classifications = [];
     private List<Harv.Edc.Clients.Blazor.Projects.ProjectRow> _projects = [];
     private List<EmployeeRow> _employees = [];
+    private Guid? _myEmployeeId;
     private Dictionary<string, object> GridAttributes => new() { ["aria-label"] = Language["Documents"] };
     private string RowActionLabel(string action, DocumentRow row) => $"{Language[action]}: {row.DocumentNumber} - {row.Title}";
 
@@ -246,6 +248,9 @@ else
         {
             var page = await EmployeesClient.LoadPageAsync(new EmployeeQuery(1, int.MaxValue), cancellation);
             if (Session.Version == version && Session.IsAuthenticated) _employees = page.Employees.ToList();
+            try { _myEmployeeId = (await UsersClient.GetMeAsync(cancellation)).EmployeeId; }
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+            catch (Exception ex) when (ApiErrors.IsRequestFailure(ex)) { }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
         catch (Exception ex) when (ApiErrors.IsRequestFailure(ex))
@@ -301,7 +306,7 @@ else
 
     private Task ClearSearchAsync() => OnSearchChanged(null);
 
-    private void BeginCreate() { _ = EnsureClassificationsAsync(); _id = null; _documentNumber = _title = _classification = _origin = ""; _originalOrigin = null; _projectId = _originalProjectId = _ownerId = _originalOwnerId = null; _projectDisplay = ""; _nextReviewDate = _originalNextReviewDate = null; _retentionDays = _originalRetentionDays = null; _formError = null; _editing = _focusEditor = true; }
+    private void BeginCreate() { _ = EnsureClassificationsAsync(); _id = null; _documentNumber = _title = _classification = _origin = ""; _originalOrigin = null; _projectId = _originalProjectId = null; _ownerId = _myEmployeeId; _originalOwnerId = null; _projectDisplay = ""; _nextReviewDate = _originalNextReviewDate = null; _retentionDays = _originalRetentionDays = null; _formError = null; _editing = _focusEditor = true; }
     private void BeginEdit(DocumentRow row) { _ = EnsureClassificationsAsync(); _id = row.Id; _documentNumber = row.DocumentNumber; _title = row.Title; _classification = row.Classification; _origin = row.Origin ?? ""; _originalOrigin = row.Origin; _projectId = _originalProjectId = row.ProjectId; _projectDisplay = $"{row.ProjectNumber} - {row.ProjectName}"; _ownerId = _originalOwnerId = row.OwnerId; _nextReviewDate = _originalNextReviewDate = row.NextReviewDate?.LocalDateTime.Date; _retentionDays = _originalRetentionDays = row.RetentionDays; _formError = null; _editing = _focusEditor = true; }
 
     private async Task EnsureClassificationsAsync()

@@ -3,6 +3,7 @@
 @implements IDisposable
 @inject Harv.Edc.Clients.Blazor.Approvals.ApprovalsClient Client
 @inject Harv.Edc.Clients.Blazor.Employees.EmployeesClient EmployeesClient
+@inject Harv.Edc.Clients.Blazor.Users.UsersClient UsersClient
 @inject Harv.Edc.Clients.Blazor.Projects.ProjectsClient ProjectsClient
 @inject Harv.Edc.Clients.Blazor.Documents.DocumentsClient DocumentsClient
 @inject Harv.Edc.Clients.Blazor.Authentication.LoginSession Session
@@ -46,6 +47,12 @@ else
             <MudPaper Class="pa-5" Elevation="1">
                 <h1 class="administration-title"><MudIcon Icon="@Icons.Material.Filled.Route" Size="Size.Large" aria-hidden="true" /><span>@(_isNew ? Language["NewApprovalRoute"] : _name)</span></h1>
                 <MudTextField T="string" Label="@Language["Name"]" @bind-Value="_name" Disabled="@_busy" Required="true" />
+                <MudSelect T="Guid?" Label="@Language["Owner"]" @bind-Value="_ownerId" Disabled="@(_busy || _employeesError is not null)" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter" ToStringFunc="@EmployeeLabel" Clearable="true">
+                    @foreach (var employee in _employees)
+                    {
+                        <MudSelectItem T="Guid?" Value="@((Guid?)employee.Id)">@employee.Name (@employee.EmployeeNumber)</MudSelectItem>
+                    }
+                </MudSelect>
 
                 <h2 class="mt-5">@Language["Steps"]</h2>
                 @if (_employeesError is not null)
@@ -178,9 +185,11 @@ else
 
     private bool _isNew;
     private Guid? _scopeProjectId;
+    private Guid? _ownerId;
     private string _name = "";
     private List<StepEdit> _steps = [];
     private IReadOnlyList<EmployeeRow> _employees = [];
+    private Guid? _myEmployeeId;
     private List<RelationsMenu.RelationDefinition> _relations = [];
 
     private string EmployeeLabel(Guid? id) =>
@@ -224,6 +233,7 @@ else
                     return;
                 }
                 _name = "";
+                _ownerId = _myEmployeeId;
                 _steps = [new StepEdit()];
             }
             else
@@ -231,6 +241,7 @@ else
                 var route = await Client.GetRouteAsync(RouteId!.Value);
                 _scopeProjectId = route.ScopeId;
                 _name = route.Name;
+                _ownerId = route.OwnerId;
                 _steps = route.Steps.Select(step => new StepEdit
                 {
                     Name = step.Name,
@@ -307,6 +318,8 @@ else
         try
         {
             _employees = (await EmployeesClient.LookupAsync()).ToList();
+            try { _myEmployeeId = (await UsersClient.GetMeAsync()).EmployeeId; }
+            catch (Exception ex) when (ex is not OperationCanceledException) { }
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -345,7 +358,7 @@ else
             var request = new ApprovalRouteRequest(_name, _steps.Select(step => new ApprovalStepRequest(
                 step.Name, step.Kind, step.CompletionRule, step.OnRejection,
                 step.OnRejection == "ReturnToStep" ? step.ReturnToStepOrder : null,
-                step.Assignees.Select(assignee => new ApprovalAssigneeRequest(assignee.Kind, assignee.Kind == "Employee" ? assignee.EmployeeId : null)).ToList())).ToList());
+                step.Assignees.Select(assignee => new ApprovalAssigneeRequest(assignee.Kind, assignee.Kind == "Employee" ? assignee.EmployeeId : null)).ToList())).ToList(), _ownerId);
             if (_isNew)
             {
                 var created = await Client.CreateRouteAsync(_scopeProjectId!.Value, request);

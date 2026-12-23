@@ -23,16 +23,18 @@ public sealed record ApprovalStepRequest(
 
 public sealed record CreateApprovalRouteRequest(
     [property: NonBlank] string Name,
-    IReadOnlyList<ApprovalStepRequest> Steps)
+    IReadOnlyList<ApprovalStepRequest> Steps,
+    Guid? OwnerId = null)
 {
     public CreateApprovalRouteInput ToInput(Guid projectId, Guid actorUserId) =>
-        new(projectId, Name, Steps.Select(step => step.ToDefinition()).ToArray(), actorUserId);
+        new(projectId, Name, Steps.Select(step => step.ToDefinition()).ToArray(), actorUserId, OwnerId);
 }
 
 public sealed record UpdateApprovalRouteRequest(
     [property: NonBlank] string Name,
-    IReadOnlyList<ApprovalStepRequest> Steps)
+    IReadOnlyList<ApprovalStepRequest> Steps,
+    Guid? OwnerId = null)
 {
     public UpdateApprovalRouteInput ToInput(Guid routeId, Guid projectId, Guid actorUserId) =>
-        new(routeId, projectId, Name, Steps.Select(step => step.ToDefinition()).ToArray(), actorUserId);
+        new(routeId, projectId, Name, Steps.Select(step => step.ToDefinition()).ToArray(), actorUserId, OwnerId);
 }

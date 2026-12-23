@@ -9,4 +9,5 @@ public sealed record CreateApprovalRouteInput(
     Guid ProjectId,
     string Name,
     IReadOnlyList<ApprovalStepDefinition> Steps,
-    Guid ActorUserId) : IRequest<Result<ApprovalRouteResult>>;
+    Guid ActorUserId,
+    Guid? OwnerId = null) : IRequest<Result<ApprovalRouteResult>>;

@@ -29,13 +29,18 @@ public sealed class CreateApprovalRouteHandler(
             if (await repositoryProjects.GetByIdAsync(input.ProjectId, cancellationToken) is null)
                 return Result<ApprovalRouteResult>.NotFound();
 
-            var assigneeIds = ApprovalRouteResultMapper.EmployeeIds(input.Steps).ToArray();
-            var employees = await EmployeeLookup.FindByIdsAsync(repositoryEmployees, assigneeIds, cancellationToken);
-            if (assigneeIds.Any(id => !employees.ContainsKey(id)))
+            var employeeIds = ApprovalRouteResultMapper.EmployeeIds(input.Steps)
+                .Concat(input.OwnerId is { } id ? [id] : []).ToArray();
+            var employees = await EmployeeLookup.FindByIdsAsync(repositoryEmployees, employeeIds, cancellationToken);
+            if (employeeIds.Any(id => !employees.ContainsKey(id)))
                 return Result<ApprovalRouteResult>.NotFound();
 
             var actor = await EmployeeLookup.FindByUserAsync(repositoryEmployees, input.ActorUserId, cancellationToken);
-            var route = new ApprovalRoute(ApprovalRouteScopeType.Project, input.ProjectId, input.Name, input.Steps, actor?.Id);
+            // Resolve via GetByIdAsync: the employees lookup is untracked, assigning it as Owner would reinsert it.
+            var owner = input.OwnerId is { } resolvedOwnerId
+                ? await repositoryEmployees.GetByIdAsync(resolvedOwnerId, cancellationToken)
+                : null;
+            var route = new ApprovalRoute(ApprovalRouteScopeType.Project, input.ProjectId, input.Name, input.Steps, owner, actor?.Id);
             await repositoryRoutes.AddAsync(route, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
 

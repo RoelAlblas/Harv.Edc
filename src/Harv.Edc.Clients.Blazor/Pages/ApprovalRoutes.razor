@@ -56,11 +56,13 @@ else
                 <HeaderContent>
                     <MudTh>@Language["Name"]</MudTh>
                     <MudTh>@Language["Project"]</MudTh>
+                    <MudTh>@Language["Owner"]</MudTh>
                     <MudTh>@Language["Steps"]</MudTh>
                 </HeaderContent>
                 <RowTemplate>
                     <MudTd><a href="/approval-routes/@context.Id" class="relation-details-link">@context.Name</a></MudTd>
                     <MudTd>@ProjectName(context.ScopeId)</MudTd>
+                    <MudTd>@(context.OwnerDisplayName ?? "—")</MudTd>
                     <MudTd>@context.Steps.Count</MudTd>
                 </RowTemplate>
             </MudTable>

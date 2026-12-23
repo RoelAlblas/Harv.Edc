@@ -21,6 +21,8 @@ public sealed record ApprovalRouteResult(
     string ScopeType,
     Guid ScopeId,
     string Name,
+    Guid? OwnerId,
+    string? OwnerDisplayName,
     IReadOnlyList<ApprovalRouteStepResult> Steps);
 
 public sealed record ListApprovalRoutesResult(IReadOnlyList<ApprovalRouteResult> Routes);

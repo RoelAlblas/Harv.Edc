@@ -12,6 +12,8 @@ internal static class ApprovalRouteResultMapper
             route.ScopeType.ToString(),
             route.ScopeId,
             route.Name,
+            route.OwnerId,
+            route.OwnerId is { } ownerId ? Name(ownerId, employees) : null,
             route.Steps
                 .OrderBy(step => step.Order)
                 .Select(step => new ApprovalRouteStepResult(
@@ -34,7 +36,8 @@ internal static class ApprovalRouteResultMapper
     public static IEnumerable<Guid> EmployeeIds(ApprovalRoute route) =>
         route.Steps.SelectMany(step => step.Assignees)
             .Where(assignee => assignee.EmployeeId is not null)
-            .Select(assignee => assignee.EmployeeId!.Value);
+            .Select(assignee => assignee.EmployeeId!.Value)
+            .Concat(route.OwnerId is { } ownerEmployeeId ? [ownerEmployeeId] : []);
 
     public static IEnumerable<Guid> EmployeeIds(IEnumerable<ApprovalStepDefinition> steps) =>
         (steps ?? []).SelectMany(step => step.Assignees)

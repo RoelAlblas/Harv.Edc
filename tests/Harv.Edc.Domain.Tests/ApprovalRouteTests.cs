@@ -99,7 +99,7 @@ public sealed class ApprovalRouteTests
     {
         var route = NewRoute(Step("First"));
 
-        route.Update("Renamed", [Step("Only")], EmployeeTwo);
+        route.Update("Renamed", [Step("Only")], actorEmployeeId: EmployeeTwo);
 
         Assert.Equal("Renamed", route.Name);
         Assert.Single(route.Steps);

@@ -3,6 +3,7 @@
 @inject Harv.Edc.Clients.Blazor.Revisions.RevisionsClient Client
 @inject Harv.Edc.Clients.Blazor.Documents.DocumentsClient DocumentsClient
 @inject Harv.Edc.Clients.Blazor.Employees.EmployeesClient EmployeesClient
+@inject Harv.Edc.Clients.Blazor.Users.UsersClient UsersClient
 @inject Harv.Edc.Clients.Blazor.Authentication.LoginSession Session
 @inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
 @inject ILogger<Revisions> Logger
@@ -129,6 +130,7 @@ else
     private List<RevisionListRow> _rows = [];
     private List<DocumentRow> _documents = [];
     private List<EmployeeRow> _employees = [];
+    private Guid? _myEmployeeId;
     private string? _error, _formError, _documentsError, _employeesError;
     private bool _busy, _editing, _disposed, _loadingDocuments;
     private bool _focusEditor, _focusPage;
@@ -208,6 +210,8 @@ else
         try
         {
             _employees = (await EmployeesClient.LookupAsync()).ToList();
+            try { _myEmployeeId = (await UsersClient.GetMeAsync()).EmployeeId; }
+            catch (Exception ex) when (ApiErrors.IsRequestFailure(ex)) { }
         }
         catch (Exception ex) when (ApiErrors.IsRequestFailure(ex))
         {
@@ -223,7 +227,7 @@ else
 
     private Task ReloadAsync() => LoadAsync();
 
-    private void BeginCreate() { _id = null; _documentId = null; _ownerId = _originalOwnerId = null; _originalChangeReason = null; _documentDisplay = _revisionNumber = _fileReference = _metadata = _changeReason = ""; _formError = null; _editing = _focusEditor = true; }
+    private void BeginCreate() { _id = null; _documentId = null; _ownerId = _myEmployeeId; _originalOwnerId = null; _originalChangeReason = null; _documentDisplay = _revisionNumber = _fileReference = _metadata = _changeReason = ""; _formError = null; _editing = _focusEditor = true; }
     private void BeginEdit(RevisionListRow row) { _id = row.Id; _documentId = row.DocumentId; _ownerId = _originalOwnerId = row.OwnerId; _originalChangeReason = row.ChangeReason; _documentDisplay = $"{row.DocumentNumber} - {row.DocumentTitle}"; _revisionNumber = row.RevisionNumber; _fileReference = row.FileReference; _metadata = row.Metadata ?? ""; _changeReason = row.ChangeReason ?? ""; _formError = null; _editing = _focusEditor = true; }
     private void CancelEdit() { _editing = false; _focusEditor = false; _focusPage = true; }
 
