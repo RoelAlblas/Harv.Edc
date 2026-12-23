@@ -46,7 +46,7 @@ else
                     </TemplateColumn>
                     <TemplateColumn Title="@Language["Payload"]" Sortable="false">
                         <CellTemplate>
-                            <details>
+                            <details class="audit-details">
                                 <summary>@Language["Payload"]</summary>
                                 <pre class="audit-payload">@context.Item.Payload</pre>
                             </details>
