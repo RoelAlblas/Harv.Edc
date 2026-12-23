@@ -17,6 +17,8 @@ public sealed class LoginSession : IDisposable
 
     public event Action? Changed;
 
+    public SemaphoreSlim RefreshLock { get; } = new(1, 1);
+
     public bool IsAuthenticated => Token is not null;
     public bool IsAdministrator { get { lock (_sync) return _token is not null && _expiresAt > _clock.GetUtcNow() && _administrator; } }
     public string? Token { get { lock (_sync) return _expiresAt > _clock.GetUtcNow() ? _token : null; } }

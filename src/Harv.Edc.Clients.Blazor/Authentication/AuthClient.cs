@@ -129,18 +129,26 @@ public sealed class AuthClient(HttpClient http, LoginSession session)
     {
         try
         {
-            using var response = await http.PostAsJsonAsync("api/auth/refresh", new { }, cancellationToken);
-            if (!response.IsSuccessStatusCode)
-                return false;
+            await session.RefreshLock.WaitAsync(cancellationToken);
+            try
+            {
+                using var response = await http.PostAsJsonAsync("api/auth/refresh", new { }, cancellationToken);
+                if (!response.IsSuccessStatusCode)
+                    return false;
 
-            var result = await response.Content.ReadFromJsonAsync<TokenResponse>(cancellationToken);
-            if (result is null || string.IsNullOrWhiteSpace(result.Token) || result.ExpiresInSeconds <= 0)
-                return false;
+                var result = await response.Content.ReadFromJsonAsync<TokenResponse>(cancellationToken);
+                if (result is null || string.IsNullOrWhiteSpace(result.Token) || result.ExpiresInSeconds <= 0)
+                    return false;
 
-            session.SignIn(result.Token, result.ExpiresInSeconds);
-            return true;
+                session.SignIn(result.Token, result.ExpiresInSeconds);
+                return true;
+            }
+            finally
+            {
+                session.RefreshLock.Release();
+            }
         }
-        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or InvalidOperationException or JSException)
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or OperationCanceledException or System.Text.Json.JsonException or InvalidOperationException or JSException)
         {
             return false;
         }

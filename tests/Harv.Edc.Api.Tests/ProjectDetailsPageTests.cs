@@ -51,7 +51,7 @@ public sealed class ProjectDetailsPageTests : BunitContext, IAsyncLifetime
         Assert.Contains("1", relationIcon.TextContent);
         relationIcon.Click();
         page.WaitForAssertion(() => Assert.Contains("D-1", page.Markup));
-        Assert.Equal($"documents?page=1&pageSize=1000&projectId={ProjectId}", _handler.LastDocumentsQuery);
+        Assert.Equal($"documents?page=1&pageSize=100&projectId={ProjectId}", _handler.LastDocumentsQuery);
     }
 
     [Fact]

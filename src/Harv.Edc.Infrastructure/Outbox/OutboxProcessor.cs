@@ -80,8 +80,9 @@ public sealed class OutboxProcessor(
         if (messages.Count > 0)
             await dbContext.SaveChangesAsync(cancellationToken);
 
+        var cutoff = DateTimeOffset.UtcNow - retention;
         var purged = await dbContext.OutboxMessages
-            .Where(message => message.ProcessedOnUtc != null && message.ProcessedOnUtc < DateTimeOffset.UtcNow - retention)
+            .Where(message => message.ProcessedOnUtc != null && message.ProcessedOnUtc < cutoff)
             .ExecuteDeleteAsync(cancellationToken);
         if (purged > 0)
             logger.LogInformation("Purged {PurgedCount} processed outbox messages.", purged);

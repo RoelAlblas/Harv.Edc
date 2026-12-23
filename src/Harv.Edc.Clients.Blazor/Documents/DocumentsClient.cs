@@ -19,8 +19,25 @@ public sealed class DocumentsClient(HttpClient http)
 {
     private static readonly DocumentsJsonContext Json = DocumentsJsonContext.Default;
 
+    private const int MaxPageSize = 100;
+
     public async Task<DocumentPage> LoadPageAsync(DocumentQuery query, CancellationToken cancellationToken = default)
     {
+        if (query.PageSize > MaxPageSize)
+        {
+            var all = new List<DocumentRow>();
+            var total = 0;
+            for (var page = 1; ; page++)
+            {
+                var chunk = await LoadPageAsync(query with { Page = page, PageSize = MaxPageSize }, cancellationToken);
+                all.AddRange(chunk.Documents);
+                total = chunk.TotalCount;
+                if (all.Count >= total || chunk.Documents.Count == 0)
+                    break;
+            }
+            return new DocumentPage(all, total);
+        }
+
         var parameters = new List<string>
         {
             "page=" + query.Page,

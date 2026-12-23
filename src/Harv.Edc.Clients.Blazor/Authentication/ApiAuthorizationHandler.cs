@@ -29,7 +29,21 @@ public sealed class ApiAuthorizationHandler(LoginSession session, Uri apiBaseUri
         if (response.StatusCode != HttpStatusCode.Unauthorized || !authenticated || IsAuthEndpoint(request.RequestUri))
             return response;
 
-        if (await TryRefreshAsync(cancellationToken))
+        var failedToken = request.Headers.Authorization?.Parameter;
+        bool refreshed;
+        await session.RefreshLock.WaitAsync(cancellationToken);
+        try
+        {
+            refreshed = (failedToken is not null && session.Token is { } current
+                         && !string.Equals(current, failedToken, StringComparison.Ordinal))
+                        || await TryRefreshAsync(cancellationToken);
+        }
+        finally
+        {
+            session.RefreshLock.Release();
+        }
+
+        if (refreshed)
         {
             response.Dispose();
             var retry = await CloneAsync(request, cancellationToken);

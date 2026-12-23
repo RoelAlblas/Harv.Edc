@@ -101,6 +101,39 @@ public sealed class LoginClientTests
         Assert.Equal(new[] { "nl", "", "en" }, headers);
     }
 
+    [Fact]
+    public async Task ConcurrentUnauthorizedRequests_RefreshOnce()
+    {
+        var session = new LoginSession();
+        var stale = AdministrationTestTokens.Create("admin");
+        var fresh = AdministrationTestTokens.Create("admin");
+        session.SignIn(stale, 600);
+        var refreshCalls = 0;
+        var transport = new StubHandler(async request =>
+        {
+            if (request.RequestUri?.AbsolutePath == "/api/auth/refresh")
+            {
+                Interlocked.Increment(ref refreshCalls);
+                await Task.Delay(100);
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = JsonContent.Create(new { token = fresh, expiresInSeconds = 600 }),
+                };
+            }
+            return new HttpResponseMessage(request.Headers.Authorization?.Parameter == fresh
+                ? HttpStatusCode.OK
+                : HttpStatusCode.Unauthorized);
+        });
+        var api = new Uri("https://api.example.test/");
+        using var http = new HttpClient(new ApiAuthorizationHandler(session, api) { InnerHandler = transport }) { BaseAddress = api };
+
+        var responses = await Task.WhenAll(http.GetAsync("api/projects/1"), http.GetAsync("api/projects/2"));
+
+        Assert.All(responses, response => Assert.Equal(HttpStatusCode.OK, response.StatusCode));
+        Assert.Equal(1, refreshCalls);
+        Assert.Equal(fresh, session.Token);
+    }
+
     private sealed class StubJsRuntime : IJSRuntime
     {
         public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) => ValueTask.FromResult(default(TValue)!);
