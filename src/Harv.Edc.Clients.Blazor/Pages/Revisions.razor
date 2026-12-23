@@ -94,11 +94,11 @@ else
                         <CellTemplate>
                             <div class="administration-row-actions">
                                 <MudIconButton Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" Color="Color.Primary" aria-label="@Language["ViewDetails"]" OnClick="@(() => Navigation.NavigateTo($"/revisions/{context.Item.Id}"))" />
-                                @if (Session.HasPermission("documents.update") && context.Item.Status == "Draft")
+                                @if (Session.HasPermission("documents.update") && context.Item.Status is "Draft" or "Rejected")
                                 {
                                     <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" Disabled="@_busy" aria-label="@RowActionLabel("Edit", context.Item)" OnClick="@(() => BeginEdit(context.Item))" />
                                 }
-                                @if (Session.HasPermission("documents.delete") && context.Item.Status == "Draft")
+                                @if (Session.HasPermission("documents.delete") && context.Item.Status is "Draft" or "Rejected")
                                 {
                                     <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Size="Size.Small" Color="Color.Error" Disabled="@_busy" aria-label="@RowActionLabel("Delete", context.Item)" OnClick="@(() => DeleteAsync(context.Item))" />
                                 }

@@ -105,7 +105,7 @@ public sealed class ApprovalApiTests
 
     private static object RouteBody(string name, params object[] steps) => new { name, steps };
 
-    private static object Step(string name, string kind, object[] assignees, string onRejection = "ReturnToDraft", int? returnToStepOrder = null, string completionRule = "All") =>
+    private static object Step(string name, string kind, object[] assignees, string onRejection = "ReturnForRevision", int? returnToStepOrder = null, string completionRule = "All") =>
         new { name, kind, completionRule, onRejection, returnToStepOrder, assignees };
 
     private static object EmployeeAssignee(Guid employeeId) => new { kind = "Employee", employeeId };
@@ -260,7 +260,7 @@ public sealed class ApprovalApiTests
     }
 
     [Fact]
-    public async Task ApprovalWorkflow_RejectionReturnsRevisionToDraft()
+    public async Task ApprovalWorkflow_RejectionMarksRevisionRejected()
     {
         using var factory = new ProjectApiFactory();
         using var client = factory.CreateClient();
@@ -284,7 +284,7 @@ public sealed class ApprovalApiTests
         var rejected = await GetWorkflowAsync(client, fixture);
         Assert.Equal("Rejected", rejected.Status);
         Assert.Equal("Rejected", rejected.Steps[0].Status);
-        Assert.Equal(RevisionStatus.Draft, await RevisionStatusAsync(factory, fixture.RevisionId));
+        Assert.Equal(RevisionStatus.Rejected, await RevisionStatusAsync(factory, fixture.RevisionId));
     }
 
     [Fact]

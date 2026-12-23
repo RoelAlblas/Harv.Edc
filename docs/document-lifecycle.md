@@ -11,7 +11,7 @@ The lifecycle defines how a document progresses from creation to archival and wh
 # Lifecycle Overview
 
 ```text
-Draft ─────┬──> In Review
+Draft ─────┬──> In Review ──> Rejected (editable like Draft)
            │       │
            │       ▼
            │    Approved
@@ -75,6 +75,33 @@ The Draft Revision has been cancelled and is retained for audit and traceability
 - Approve or release
 
 Cancelled is a terminal status; the Revision cannot be reactivated.
+
+---
+
+## Rejected
+
+### Description
+
+The Review (or an Approval Workflow step) rejected the Revision. Unlike
+`Cancelled`, rejection is part of the rework loop: the Revision keeps its
+rejected marker but otherwise behaves like `Draft`.
+
+### Allowed Actions
+
+- Edit metadata
+- Upload files
+- Cancel the Revision
+- Start a Review or Approval Workflow (rework loop until approved)
+
+### Not Allowed
+
+- Release
+- Distribution
+
+### Exit Criteria
+
+- A new Review or Approval Workflow is started (→ In Review)
+- Cancellation is requested (→ Cancelled)
 
 ---
 
@@ -226,7 +253,7 @@ The Revision and its audit trail are retained; no physical deletion takes place.
 
 ---
 
-## In Review → Draft
+## In Review → Rejected
 
 ### Trigger
 
@@ -236,7 +263,13 @@ Review Rejected
 
 Reviewers have substantive comments that must be addressed first. Inside an
 Approval Workflow this transition only occurs when the rejected step's
-rejection action is `ReturnToDraft` (ADR-055).
+rejection action is `ReturnForRevision` (ADR-055).
+
+### Result
+
+A Rejected Revision is distinguishable from a fresh Draft but behaves like
+one: it can be edited, cancelled, and submitted for review again — the
+rework loop repeats until the Revision is approved (or cancelled).
 
 ---
 
@@ -249,7 +282,7 @@ Approval Step Rejected with rejection action `Terminate`, or Cancellation Reques
 ### Result
 
 The Revision and its audit trail are retained; no physical deletion takes
-place. Unlike `ReturnToDraft`, termination is definitive.
+place. Unlike `ReturnForRevision`, termination is definitive.
 
 ---
 
@@ -374,7 +407,7 @@ Document
 
 ## BR-005
 
-An Approval Workflow can only be started for a Draft Revision.
+An Approval Workflow can only be started for a Draft or Rejected Revision.
 
 Starting the workflow transitions the Revision to In Review; the workflow's
 ordered steps then orchestrate the path to Approved (ADR-055).

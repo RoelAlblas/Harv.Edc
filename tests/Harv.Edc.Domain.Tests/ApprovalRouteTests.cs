@@ -13,7 +13,7 @@ public sealed class ApprovalRouteTests
 
     private static ApprovalStepDefinition Step(
         string name = "QA review",
-        ApprovalRejectionAction onRejection = ApprovalRejectionAction.ReturnToDraft,
+        ApprovalRejectionAction onRejection = ApprovalRejectionAction.ReturnForRevision,
         int? returnToStepOrder = null,
         params ApprovalAssigneeDefinition[] assignees) =>
         new(name, ApprovalStepKind.Review, ApprovalCompletionRule.All, onRejection, returnToStepOrder,
@@ -58,7 +58,7 @@ public sealed class ApprovalRouteTests
     [Fact]
     public void Step_RequiresAssignee() =>
         Assert.Throws<DomainException>(() => new ApprovalRoute(ApprovalRouteScopeType.Project, ProjectId, "Route",
-            [new ApprovalStepDefinition("Step", ApprovalStepKind.Review, ApprovalCompletionRule.All, ApprovalRejectionAction.ReturnToDraft, null, [])]));
+            [new ApprovalStepDefinition("Step", ApprovalStepKind.Review, ApprovalCompletionRule.All, ApprovalRejectionAction.ReturnForRevision, null, [])]));
 
     [Fact]
     public void Step_RequiresEmployeeForEmployeeAssignee() =>

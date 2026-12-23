@@ -38,7 +38,7 @@ allowed); other scopes can be added for non-document subjects. A route has a
 - `Order`, `Name`, `Kind` (`Review` — comments expected, or `Approval` — formal
   sign-off; the kind controls the `SignatureMeaning` recorded per decision),
 - `CompletionRule` (`All` | `Any`),
-- `OnRejection` (`ReturnToDraft` | `RestartWorkflow` | `ReturnToStep` |
+- `OnRejection` (`ReturnForRevision` | `RestartWorkflow` | `ReturnToStep` |
   `Terminate`) plus `ReturnToStepOrder` for `ReturnToStep`,
 - `Assignees`: `ApprovalRouteAssignee` children with `AssigneeKind`
   (`Employee` | `Initiator` | `DocumentOwner` | `RevisionOwner`) and an optional
@@ -74,7 +74,7 @@ the one-active-review per-subject invariant is preserved. Reviews are
 polymorphic per ADR-054 (implemented), so step materialization follows
 subjects automatically.
 
-Rejection applies the step's `OnRejection`: `ReturnToDraft` rejects the
+Rejection applies the step's `OnRejection`: `ReturnForRevision` rejects the
 workflow and calls `Revision.Reject()` (→ Draft); `RestartWorkflow` and
 `ReturnToStep` reset the affected steps to `Pending`, activate the target step
 and start a fresh `Review` while the revision stays `InReview`; `Terminate`

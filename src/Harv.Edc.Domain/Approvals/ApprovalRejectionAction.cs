@@ -2,7 +2,7 @@ namespace Harv.Edc.Domain.Approvals;
 
 public enum ApprovalRejectionAction
 {
-    ReturnToDraft,
+    ReturnForRevision,
     RestartWorkflow,
     ReturnToStep,
     Terminate

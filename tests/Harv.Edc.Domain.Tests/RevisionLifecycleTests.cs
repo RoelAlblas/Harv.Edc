@@ -30,18 +30,30 @@ public sealed class RevisionLifecycleTests
     }
 
     [Fact]
-    public void Reject_FromInReview_ReturnsToDraft()
+    public void Reject_FromInReview_MarksRejected()
     {
         var revision = NewRevision();
         revision.StartReview();
 
         revision.Reject();
 
-        Assert.Equal(RevisionStatus.Draft, revision.Status);
+        Assert.Equal(RevisionStatus.Rejected, revision.Status);
         var statusChanged = Assert.IsType<RevisionStatusChanged>(
             revision.DomainEvents.Last(e => e is RevisionStatusChanged));
         Assert.Equal(RevisionStatus.InReview, statusChanged.FromStatus);
-        Assert.Equal(RevisionStatus.Draft, statusChanged.ToStatus);
+        Assert.Equal(RevisionStatus.Rejected, statusChanged.ToStatus);
+    }
+
+    [Fact]
+    public void StartReview_FromRejected_AllowsNewReview()
+    {
+        var revision = NewRevision();
+        revision.StartReview();
+        revision.Reject();
+
+        revision.StartReview();
+
+        Assert.Equal(RevisionStatus.InReview, revision.Status);
     }
 
     [Fact]

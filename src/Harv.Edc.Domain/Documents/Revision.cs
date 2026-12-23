@@ -109,7 +109,7 @@ public sealed class Revision : AggregateRoot
         if (Status != RevisionStatus.InReview)
             throw new DomainException("Cannot reject revision: must be in review.");
 
-        TransitionTo(RevisionStatus.Draft, actorEmployeeId, null);
+        TransitionTo(RevisionStatus.Rejected, actorEmployeeId, null);
     }
 
     public void Release(string reason, Guid? actorEmployeeId = null, DateTimeOffset? effectiveDate = null)
@@ -168,8 +168,8 @@ public sealed class Revision : AggregateRoot
 
     public void Cancel(string reason, Guid? actorEmployeeId = null)
     {
-        if (Status is not (RevisionStatus.Draft or RevisionStatus.InReview))
-            throw new DomainException("Cannot cancel revision: must be in draft or in review.");
+        if (Status is not (RevisionStatus.Draft or RevisionStatus.InReview or RevisionStatus.Rejected))
+            throw new DomainException("Cannot cancel revision: must be in draft, in review or rejected.");
 
         var reasonText = RequiredReason(reason, "cancel");
         TransitionTo(RevisionStatus.Cancelled, actorEmployeeId, reasonText);
@@ -185,7 +185,7 @@ public sealed class Revision : AggregateRoot
 
     private void EnsureDraft()
     {
-        if (Status != RevisionStatus.Draft)
+        if (Status is not (RevisionStatus.Draft or RevisionStatus.Rejected))
             throw new DomainException($"Cannot modify revision in {Status} status.");
     }
 

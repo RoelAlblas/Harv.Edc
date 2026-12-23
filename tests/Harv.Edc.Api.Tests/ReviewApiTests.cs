@@ -187,7 +187,7 @@ public sealed class ReviewApiTests
     }
 
     [Fact]
-    public async Task Reviews_RejectReturnsRevisionToDraftAndAllowsNewReview()
+    public async Task Reviews_RejectMarksRevisionRejectedAndAllowsNewReview()
     {
         using var factory = new ProjectApiFactory();
         using var client = factory.CreateClient();
@@ -202,7 +202,7 @@ public sealed class ReviewApiTests
         var rejected = await decisionResponse.Content.ReadFromJsonAsync<ReviewResult>();
         Assert.NotNull(rejected);
         Assert.Equal("Rejected", rejected.Status);
-        Assert.Equal(RevisionStatus.Draft, await RevisionStatusAsync(factory, fixture.RevisionId));
+        Assert.Equal(RevisionStatus.Rejected, await RevisionStatusAsync(factory, fixture.RevisionId));
 
         await AuthorizeAsync(client, factory, fixture.CoordinatorUser.Id, "reviews.manage");
         var secondReview = await StartReviewAsync(client, fixture);
@@ -267,7 +267,7 @@ public sealed class ReviewApiTests
                     name = "Review",
                     kind = "Review",
                     completionRule = "All",
-                    onRejection = "ReturnToDraft",
+                    onRejection = "ReturnForRevision",
                     returnToStepOrder = (int?)null,
                     assignees = new[] { new { kind = "Employee", employeeId = fixture.Reviewer.Id } }
                 }

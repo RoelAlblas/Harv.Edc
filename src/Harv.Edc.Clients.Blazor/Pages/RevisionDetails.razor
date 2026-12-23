@@ -123,7 +123,7 @@ else
                         {
                             <MudButton Variant="Variant.Outlined" Color="Color.Secondary" Size="Size.Small" Disabled="@_busy" OnClick="@(() => BeginTransition("archive"))">@Language["Archive"]</MudButton>
                         }
-                        @if (_revision.Status == "Draft")
+                        @if (IsDraftLike)
                         {
                             <MudButton Variant="Variant.Outlined" Color="Color.Error" Size="Size.Small" Disabled="@_busy" OnClick="@(() => BeginTransition("cancel"))">@Language["CancelRevision"]</MudButton>
                         }
@@ -154,7 +154,7 @@ else
             {
                 <MudPaper Class="pa-5 mt-5" Elevation="1">
                     <h2 class="administration-title"><MudIcon Icon="@Icons.Material.Filled.FactCheck" Size="Size.Large" aria-hidden="true" /><span>@Language["Reviews"]</span></h2>
-                    @if (_canManageReviews && _revision.Status == "Draft" && _routeOptionsLoaded && !_hasRouteOption)
+                    @if (_canManageReviews && IsDraftLike && _routeOptionsLoaded && !_hasRouteOption)
                     {
                         @if (!_startingReview)
                         {
@@ -314,11 +314,11 @@ else
 
                 <MudPaper Class="pa-5 mt-5" Elevation="1">
                     <h2 class="administration-title"><MudIcon Icon="@Icons.Material.Filled.Route" Size="Size.Large" aria-hidden="true" /><span>@Language["ApprovalWorkflows"]</span></h2>
-                    @if (_workflowRoutesError is not null && _canManageReviews && _revision.Status == "Draft" && !_startingWorkflow)
+                    @if (_workflowRoutesError is not null && _canManageReviews && IsDraftLike && !_startingWorkflow)
                     {
                         <MudAlert Severity="Severity.Error" role="alert" Class="mb-3">@Language[_workflowRoutesError] <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" OnClick="LoadWorkflowRoutesAsync">@Language["Retry"]</MudButton></MudAlert>
                     }
-                    @if (_canManageReviews && _revision.Status == "Draft" && _routeOptionsLoaded && _hasRouteOption && _workflows is not null && !_workflows.Any(workflow => workflow.Status == "InProgress"))
+                    @if (_canManageReviews && IsDraftLike && _routeOptionsLoaded && _hasRouteOption && _workflows is not null && !_workflows.Any(workflow => workflow.Status == "InProgress"))
                     {
                         @if (!_startingWorkflow)
                         {
@@ -609,7 +609,7 @@ else
             }
             _routeOptionsLoaded = false;
             _hasRouteOption = false;
-            if (_canManageReviews && _revision.Status == "Draft")
+            if (_canManageReviews && IsDraftLike)
             {
                 await LoadWorkflowRoutesAsync();
             }
@@ -949,6 +949,8 @@ else
         _workflowRoutes.FirstOrDefault(route => route.Id == id) is { } route
             ? $"{route.Name} ({route.Steps.Count} {Language["Steps"]})"
             : id?.ToString() ?? string.Empty;
+
+    private bool IsDraftLike => _revision?.Status is "Draft" or "Rejected";
 
     private bool CanDecide(ReviewResult review) =>
         _canManageReviews && _myEmployeeId is { } me && review.Status == "InProgress"

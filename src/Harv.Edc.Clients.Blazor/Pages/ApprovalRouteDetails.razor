@@ -72,7 +72,7 @@ else
                                 <MudSelectItem T="string" Value="@("Any")">@Language["CompletionRule_Any"]</MudSelectItem>
                             </MudSelect>
                             <MudSelect T="string" Label="@Language["OnRejection"]" @bind-Value="step.OnRejection" Disabled="@_busy" Dense="true" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter">
-                                <MudSelectItem T="string" Value="@("ReturnToDraft")">@Language["RejectionAction_ReturnToDraft"]</MudSelectItem>
+                                <MudSelectItem T="string" Value="@("ReturnForRevision")">@Language["RejectionAction_ReturnForRevision"]</MudSelectItem>
                                 <MudSelectItem T="string" Value="@("RestartWorkflow")">@Language["RejectionAction_RestartWorkflow"]</MudSelectItem>
                                 <MudSelectItem T="string" Value="@("ReturnToStep")">@Language["RejectionAction_ReturnToStep"]</MudSelectItem>
                                 <MudSelectItem T="string" Value="@("Terminate")">@Language["RejectionAction_Terminate"]</MudSelectItem>
@@ -171,7 +171,7 @@ else
         public string Name = "";
         public string Kind = "Review";
         public string CompletionRule = "All";
-        public string OnRejection = "ReturnToDraft";
+        public string OnRejection = "ReturnForRevision";
         public int ReturnToStepOrder = 1;
         public List<AssigneeEdit> Assignees = [new AssigneeEdit()];
     }

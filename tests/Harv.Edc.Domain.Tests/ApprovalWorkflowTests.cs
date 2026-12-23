@@ -13,7 +13,7 @@ public sealed class ApprovalWorkflowTests
 
     private static ResolvedApprovalStep Step(
         string name = "QA review",
-        ApprovalRejectionAction onRejection = ApprovalRejectionAction.ReturnToDraft,
+        ApprovalRejectionAction onRejection = ApprovalRejectionAction.ReturnForRevision,
         int? returnToStepOrder = null,
         params Guid[] assignees) =>
         new(name, ApprovalStepKind.Review, ApprovalCompletionRule.All, onRejection, returnToStepOrder,
@@ -109,9 +109,9 @@ public sealed class ApprovalWorkflowTests
     }
 
     [Fact]
-    public void AdvanceOnReviewRejected_ReturnToDraftRejectsWorkflow()
+    public void AdvanceOnReviewRejected_ReturnForRevisionRejectsWorkflow()
     {
-        var workflow = NewWorkflow(Step(onRejection: ApprovalRejectionAction.ReturnToDraft));
+        var workflow = NewWorkflow(Step(onRejection: ApprovalRejectionAction.ReturnForRevision));
         var reviewId = Guid.NewGuid();
         workflow.AttachReview(reviewId);
 
