@@ -21,6 +21,7 @@ else
     <div class="administration-page">
         <header class="administration-header"><div><h1 class="administration-title"><MudIcon Icon="@Icons.Material.Filled.ManageAccounts" Size="Size.Large" aria-hidden="true" /><span>@Language["MyAccount"]</span></h1></div></header>
 
+        <div class="account-sections">
         <div class="settings-section">
             <h2>@Language["Appearance"]</h2>
             <MudSwitch T="bool" Value="_darkMode" ValueChanged="SetDarkModeAsync" Color="Color.Primary">@Language["DarkMode"]</MudSwitch>
@@ -40,7 +41,6 @@ else
         }
         else
         {
-            <div class="account-sections">
             @if (_methods is { Password: true })
             {
                 <div class="settings-section">
@@ -113,8 +113,8 @@ else
                     }
                 </div>
             }
-            </div>
         }
+        </div>
     </div>
 }
 
