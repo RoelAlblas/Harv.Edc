@@ -33,7 +33,7 @@ else
         }
         else if (_user is null || _methods is null)
         {
-            <p role="status">@Language["Loading"]</p>
+            <LoadingPanel />
         }
         else if (_methods is not { Password: true })
         {

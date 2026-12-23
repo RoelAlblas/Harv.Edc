@@ -123,7 +123,7 @@ else
                 @if (_saved) { <p role="status">@Language["SettingsSaved"]</p> }
             </form>
         }
-        else if (_busy) { <p role="status">@Language["Loading"]</p> }
+        else if (_busy) { <LoadingPanel /> }
     </div>
 }
 

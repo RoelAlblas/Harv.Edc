@@ -136,7 +136,7 @@ else
                     <PropertyColumn Property="x => x.RevisionCount" Title="@Language["Revisions"]" Sortable="true" />
                     <PropertyColumn Property="x => x.OwnerDisplayName" Title="@Language["Owner"]" Sortable="true" />
                 </Columns>
-                <LoadingContent><span role="status">@Language["Loading"]</span></LoadingContent>
+                <LoadingContent><LoadingPanel Compact="true" /></LoadingContent>
                 <NoRecordsContent>@if (!_loadFailed) { @Language["NoRecords"] }</NoRecordsContent>
                 <PagerContent><MudDataGridPager T="DocumentRow" RowsPerPageString="@Language["RowsPerPage"]" InfoFormat="@Language["PageInfo"]" /></PagerContent>
             </MudDataGrid>

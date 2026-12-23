@@ -98,6 +98,7 @@ public sealed class SiteLanguage(IJSRuntime js)
             ["NotFound"] = ("Not found", "Niet gevonden"),
             ["NotFoundDescription"] = ("Sorry, the content you are looking for does not exist.", "De inhoud die je zoekt bestaat helaas niet."),
             ["Administration"] = ("Administration", "Toegangsbeheer"),
+            ["Menu"] = ("Menu", "Menu"),
             ["AccessManagement"] = ("Access management", "Toegangsbeheer"),
             ["Settings"] = ("Settings", "Instellingen"),
             ["GeneralSettings"] = ("General settings", "Algemene instellingen"),

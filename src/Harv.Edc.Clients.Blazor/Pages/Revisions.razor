@@ -118,7 +118,7 @@ else
                         <CellTemplate>@context.Item.CreatedDate.LocalDateTime.ToString("g")</CellTemplate>
                     </TemplateColumn>
                 </Columns>
-                <LoadingContent><span role="status">@Language["Loading"]</span></LoadingContent>
+                <LoadingContent><LoadingPanel Compact="true" /></LoadingContent>
                 <NoRecordsContent>@Language["NoRecords"]</NoRecordsContent>
                 <PagerContent><MudDataGridPager T="RevisionListRow" RowsPerPageString="@Language["RowsPerPage"]" InfoFormat="@Language["PageInfo"]" /></PagerContent>
             </MudDataGrid>

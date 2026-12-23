@@ -25,10 +25,10 @@ else if (!Session.IsAdministrator)
 else
 {
     <div class="administration-page">
-        <MudButton Href="/admin/users" Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ArrowBack">@Language["BackToUsers"]</MudButton>
+        <MudButton Href="/admin/users" Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ArrowBack" Class="back-button">@Language["BackToUsers"]</MudButton>
         @if (_loading)
         {
-            <span role="status">@Language["Loading"]</span>
+            <LoadingPanel />
         }
         else if (_error is not null)
         {

@@ -1,0 +1,10 @@
+@inject Harv.Edc.Clients.Blazor.Localization.SiteLanguage Language
+
+<div class="loading-panel@(Compact ? " loading-panel-compact" : "")" role="status">
+    <MudProgressCircular Color="Color.Primary" Size="@(Compact ? Size.Small : Size.Medium)" Indeterminate="true" aria-hidden="true" />
+    <span>@Language["Loading"]</span>
+</div>
+
+@code {
+    [Parameter] public bool Compact { get; set; }
+}

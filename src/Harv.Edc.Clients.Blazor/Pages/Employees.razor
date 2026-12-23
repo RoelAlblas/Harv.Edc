@@ -78,7 +78,7 @@ else
                     <PropertyColumn Property="x => x.Name" Title="@Language["Name"]" Sortable="true" />
                     <PropertyColumn Property="x => x.UserDisplayName" Title="@Language["User"]" Sortable="true" />
                 </Columns>
-                <LoadingContent><span role="status">@Language["Loading"]</span></LoadingContent>
+                <LoadingContent><LoadingPanel Compact="true" /></LoadingContent>
                 <NoRecordsContent>@if (!_loadFailed) { @Language["NoRecords"] }</NoRecordsContent>
                 <PagerContent><MudDataGridPager T="EmployeeRow" RowsPerPageString="@Language["RowsPerPage"]" InfoFormat="@Language["PageInfo"]" /></PagerContent>
             </MudDataGrid>

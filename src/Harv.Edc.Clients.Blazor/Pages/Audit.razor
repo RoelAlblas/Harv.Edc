@@ -53,7 +53,7 @@ else
                         </CellTemplate>
                     </TemplateColumn>
                 </Columns>
-                <LoadingContent><span role="status">@Language["Loading"]</span></LoadingContent>
+                <LoadingContent><LoadingPanel Compact="true" /></LoadingContent>
                 <NoRecordsContent>@Language["NoRecords"]</NoRecordsContent>
                 <PagerContent><MudDataGridPager T="AuditRow" RowsPerPageString="@Language["RowsPerPage"]" InfoFormat="@Language["PageInfo"]" /></PagerContent>
             </MudDataGrid>

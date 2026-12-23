@@ -25,10 +25,10 @@ else if (!Session.HasPermission("projects.view"))
 else
 {
     <div class="administration-page">
-        <MudButton Href="/projects" Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ArrowBack">@Language["BackToProjects"]</MudButton>
+        <MudButton Href="/projects" Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ArrowBack" Class="back-button">@Language["BackToProjects"]</MudButton>
         @if (_loading)
         {
-            <span role="status">@Language["Loading"]</span>
+            <LoadingPanel />
         }
         else if (_error is not null)
         {

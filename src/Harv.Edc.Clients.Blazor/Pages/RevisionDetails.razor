@@ -35,10 +35,10 @@ else if (!Session.HasPermission("documents.view"))
 else
 {
     <div class="administration-page">
-        <MudButton Href="/revisions" Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ArrowBack">@Language["BackToRevisions"]</MudButton>
+        <MudButton Href="/revisions" Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ArrowBack" Class="back-button">@Language["BackToRevisions"]</MudButton>
         @if (_loading)
         {
-            <span role="status">@Language["Loading"]</span>
+            <LoadingPanel Compact="true" />
         }
         else if (_error is not null)
         {
@@ -194,7 +194,7 @@ else
                     }
                     else if (_reviews is null)
                     {
-                        <span role="status">@Language["Loading"]</span>
+                        <LoadingPanel Compact="true" />
                     }
                     else if (_reviews.Count == 0)
                     {
@@ -358,7 +358,7 @@ else
                     }
                     else if (_workflows is null)
                     {
-                        <span role="status">@Language["Loading"]</span>
+                        <LoadingPanel Compact="true" />
                     }
                     else if (_workflows.Count == 0)
                     {
@@ -448,7 +448,7 @@ else
                     }
                     else if (_distributions is null)
                     {
-                        <span role="status">@Language["Loading"]</span>
+                        <LoadingPanel Compact="true" />
                     }
                     else if (_distributions.Count == 0)
                     {

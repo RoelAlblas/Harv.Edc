@@ -37,7 +37,13 @@
     }
     else
     {
-    <div class="application-shell">
+    <div class="application-shell@(_navOpen ? " nav-open" : "")">
+        <header class="application-mobilebar">
+            <button type="button" class="application-nav-toggle" aria-label="@Language["Menu"]" aria-expanded="@(_navOpen ? "true" : "false")" @onclick="() => _navOpen = !_navOpen">
+                <MudIcon Icon="@(_navOpen ? Icons.Material.Filled.Close : Icons.Material.Filled.Menu)" aria-hidden="true" />
+            </button>
+            <CompanyBrand />
+        </header>
         <aside class="application-sidebar">
             <div class="application-brand"><CompanyBrand /></div>
             <nav aria-label="@Language["Administration"]">
@@ -79,7 +85,7 @@
         <main class="application-main">
             @if (Setup.IsLoading)
             {
-                <p role="status">@Language["Loading"]</p>
+                <LoadingPanel />
             }
             else
             {
@@ -105,11 +111,20 @@ else
         }
     }
 
+    private bool _navOpen;
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        _navOpen = false;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
     protected override void OnInitialized()
     {
         Session.Changed += OnSessionChanged;
         Language.Changed += OnLanguageChanged;
         Setup.Changed += OnSetupChanged;
+        Navigation.LocationChanged += OnLocationChanged;
     }
 
     protected override async Task OnInitializedAsync()
@@ -134,6 +149,7 @@ else
         Session.Changed -= OnSessionChanged;
         Language.Changed -= OnLanguageChanged;
         Setup.Changed -= OnSetupChanged;
+        Navigation.LocationChanged -= OnLocationChanged;
     }
 
     private async Task SignOut()
