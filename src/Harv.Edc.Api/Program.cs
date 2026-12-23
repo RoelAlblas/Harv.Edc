@@ -77,21 +77,28 @@ builder.Services
         {
             OnTokenValidated = async context =>
             {
-                var services = context.HttpContext.RequestServices;
-                var jti = context.Principal?.FindFirst(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Jti)?.Value;
-                if (jti is not null &&
-                    await services.GetRequiredService<ITokenDenylist>()
-                        .IsRevokedAsync(jti, context.HttpContext.RequestAborted))
+                try
                 {
-                    context.Fail("The token has been revoked.");
-                    return;
-                }
+                    var services = context.HttpContext.RequestServices;
+                    var jti = context.Principal?.FindFirst(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Jti)?.Value;
+                    if (jti is not null &&
+                        await services.GetRequiredService<ITokenDenylist>()
+                            .IsRevokedAsync(jti, context.HttpContext.RequestAborted))
+                    {
+                        context.Fail("The token has been revoked.");
+                        return;
+                    }
 
-                if (context.Principal is null ||
-                    !AuthorizationPolicies.TryGetUserId(context.Principal, out var userId) ||
-                    !await services.GetRequiredService<EdcDbContext>().Users
-                        .AnyAsync(user => user.Id == userId && user.IsActive, context.HttpContext.RequestAborted))
-                    context.Fail("The user is no longer active.");
+                    if (context.Principal is null ||
+                        !AuthorizationPolicies.TryGetUserId(context.Principal, out var userId) ||
+                        !await services.GetRequiredService<EdcDbContext>().Users
+                            .AnyAsync(user => user.Id == userId && user.IsActive, context.HttpContext.RequestAborted))
+                        context.Fail("The user is no longer active.");
+                }
+                catch (OperationCanceledException) when (context.HttpContext.RequestAborted.IsCancellationRequested)
+                {
+                    context.NoResult();
+                }
             }
         };
     });

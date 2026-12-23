@@ -70,7 +70,7 @@ else
                             <div class="administration-row-actions">
                                 <MudIconButton Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" Color="Color.Primary" Href="@($"/employees/{context.Item.Id}")" aria-label="@($"{Language["ViewDetails"]}: {context.Item.Name}")" />
                                 <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" Disabled="@_busy" aria-label="@($"{Language["Edit"]}: {context.Item.Name}")" OnClick="@(() => BeginEdit(context.Item))" />
-                                <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Size="Size.Small" Color="Color.Error" Disabled="@_busy" aria-label="@($"{Language["Delete"]}: {context.Item.Name}")" OnClick="@(() => DeleteAsync(context.Item))" />
+                                <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Size="Size.Small" Color="Color.Primary" Disabled="@_busy" aria-label="@($"{Language["Delete"]}: {context.Item.Name}")" OnClick="@(() => DeleteAsync(context.Item))" />
                             </div>
                         </CellTemplate>
                     </TemplateColumn>

@@ -7,11 +7,13 @@ using Harv.Edc.Contracts.Settings;
 namespace Harv.Edc.Application.Settings;
 
 public sealed record UpdateSiteSettingsInput(string? CompanyName, string? FaviconUrl, string? LoginBackgroundUrl, string? DefaultLanguage,
-    string? ThemeText, string? ThemePanel, string? ThemeAccent, string? ThemeSurface, string? ThemeSurfaceText)
+    string? ThemeText, string? ThemePanel, string? ThemeAccent, string? ThemeSurface, string? ThemePage,
+    string? ThemeDarkText, string? ThemeDarkPanel, string? ThemeDarkAccent, string? ThemeDarkSurface, string? ThemeDarkPage)
     : IRequest<Result<UpdateSiteSettingsResult>>;
 
 public sealed record UpdateSiteSettingsResult(string CompanyName, string FaviconUrl, string LoginBackgroundUrl, string DefaultLanguage,
-    string ThemeText, string ThemePanel, string ThemeAccent, string ThemeSurface, string ThemeSurfaceText);
+    string ThemeText, string ThemePanel, string ThemeAccent, string ThemeSurface, string ThemePage,
+    string ThemeDarkText, string ThemeDarkPanel, string ThemeDarkAccent, string ThemeDarkSurface, string ThemeDarkPage);
 
 public sealed class UpdateSiteSettingsValidator : AbstractValidator<UpdateSiteSettingsInput>
 {
@@ -29,7 +31,12 @@ public sealed class UpdateSiteSettingsValidator : AbstractValidator<UpdateSiteSe
         RuleFor(input => input.ThemePanel).Must(IsValidHexColor).WithMessage("Theme color must be a valid hex color or rgba value.");
         RuleFor(input => input.ThemeAccent).Must(IsValidHexColor).WithMessage("Theme color must be a valid hex color or rgba value.");
         RuleFor(input => input.ThemeSurface).Must(IsValidHexColor).WithMessage("Theme color must be a valid hex color or rgba value.");
-        RuleFor(input => input.ThemeSurfaceText).Must(IsValidHexColor).WithMessage("Theme color must be a valid hex color or rgba value.");
+        RuleFor(input => input.ThemePage).Must(IsValidHexColor).WithMessage("Theme color must be a valid hex color or rgba value.");
+        RuleFor(input => input.ThemeDarkText).Must(IsValidHexColor).WithMessage("Theme color must be a valid hex color or rgba value.");
+        RuleFor(input => input.ThemeDarkPanel).Must(IsValidHexColor).WithMessage("Theme color must be a valid hex color or rgba value.");
+        RuleFor(input => input.ThemeDarkAccent).Must(IsValidHexColor).WithMessage("Theme color must be a valid hex color or rgba value.");
+        RuleFor(input => input.ThemeDarkSurface).Must(IsValidHexColor).WithMessage("Theme color must be a valid hex color or rgba value.");
+        RuleFor(input => input.ThemeDarkPage).Must(IsValidHexColor).WithMessage("Theme color must be a valid hex color or rgba value.");
     }
 
     private static bool IsImageUrl(string? value) => string.IsNullOrEmpty(value) ||
@@ -57,7 +64,12 @@ public sealed class UpdateSiteSettingsHandler(ISettingsStore settings, IValidato
                 input.ThemePanel ?? await settings.GetAsync(SettingKeys.ThemePanel, cancellationToken) ?? ThemeDefaults.Panel,
                 input.ThemeAccent ?? await settings.GetAsync(SettingKeys.ThemeAccent, cancellationToken) ?? ThemeDefaults.Accent,
                 input.ThemeSurface ?? await settings.GetAsync(SettingKeys.ThemeSurface, cancellationToken) ?? ThemeDefaults.Surface,
-                input.ThemeSurfaceText ?? await settings.GetAsync(SettingKeys.ThemeSurfaceText, cancellationToken) ?? ThemeDefaults.SurfaceText);
+                input.ThemePage ?? await settings.GetAsync(SettingKeys.ThemePage, cancellationToken) ?? ThemeDefaults.Page,
+                input.ThemeDarkText ?? await settings.GetAsync(SettingKeys.ThemeDarkText, cancellationToken) ?? ThemeDefaults.DarkText,
+                input.ThemeDarkPanel ?? await settings.GetAsync(SettingKeys.ThemeDarkPanel, cancellationToken) ?? ThemeDefaults.DarkPanel,
+                input.ThemeDarkAccent ?? await settings.GetAsync(SettingKeys.ThemeDarkAccent, cancellationToken) ?? ThemeDefaults.DarkAccent,
+                input.ThemeDarkSurface ?? await settings.GetAsync(SettingKeys.ThemeDarkSurface, cancellationToken) ?? ThemeDefaults.DarkSurface,
+                input.ThemeDarkPage ?? await settings.GetAsync(SettingKeys.ThemeDarkPage, cancellationToken) ?? ThemeDefaults.DarkPage);
 
             var values = new Dictionary<string, string>
             {
@@ -69,7 +81,12 @@ public sealed class UpdateSiteSettingsHandler(ISettingsStore settings, IValidato
                 [SettingKeys.ThemePanel] = result.ThemePanel,
                 [SettingKeys.ThemeAccent] = result.ThemeAccent,
                 [SettingKeys.ThemeSurface] = result.ThemeSurface,
-                [SettingKeys.ThemeSurfaceText] = result.ThemeSurfaceText
+                [SettingKeys.ThemePage] = result.ThemePage,
+                [SettingKeys.ThemeDarkText] = result.ThemeDarkText,
+                [SettingKeys.ThemeDarkPanel] = result.ThemeDarkPanel,
+                [SettingKeys.ThemeDarkAccent] = result.ThemeDarkAccent,
+                [SettingKeys.ThemeDarkSurface] = result.ThemeDarkSurface,
+                [SettingKeys.ThemeDarkPage] = result.ThemeDarkPage
             };
             await settings.SetManyAsync(values, cancellationToken);
             return Result<UpdateSiteSettingsResult>.Ok(result);

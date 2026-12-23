@@ -30,7 +30,8 @@ public sealed class WhiteLabelTests
         Assert.Equal("#ffffff", json.RootElement.GetProperty("themeText").GetString());
         Assert.Equal("#001429", json.RootElement.GetProperty("themePanel").GetString());
         Assert.Equal("#ffffff", json.RootElement.GetProperty("themeSurface").GetString());
-        Assert.Equal(9, json.RootElement.EnumerateObject().Count());
+        Assert.Equal("#050d1a", json.RootElement.GetProperty("themeDarkPanel").GetString());
+        Assert.Equal(14, json.RootElement.EnumerateObject().Count());
     }
 
     [Fact]

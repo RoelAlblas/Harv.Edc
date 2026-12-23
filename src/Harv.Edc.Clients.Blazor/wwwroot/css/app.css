@@ -1,3 +1,54 @@
+:root {
+    --app-background: var(--theme-page, #e7edf5);
+    --app-text: var(--theme-surface-text, #17314b);
+    --app-accent: #075c92;
+    --app-main-background: var(--theme-page, #ffffff);
+    --app-main-border: color-mix(in srgb, var(--theme-surface-text, #17314b) 14%, transparent);
+}
+
+:root[data-theme='dark'] {
+    --app-background: var(--theme-page, #060d17);
+    --app-text: var(--theme-surface-text, #e6eefc);
+    --app-accent: #5ca4f2;
+    --app-main-background: var(--theme-page, #0b1826);
+}
+
+html:root {
+    --mud-palette-primary: var(--theme-accent, var(--app-accent, #075c92));
+    --mud-palette-primary-text: var(--theme-on-accent, #fff);
+    --mud-palette-primary-hover: color-mix(in srgb, var(--theme-accent, var(--app-accent, #075c92)) 80%, #fff);
+    --mud-palette-primary-lighten: color-mix(in srgb, var(--theme-accent, var(--app-accent, #075c92)) 25%, transparent);
+    --mud-palette-primary-darken: color-mix(in srgb, var(--theme-accent, var(--app-accent, #075c92)) 80%, #000);
+    --mud-palette-secondary: var(--theme-accent, var(--app-accent, #075c92));
+    --mud-palette-secondary-text: var(--theme-on-accent, #fff);
+    --mud-palette-secondary-hover: color-mix(in srgb, var(--theme-accent, var(--app-accent, #075c92)) 80%, #fff);
+    --mud-palette-secondary-lighten: color-mix(in srgb, var(--theme-accent, var(--app-accent, #075c92)) 25%, transparent);
+    --mud-palette-secondary-darken: color-mix(in srgb, var(--theme-accent, var(--app-accent, #075c92)) 80%, #000);
+    --mud-palette-surface: var(--theme-surface, #fff);
+    --mud-palette-background: var(--app-main-background, #fff);
+    --mud-palette-drawer-background: var(--theme-panel, #002547);
+    --mud-palette-drawer-text: var(--theme-text, #fff);
+    --mud-palette-drawer-icon: var(--theme-text, #fff);
+    --mud-palette-appbar-background: var(--theme-panel, #002547);
+    --mud-palette-appbar-text: var(--theme-text, #fff);
+    --mud-palette-text-primary: var(--theme-surface-text, var(--app-text, #17314b));
+    --mud-palette-text-secondary: var(--theme-surface-text, var(--app-text, #17314b));
+    --mud-palette-text-disabled: color-mix(in srgb, var(--theme-surface-text, #17314b) 45%, transparent);
+    --mud-palette-action-default: var(--theme-surface-text, var(--app-text, #17314b));
+    --mud-palette-action-disabled: color-mix(in srgb, var(--theme-surface-text, #17314b) 40%, transparent);
+    --mud-palette-action-disabled-background: color-mix(in srgb, var(--theme-surface-text, #17314b) 12%, transparent);
+    --mud-palette-lines-default: var(--app-main-border, rgba(16, 42, 67, .12));
+    --mud-palette-lines-inputs: var(--theme-accent, #53677c);
+    --mud-palette-divider: var(--app-main-border, rgba(16, 42, 67, .12));
+    --mud-palette-table-lines: var(--app-main-border, rgba(16, 42, 67, .12));
+    --mud-palette-table-hover: color-mix(in srgb, var(--theme-surface-text, #000) 8%, transparent);
+    --mud-palette-table-striped: color-mix(in srgb, var(--theme-surface-text, #000) 4%, transparent);
+    --mud-palette-background-gray: var(--app-background, #e7edf5);
+    --mud-palette-skeleton: color-mix(in srgb, var(--theme-surface-text, #000) 20%, transparent);
+    --mud-theme-on-surface: var(--theme-surface-text, var(--app-text, #17314b));
+    --mud-theme-default-hover: color-mix(in srgb, var(--theme-surface-text, #000) 8%, transparent);
+}
+
 html, body {
     margin: 0;
     min-height: 100%;
@@ -250,9 +301,9 @@ h1:focus, h1:focus-visible {
     height: 1rem;
 }
 
-.application-shell { --mud-palette-primary: var(--theme-accent, var(--app-accent, #075c92)); --mud-palette-primary-text: var(--theme-on-accent, #fff); min-height: 100vh; display: flex; background: var(--app-background, #e7edf5); color: var(--theme-page-text, var(--app-text, #17314b)); font-family: system-ui, sans-serif; }
+.application-shell { min-height: 100vh; display: flex; background: var(--app-background, #e7edf5); color: var(--theme-page-text, var(--app-text, #17314b)); font-family: system-ui, sans-serif; }
 .application-sidebar { width: 16rem; flex-shrink: 0; box-sizing: border-box; padding: 1.5rem .75rem; background: var(--theme-panel, #002547); color: var(--theme-text, #fff); display: flex; flex-direction: column; }
-.application-brand { text-align: center; padding: 0 .5rem 1.5rem; border-bottom: 1px solid rgba(255,255,255,.2); }
+.application-brand { text-align: center; padding: 0 .5rem 1.5rem; border-bottom: 1px solid color-mix(in srgb, var(--theme-text, #fff) 20%, transparent); }
 .application-brand .company-logo { max-height: 3.5rem; }
 .application-sidebar nav { display: grid; align-content: start; gap: .35rem; padding: 1.25rem 0; }
 .application-sidebar nav a { display: flex; align-items: center; gap: .75rem; min-height: 2.9rem; box-sizing: border-box; color: inherit; text-decoration: none; padding: .65rem .85rem; border-radius: .55rem; transition: background-color .16s ease, color .16s ease; }
@@ -263,7 +314,7 @@ h1:focus, h1:focus-visible {
 .application-sidebar .nav-group summary::before { content: ""; width: .45rem; height: .45rem; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .16s ease; }
 .application-sidebar .nav-group[open] summary::before { transform: rotate(45deg) translate(-.08rem, -.08rem); }
 .application-sidebar .nav-group[open] > a { margin: .15rem 0 0 .65rem; padding-left: 1rem; }
-.application-sidebar nav a:hover, .application-sidebar .nav-group summary:hover { background: rgba(255,255,255,.1); }
+.application-sidebar nav a:hover, .application-sidebar .nav-group summary:hover { background: color-mix(in srgb, var(--theme-text, #fff) 10%, transparent); }
 .application-sidebar nav a.active { background: color-mix(in srgb, var(--theme-accent, #075c92) 100%, transparent); color: var(--theme-on-accent, #fff); box-shadow: inset 3px 0 0 var(--theme-accent, #5cccf2); }
 .application-sidebar a:focus-visible, .application-sidebar summary:focus-visible, .application-signout:focus-visible { outline: 3px solid var(--theme-accent, #7ce8ff); outline-offset: 2px; }
 .application-sidebar-footer { margin-top: auto; display: grid; gap: .5rem; }
@@ -374,7 +425,7 @@ h1:focus, h1:focus-visible {
 }
 
 code {
-    color: #c02d76;
+    color: var(--theme-page-accent, #c02d76);
 }
 
 .form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
@@ -384,6 +435,32 @@ code {
 
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
     text-align: start;
+}
+
+.theme-mode-tabs {
+    display: flex;
+    gap: .25rem;
+    border-bottom: 1px solid var(--app-main-border, rgba(16, 42, 67, .12));
+}
+
+.theme-mode-tab {
+    padding: .5rem 1rem;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--theme-surface-text, #17314b);
+    font: inherit;
+    cursor: pointer;
+}
+
+.theme-mode-tab[aria-selected="true"] {
+    border-bottom-color: var(--theme-accent, var(--app-accent, #075c92));
+    font-weight: 600;
+}
+
+.theme-mode-tab:disabled {
+    cursor: default;
+    opacity: .6;
 }
 
 .theme-colors-grid {

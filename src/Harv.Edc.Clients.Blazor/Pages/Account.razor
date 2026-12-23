@@ -21,6 +21,11 @@ else
     <div class="administration-page">
         <header class="administration-header"><div><h1 class="administration-title"><MudIcon Icon="@Icons.Material.Filled.ManageAccounts" Size="Size.Large" aria-hidden="true" /><span>@Language["MyAccount"]</span></h1></div></header>
 
+        <div class="settings-section">
+            <h2>@Language["Appearance"]</h2>
+            <MudSwitch T="bool" Value="_darkMode" ValueChanged="SetDarkModeAsync" Color="Color.Primary">@Language["DarkMode"]</MudSwitch>
+        </div>
+
         @if (_loadError is not null)
         {
             <div role="alert" class="login-error">@Language[_loadError] <button type="button" class="app-button app-button-secondary" @onclick="LoadAsync">@Language["Retry"]</button></div>
@@ -121,7 +126,7 @@ else
     private ElementReference _qrElement;
     private string? _currentPassword, _newPassword, _confirmPassword, _totpCode, _twoFactorPassword;
     private string? _passwordError, _twoFactorError, _loadError;
-    private bool _busy, _passwordSaved, _renderQr;
+    private bool _busy, _passwordSaved, _renderQr, _darkMode;
 
     protected override void OnInitialized()
     {
@@ -163,6 +168,15 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (firstRender)
+        {
+            try
+            {
+                _darkMode = await JS.InvokeAsync<string>("harvBranding.getThemeMode") == "dark";
+            }
+            catch (JSException) { }
+            StateHasChanged();
+        }
         if (_renderQr && _setup is not null)
         {
             _renderQr = false;
@@ -283,6 +297,13 @@ else
             _twoFactorError = "AdministrationError";
         }
         finally { _busy = false; }
+    }
+
+    private async Task SetDarkModeAsync(bool value)
+    {
+        _darkMode = value;
+        try { await JS.InvokeVoidAsync("harvBranding.setThemeMode", value ? "dark" : "light"); }
+        catch (JSException) { }
     }
 
     private void CancelSetup() { _setup = null; _totpCode = null; }

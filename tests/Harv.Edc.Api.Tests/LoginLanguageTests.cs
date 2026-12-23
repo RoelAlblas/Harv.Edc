@@ -135,7 +135,7 @@ public sealed class LoginLanguageTests : BunitContext, IAsyncLifetime
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             if (request.RequestUri!.AbsolutePath == "/api/branding")
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { companyName = "Example", themeText = "#123456", themePanel = "#abcdef", themeAccent = "#111111", themeSurface = "#654321", themeSurfaceText = "#222222" }) });
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { companyName = "Example", themeText = "#123456", themePanel = "#abcdef", themeAccent = "#111111", themeSurface = "#654321", themePage = "#222222" }) });
             if (request.RequestUri.AbsolutePath == "/api/auth/login-link")
             {
                 RequestLanguage = request.Headers.AcceptLanguage.ToString();

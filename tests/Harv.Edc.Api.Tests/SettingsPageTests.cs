@@ -51,15 +51,13 @@ public sealed class SettingsPageTests : BunitContext, IAsyncLifetime
         Assert.Equal("Instellingen", page.Find("h1").TextContent);
         Assert.Equal("Bedrijfsnaam", page.Find("label[for='company-name']").TextContent);
         Assert.Null(page.Find("#company-name").GetAttribute("aria-describedby"));
-        Assert.Equal("Opslaan", page.Find("form button[type='submit']").TextContent.Trim());
-        Assert.Contains("app-button-primary", page.Find("form button[type='submit']").ClassName);
+        Assert.Empty(page.FindAll("form button[type='submit']"));
         Assert.Contains("app-button-inverse", layout.Find(".application-signout").ClassName);
         page.Find("#company-name").Change("New name");
         page.Find("#favicon-url").Change("https://example.test/icon.png");
         page.Find("#background-url").Change("https://example.test/background.jpg");
         page.Find("#default-language").Change("nl");
         page.Find("#theme-panel").Change("#123456");
-        page.Find("form").Submit();
         page.WaitForAssertion(() => Assert.Equal("New name", _branding.CompanyName));
         layout.WaitForAssertion(() => Assert.Equal("New name", layout.Find(".company-name").TextContent));
         Assert.Equal("Instellingen opgeslagen.", page.Find("[role='status']").TextContent);
@@ -68,7 +66,7 @@ public sealed class SettingsPageTests : BunitContext, IAsyncLifetime
         Assert.Equal("https://example.test/background.jpg", _branding.LoginBackgroundUrl);
         Assert.Equal("nl", _branding.DefaultLanguage);
         Assert.Contains(JSInterop.Invocations, call => call.Identifier == "harvBranding.apply" && Equals(call.Arguments[0], _branding.FaviconUrl) && Equals(call.Arguments[1], _branding.LoginBackgroundUrl));
-        var themeCall = Assert.Single(JSInterop.Invocations, call => call.Identifier == "harvBranding.applyThemeColors");
+        var themeCall = JSInterop.Invocations.Last(call => call.Identifier == "harvBranding.applyThemeColors");
         using var colors = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(themeCall.Arguments[0]));
         Assert.Equal("#123456", colors.RootElement.GetProperty("panel").GetString());
     }
@@ -77,18 +75,17 @@ public sealed class SettingsPageTests : BunitContext, IAsyncLifetime
     public void ResetTheme_UsesStylesheetDefaultsAndSavesImmediately()
     {
         var defaults = new[] { "#010101", "#020202", "#030303", "#040404", "#050505" };
-        JSInterop.Setup<string[]>("harvBranding.getDefaultThemeColors").SetResult(defaults);
+        JSInterop.Setup<string[]>("harvBranding.getDefaultThemeColors", _ => true).SetResult(defaults);
         _session.SignIn(AdministrationTestTokens.Create("admin"), 60);
         var page = Render<Settings>();
         page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("form")));
         page.Find("#company-name").Change("Unchanged company");
-        var actions = page.Find(".settings-actions");
-        Assert.Equal(new[] { "submit" }, actions.QuerySelectorAll("button").Select(button => button.GetAttribute("type")));
+        Assert.Empty(page.FindAll("form button[type='submit']"));
         Assert.Empty(page.FindAll("#reset-theme-hint"));
         page.Find("button.app-button-secondary").Click();
         page.WaitForAssertion(() => Assert.Equal(_language["SettingsSaved"], page.Find("[role='status']").TextContent));
-        var fields = new[] { "theme-text", "theme-panel", "theme-accent", "theme-surface", "theme-surface-text" };
-        var properties = new[] { "themeText", "themePanel", "themeAccent", "themeSurface", "themeSurfaceText" };
+        var fields = new[] { "theme-text", "theme-panel", "theme-accent", "theme-surface", "theme-page" };
+        var properties = new[] { "themeText", "themePanel", "themeAccent", "themeSurface", "themePage" };
         for (var index = 0; index < fields.Length; index++)
         {
             Assert.Equal(defaults[index], page.Find($"#{fields[index]}").GetAttribute("value"));
@@ -102,7 +99,7 @@ public sealed class SettingsPageTests : BunitContext, IAsyncLifetime
     [Fact]
     public void ResetTheme_InvalidFormDoesNotSave()
     {
-        JSInterop.Setup<string[]>("harvBranding.getDefaultThemeColors").SetResult(Enumerable.Repeat("#123456", 5).ToArray());
+        JSInterop.Setup<string[]>("harvBranding.getDefaultThemeColors", _ => true).SetResult(Enumerable.Repeat("#123456", 5).ToArray());
         _session.SignIn(AdministrationTestTokens.Create("admin"), 60);
         var page = Render<Settings>();
         page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("form")));
@@ -115,7 +112,7 @@ public sealed class SettingsPageTests : BunitContext, IAsyncLifetime
     [Fact]
     public void ResetTheme_SaveFailureIsAnnounced()
     {
-        JSInterop.Setup<string[]>("harvBranding.getDefaultThemeColors").SetResult(Enumerable.Repeat("#123456", 5).ToArray());
+        JSInterop.Setup<string[]>("harvBranding.getDefaultThemeColors", _ => true).SetResult(Enumerable.Repeat("#123456", 5).ToArray());
         _transport.PutStatus = HttpStatusCode.Forbidden;
         _session.SignIn(AdministrationTestTokens.Create("admin"), 60);
         var page = Render<Settings>();
@@ -129,15 +126,59 @@ public sealed class SettingsPageTests : BunitContext, IAsyncLifetime
     [Fact]
     public void ResetTheme_InvalidDefaultsAreReportedWithoutChangingFields()
     {
-        JSInterop.Setup<string[]>("harvBranding.getDefaultThemeColors").SetResult(["invalid"]);
+        JSInterop.Setup<string[]>("harvBranding.getDefaultThemeColors", _ => true).SetResult(["invalid"]);
         _session.SignIn(AdministrationTestTokens.Create("admin"), 60);
         var page = Render<Settings>();
         page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("form")));
         page.Find("#theme-panel").Change("#123456");
         page.Find("button.app-button-secondary").Click();
-        page.WaitForAssertion(() => Assert.Contains("original theme colors could not be loaded", page.Find("[role='alert']").TextContent));
+        page.WaitForAssertion(() => Assert.Contains(_language["ResetThemeFailed"], page.Find("[role='alert']").TextContent));
         Assert.Equal("#123456", page.Find("#theme-panel").GetAttribute("value"));
-        Assert.Null(_transport.SavedName);
+        Assert.Equal("#123456", _transport.SavedSettings!["themePanel"]);
+    }
+
+    [Fact]
+    public void DarkThemeTab_SwitchesFieldsAndSavesDarkColors()
+    {
+        _session.SignIn(AdministrationTestTokens.Create("admin"), 60);
+        var page = Render<Settings>();
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("form")));
+        Assert.NotEmpty(page.FindAll("#theme-panel"));
+        Assert.Empty(page.FindAll("#theme-dark-panel"));
+
+        page.Find("#theme-tab-dark").Click();
+        Assert.Equal("true", page.Find("#theme-tab-dark").GetAttribute("aria-selected"));
+        Assert.Empty(page.FindAll("#theme-panel"));
+        var fields = new[] { "theme-dark-text", "theme-dark-panel", "theme-dark-accent", "theme-dark-surface", "theme-dark-page" };
+        foreach (var field in fields)
+            Assert.NotEmpty(page.FindAll($"#{field}"));
+        page.Find("#theme-dark-panel").Change("#123456");
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("[role='status']")));
+        Assert.Equal("#123456", _transport.SavedSettings!["themeDarkPanel"]);
+        var themeCall = JSInterop.Invocations.Last(call => call.Identifier == "harvBranding.applyThemeColors");
+        using var colors = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(themeCall.Arguments[0]));
+        Assert.Equal("#123456", colors.RootElement.GetProperty("dark").GetProperty("panel").GetString());
+    }
+
+    [Fact]
+    public void DarkThemeReset_UsesDarkStylesheetDefaults()
+    {
+        var defaults = new[] { "#0a0a0a", "#0b0b0b", "#0c0c0c", "#0d0d0d", "#0e0e0e" };
+        JSInterop.Setup<string[]>("harvBranding.getDefaultThemeColors", _ => true).SetResult(defaults);
+        _session.SignIn(AdministrationTestTokens.Create("admin"), 60);
+        var page = Render<Settings>();
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("form")));
+        page.Find("#theme-tab-dark").Click();
+        page.Find("button.app-button-secondary").Click();
+        page.WaitForAssertion(() => Assert.Equal(_language["SettingsSaved"], page.Find("[role='status']").TextContent));
+        Assert.Equal("dark", JSInterop.Invocations.Single(call => call.Identifier == "harvBranding.getDefaultThemeColors").Arguments[0]);
+        var fields = new[] { "theme-dark-text", "theme-dark-panel", "theme-dark-accent", "theme-dark-surface", "theme-dark-page" };
+        var properties = new[] { "themeDarkText", "themeDarkPanel", "themeDarkAccent", "themeDarkSurface", "themeDarkPage" };
+        for (var index = 0; index < fields.Length; index++)
+        {
+            Assert.Equal(defaults[index], page.Find($"#{fields[index]}").GetAttribute("value"));
+            Assert.Equal(defaults[index], _transport.SavedSettings![properties[index]]);
+        }
     }
 
     [Theory]
@@ -184,8 +225,7 @@ public sealed class SettingsPageTests : BunitContext, IAsyncLifetime
         var page = Render<Settings>();
         page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("form")));
         page.Find("#company-name").Change(" ");
-        page.Find("form").Submit();
-        Assert.Contains("Enter a company name", page.Find("[role='alert']").TextContent);
+        page.WaitForAssertion(() => Assert.Contains("Enter a company name", page.Find("[role='alert']").TextContent));
         Assert.Equal("true", page.Find("#company-name").GetAttribute("aria-invalid"));
         Assert.Equal("company-name-error", page.Find("#company-name").GetAttribute("aria-describedby"));
         Assert.Null(_transport.SavedName);
@@ -199,7 +239,7 @@ public sealed class SettingsPageTests : BunitContext, IAsyncLifetime
         page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("form")));
         page.Find("#favicon-url").Change("http://example.test/icon.png");
         page.Find("#background-url").Change("https://user@example.test/image.jpg");
-        page.Find("form").Submit();
+        page.WaitForAssertion(() => Assert.Equal("true", page.Find("#background-url").GetAttribute("aria-invalid")));
         Assert.Equal("true", page.Find("#favicon-url").GetAttribute("aria-invalid"));
         Assert.Equal("true", page.Find("#background-url").GetAttribute("aria-invalid"));
         Assert.Contains("favicon-url-hint favicon-error", page.Find("#favicon-url").GetAttribute("aria-describedby"));
@@ -232,7 +272,6 @@ public sealed class SettingsPageTests : BunitContext, IAsyncLifetime
         var page = Render<Settings>();
         page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("form")));
         page.Find("#company-name").Change("New name");
-        page.Find("form").Submit();
         page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("[role='alert']")));
         Assert.Equal("Old name", _branding.CompanyName);
         Assert.Empty(page.FindAll("[role='status']"));

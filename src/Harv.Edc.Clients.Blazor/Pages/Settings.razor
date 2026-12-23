@@ -36,16 +36,16 @@ else
                 <div class="settings-section">
                 <h2 id="settings-heading">@Language["GeneralSettings"]</h2>
                 <label for="company-name">@Language["CompanyName"]</label>
-                <input id="company-name" @bind="_name" maxlength="100" required aria-required="true" aria-invalid="@(_validationError is null ? "false" : "true")" aria-describedby="@(_validationError is null ? null : "company-name-error")" disabled="@_busy" />
+                <input id="company-name" @bind="_name" @bind:after="SaveAsync" maxlength="100" required aria-required="true" aria-invalid="@(_validationError is null ? "false" : "true")" aria-describedby="@(_validationError is null ? null : "company-name-error")" disabled="@_busy" />
                 @if (_validationError is not null) { <p id="company-name-error" role="alert">@Language[_validationError]</p> }
                 <div class="field-label"><label for="favicon-url">@Language["FaviconUrl"]</label><FieldHelp Id="favicon-url-hint" Label="@string.Format(Language["FieldHelpLabel"], Language["FaviconUrl"])" Text="@Language["ImageUrlHint"]" /></div>
-                <input id="favicon-url" type="url" @bind="_faviconUrl" maxlength="2048" aria-describedby="favicon-url-hint @(_faviconError ? "favicon-error" : null)" aria-invalid="@(_faviconError ? "true" : "false")" disabled="@_busy" />
+                <input id="favicon-url" type="url" @bind="_faviconUrl" @bind:after="SaveAsync" maxlength="2048" aria-describedby="favicon-url-hint @(_faviconError ? "favicon-error" : null)" aria-invalid="@(_faviconError ? "true" : "false")" disabled="@_busy" />
                 @if (_faviconError) { <p id="favicon-error" role="alert">@Language["ImageUrlInvalid"]</p> }
                 <div class="field-label"><label for="background-url">@Language["LoginBackgroundUrl"]</label><FieldHelp Id="background-url-hint" Label="@string.Format(Language["FieldHelpLabel"], Language["LoginBackgroundUrl"])" Text="@Language["ImageUrlHint"]" /></div>
-                <input id="background-url" type="url" @bind="_backgroundUrl" maxlength="2048" aria-describedby="background-url-hint @(_backgroundError ? "background-error" : null)" aria-invalid="@(_backgroundError ? "true" : "false")" disabled="@_busy" />
+                <input id="background-url" type="url" @bind="_backgroundUrl" @bind:after="SaveAsync" maxlength="2048" aria-describedby="background-url-hint @(_backgroundError ? "background-error" : null)" aria-invalid="@(_backgroundError ? "true" : "false")" disabled="@_busy" />
                 @if (_backgroundError) { <p id="background-error" role="alert">@Language["ImageUrlInvalid"]</p> }
                 <label for="default-language">@Language["DefaultLanguage"]</label>
-                <select id="default-language" @bind="_defaultLanguage" disabled="@_busy">
+                <select id="default-language" @bind="_defaultLanguage" @bind:after="SaveAsync" disabled="@_busy">
                     <option value="">@Language["BrowserLanguage"]</option>
                     <option value="en">English</option>
                     <option value="nl">Nederlands</option>
@@ -53,40 +53,72 @@ else
                 </div>
                 <div class="settings-section">
                 <h2>@Language["ThemeSettings"]</h2>
-                <div class="theme-colors-grid">
-                    <div class="color-input-group">
-                        <label for="theme-text">@Language["ThemeText"]</label>
-                        <input id="theme-text" type="color" @bind="_themeText" disabled="@_busy" />
-                    </div>
-                    <div class="color-input-group">
-                        <label for="theme-panel">@Language["ThemePanel"]</label>
-                        <input id="theme-panel" type="color" @bind="_themePanel" disabled="@_busy" />
-                    </div>
-                    <div class="color-input-group">
-                        <label for="theme-accent">@Language["ThemeAccent"]</label>
-                        <input id="theme-accent" type="color" @bind="_themeAccent" disabled="@_busy" />
-                    </div>
-                    <div class="color-input-group">
-                        <label for="theme-surface">@Language["ThemeSurface"]</label>
-                        <input id="theme-surface" type="color" @bind="_themeSurface" disabled="@_busy" />
-                    </div>
-                    <div class="color-input-group">
-                        <label for="theme-surface-text">@Language["ThemeSurfaceText"]</label>
-                        <input id="theme-surface-text" type="color" @bind="_themeSurfaceText" disabled="@_busy" />
-                    </div>
+                <div class="theme-mode-tabs" role="tablist">
+                    <button type="button" role="tab" id="theme-tab-light" class="theme-mode-tab" aria-selected="@(_themeTab == "light" ? "true" : "false")" aria-controls="theme-panel-light" @onclick='() => SetThemeTab("light")' disabled="@_busy">@Language["ThemeModeLight"]</button>
+                    <button type="button" role="tab" id="theme-tab-dark" class="theme-mode-tab" aria-selected="@(_themeTab == "dark" ? "true" : "false")" aria-controls="theme-panel-dark" @onclick='() => SetThemeTab("dark")' disabled="@_busy">@Language["ThemeModeDark"]</button>
                 </div>
-                <div>
-                    <button type="button" class="app-button app-button-secondary" @onclick="ResetThemeAsync" disabled="@_busy">@Language["ResetTheme"]</button>
-                </div>
+                @if (_themeTab == "light")
+                {
+                    <div class="theme-colors-grid" role="tabpanel" id="theme-panel-light" aria-labelledby="theme-tab-light">
+                        <div class="color-input-group">
+                            <label for="theme-text">@Language["ThemeText"]</label>
+                            <input id="theme-text" type="color" @bind="_themeText" @bind:after="SaveAsync" disabled="@_busy" />
+                        </div>
+                        <div class="color-input-group">
+                            <label for="theme-panel">@Language["ThemePanel"]</label>
+                            <input id="theme-panel" type="color" @bind="_themePanel" @bind:after="SaveAsync" disabled="@_busy" />
+                        </div>
+                        <div class="color-input-group">
+                            <label for="theme-accent">@Language["ThemeAccent"]</label>
+                            <input id="theme-accent" type="color" @bind="_themeAccent" @bind:after="SaveAsync" disabled="@_busy" />
+                        </div>
+                        <div class="color-input-group">
+                            <label for="theme-surface">@Language["ThemeSurface"]</label>
+                            <input id="theme-surface" type="color" @bind="_themeSurface" @bind:after="SaveAsync" disabled="@_busy" />
+                        </div>
+                        <div class="color-input-group">
+                            <label for="theme-page">@Language["ThemePage"]</label>
+                            <input id="theme-page" type="color" @bind="_themePage" @bind:after="SaveAsync" disabled="@_busy" />
+                        </div>
+                    </div>
+                    <div>
+                        <button type="button" class="app-button app-button-secondary" @onclick='() => ResetThemeAsync("light")' disabled="@_busy">@Language["ResetTheme"]</button>
+                    </div>
+                }
+                else
+                {
+                    <div class="theme-colors-grid" role="tabpanel" id="theme-panel-dark" aria-labelledby="theme-tab-dark">
+                        <div class="color-input-group">
+                            <label for="theme-dark-text">@Language["ThemeText"]</label>
+                            <input id="theme-dark-text" type="color" @bind="_themeDarkText" @bind:after="SaveAsync" disabled="@_busy" />
+                        </div>
+                        <div class="color-input-group">
+                            <label for="theme-dark-panel">@Language["ThemePanel"]</label>
+                            <input id="theme-dark-panel" type="color" @bind="_themeDarkPanel" @bind:after="SaveAsync" disabled="@_busy" />
+                        </div>
+                        <div class="color-input-group">
+                            <label for="theme-dark-accent">@Language["ThemeAccent"]</label>
+                            <input id="theme-dark-accent" type="color" @bind="_themeDarkAccent" @bind:after="SaveAsync" disabled="@_busy" />
+                        </div>
+                        <div class="color-input-group">
+                            <label for="theme-dark-surface">@Language["ThemeSurface"]</label>
+                            <input id="theme-dark-surface" type="color" @bind="_themeDarkSurface" @bind:after="SaveAsync" disabled="@_busy" />
+                        </div>
+                        <div class="color-input-group">
+                            <label for="theme-dark-page">@Language["ThemePage"]</label>
+                            <input id="theme-dark-page" type="color" @bind="_themeDarkPage" @bind:after="SaveAsync" disabled="@_busy" />
+                        </div>
+                    </div>
+                    <div>
+                        <button type="button" class="app-button app-button-secondary" @onclick='() => ResetThemeAsync("dark")' disabled="@_busy">@Language["ResetTheme"]</button>
+                    </div>
+                }
                 </div>
                 <div class="settings-section">
                 <div class="field-label"><h2>@Language["AuthSettings"]</h2><FieldHelp Id="auth-settings-hint" Label="@string.Format(Language["FieldHelpLabel"], Language["AuthSettings"])" Text="@Language["AuthSettingsHint"]" /></div>
                 <MudSwitch T="bool" Value="true" Color="Color.Primary" Disabled="true">@Language["AuthMethodLoginLink"]</MudSwitch>
                 <MudSwitch T="bool" Value="_authPassword" ValueChanged="SetPasswordAsync" Color="Color.Primary" Disabled="@_busy">@Language["AuthMethodPassword"]</MudSwitch>
                 <MudSwitch T="bool" Value="_authTwoFactor" ValueChanged="SetTwoFactorAsync" Color="Color.Primary" Disabled="@_busy">@Language["AuthMethodTwoFactor"]</MudSwitch>
-                </div>
-                <div class="settings-actions">
-                    <button type="submit" class="app-button app-button-primary" disabled="@_busy"><MudIcon Icon="@Icons.Material.Filled.Save" Size="Size.Small" aria-hidden="true" />@Language["Save"]</button>
                 </div>
                 @if (_saved) { <p role="status">@Language["SettingsSaved"]</p> }
             </form>
@@ -99,9 +131,12 @@ else
     private string _name = "", _faviconUrl = "", _backgroundUrl = "", _defaultLanguage = "";
     private bool _authLoginLink = true, _authPassword, _authTwoFactor;
     private string _themeText = ThemeDefaults.Text, _themePanel = ThemeDefaults.Panel, _themeAccent = ThemeDefaults.Accent,
-        _themeSurface = ThemeDefaults.Surface, _themeSurfaceText = ThemeDefaults.SurfaceText;
+        _themeSurface = ThemeDefaults.Surface, _themePage = ThemeDefaults.Page;
+    private string _themeDarkText = ThemeDefaults.DarkText, _themeDarkPanel = ThemeDefaults.DarkPanel, _themeDarkAccent = ThemeDefaults.DarkAccent,
+        _themeDarkSurface = ThemeDefaults.DarkSurface, _themeDarkPage = ThemeDefaults.DarkPage;
+    private string _themeTab = "light";
     private string? _error, _validationError;
-    private bool _busy, _loaded, _saved, _disposed, _faviconError, _backgroundError;
+    private bool _busy, _loaded, _saved, _disposed, _faviconError, _backgroundError, _savePending;
     private CancellationTokenSource _sessionCancellation = new();
 
     protected override async Task OnInitializedAsync()
@@ -140,7 +175,8 @@ else
 
     private async Task SaveAsync()
     {
-        if (!Session.IsAdministrator || _disposed || _busy) return;
+        if (!Session.IsAdministrator || _disposed) return;
+        if (_busy) { _savePending = true; return; }
         _validationError = string.IsNullOrWhiteSpace(_name) || _name.Length > 100 || _name.Any(char.IsControl) ? "CompanyNameInvalid" : null;
         _faviconError = !SiteBranding.IsValidUrl(_faviconUrl);
         _backgroundError = !SiteBranding.IsValidUrl(_backgroundUrl);
@@ -153,7 +189,8 @@ else
         try
         {
             var settings = await Client.UpdateAsync(new SiteSettings(_name, _faviconUrl, _backgroundUrl, _defaultLanguage,
-                _themeText, _themePanel, _themeAccent, _themeSurface, _themeSurfaceText), token);
+                _themeText, _themePanel, _themeAccent, _themeSurface, _themePage,
+                _themeDarkText, _themeDarkPanel, _themeDarkAccent, _themeDarkSurface, _themeDarkPage), token);
             if (version != Session.Version || !Session.IsAdministrator || _disposed) return;
             Branding.Set(settings.CompanyName, settings.FaviconUrl, settings.LoginBackgroundUrl, settings.DefaultLanguage);
             await JS.InvokeVoidAsync("harvBranding.apply", settings.FaviconUrl, settings.LoginBackgroundUrl);
@@ -170,6 +207,12 @@ else
             if (version == Session.Version && !_disposed) _error = ApiErrors.ErrorKey(exception);
         }
         finally { if (version == Session.Version && !_disposed) _busy = false; }
+
+        if (_savePending)
+        {
+            _savePending = false;
+            if (!_disposed && version == Session.Version) await SaveAsync();
+        }
     }
 
     private Task SetPasswordAsync(bool value) => UpdateAuthMethodsAsync(true, value, value ? _authTwoFactor : false);
@@ -198,7 +241,9 @@ else
         finally { if (version == Session.Version && !_disposed) _busy = false; }
     }
 
-    private async Task ResetThemeAsync()
+    private void SetThemeTab(string tab) => _themeTab = tab;
+
+    private async Task ResetThemeAsync(string themeMode)
     {
         if (_busy || _disposed || !Session.IsAdministrator) return;
         var version = Session.Version;
@@ -207,11 +252,14 @@ else
         _saved = false;
         try
         {
-            var colors = await JS.InvokeAsync<string[]>("harvBranding.getDefaultThemeColors");
+            var colors = await JS.InvokeAsync<string[]>("harvBranding.getDefaultThemeColors", themeMode);
             if (_disposed || version != Session.Version || !Session.IsAdministrator) return;
             if (colors is null || colors.Length != 5 || colors.Any(color => !Harv.Edc.Contracts.Settings.ThemeColor.IsValid(color)))
                 throw new InvalidOperationException("The original theme contains invalid colors.");
-            (_themeText, _themePanel, _themeAccent, _themeSurface, _themeSurfaceText) = (colors[0], colors[1], colors[2], colors[3], colors[4]);
+            if (themeMode == "dark")
+                (_themeDarkText, _themeDarkPanel, _themeDarkAccent, _themeDarkSurface, _themeDarkPage) = (colors[0], colors[1], colors[2], colors[3], colors[4]);
+            else
+                (_themeText, _themePanel, _themeAccent, _themeSurface, _themePage) = (colors[0], colors[1], colors[2], colors[3], colors[4]);
         }
         catch (Exception exception) when (exception is JSException or InvalidOperationException or System.Text.Json.JsonException)
         {
@@ -234,7 +282,12 @@ else
         _themePanel = settings.ThemePanel;
         _themeAccent = settings.ThemeAccent;
         _themeSurface = settings.ThemeSurface;
-        _themeSurfaceText = settings.ThemeSurfaceText;
+        _themePage = settings.ThemePage;
+        _themeDarkText = settings.ThemeDarkText;
+        _themeDarkPanel = settings.ThemeDarkPanel;
+        _themeDarkAccent = settings.ThemeDarkAccent;
+        _themeDarkSurface = settings.ThemeDarkSurface;
+        _themeDarkPage = settings.ThemeDarkPage;
     }
 
     private void OnLanguageChanged() => _ = InvokeAsync(StateHasChanged);
@@ -244,13 +297,19 @@ else
         _sessionCancellation.Cancel();
         _sessionCancellation.Dispose();
         _sessionCancellation = new();
-        _loaded = _busy = _saved = _faviconError = _backgroundError = false;
+        _loaded = _busy = _saved = _faviconError = _backgroundError = _savePending = false;
         _name = _faviconUrl = _backgroundUrl = _defaultLanguage = "";
         _themeText = ThemeDefaults.Text;
         _themePanel = ThemeDefaults.Panel;
         _themeAccent = ThemeDefaults.Accent;
         _themeSurface = ThemeDefaults.Surface;
-        _themeSurfaceText = ThemeDefaults.SurfaceText;
+        _themePage = ThemeDefaults.Page;
+        _themeDarkText = ThemeDefaults.DarkText;
+        _themeDarkPanel = ThemeDefaults.DarkPanel;
+        _themeDarkAccent = ThemeDefaults.DarkAccent;
+        _themeDarkSurface = ThemeDefaults.DarkSurface;
+        _themeDarkPage = ThemeDefaults.DarkPage;
+        _themeTab = "light";
         _error = _validationError = null;
         StateHasChanged();
         if (Session.IsAdministrator) await LoadAsync();

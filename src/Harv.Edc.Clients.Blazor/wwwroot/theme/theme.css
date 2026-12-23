@@ -3,7 +3,12 @@
     --theme-panel: #10243d;
     --theme-accent: #72b4f2;
     --theme-surface: #ffffff;
-    --theme-surface-text: #172b45;
+    --theme-page: #e7edf5;
+    --theme-dark-text: #e6eefc;
+    --theme-dark-panel: #050d1a;
+    --theme-dark-accent: #72b4f2;
+    --theme-dark-surface: #10243d;
+    --theme-dark-page: #060d17;
 }
 
 .login-page {

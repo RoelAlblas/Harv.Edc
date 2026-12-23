@@ -44,6 +44,9 @@ window.harvLanguage = (() => {
 
 window.harvBranding = (() => {
     let style;
+    const storageKey = 'harv-theme';
+    let light;
+    let dark;
     const apply = (faviconUrl, backgroundUrl) => {
         document.getElementById('site-favicon').href = faviconUrl || 'theme/favicon.svg';
         if (style) style.remove();
@@ -61,10 +64,20 @@ window.harvBranding = (() => {
             panel: '--theme-panel',
             accent: '--theme-accent',
             surface: '--theme-surface',
-            surfaceText: '--theme-surface-text'
+            page: '--theme-page'
         };
-    const derived = ['--theme-page-text', '--theme-grid-text', '--theme-page-accent', '--theme-selection-text', '--theme-on-accent'];
-    const applyThemeColors = colors => {
+    const darkProperties = {
+            text: '--theme-dark-text',
+            panel: '--theme-dark-panel',
+            accent: '--theme-dark-accent',
+            surface: '--theme-dark-surface',
+            page: '--theme-dark-page'
+        };
+    let mode = (() => {
+        try { return localStorage.getItem(storageKey) === 'dark' ? 'dark' : 'light'; } catch { return 'light'; }
+    })();
+    document.documentElement.dataset.theme = mode;
+    const paint = colors => {
         const root = document.documentElement;
         for (const [key, property] of Object.entries(properties)) {
             if (colors[key]) root.style.setProperty(property, colors[key], 'important');
@@ -99,18 +112,38 @@ window.harvBranding = (() => {
             const surface = blend(color('var(--theme-surface, #fff)'), page);
             const accent = blend(color('var(--theme-accent, #075c92)'), white);
             const darkText = '#17314b';
-            root.style.setProperty('--theme-page-text', readable('var(--theme-surface-text, #17314b)', page, 4.5, 'var(--app-text, #17314b)'));
-            root.style.setProperty('--theme-grid-text', readable('var(--theme-surface-text, #17314b)', surface, 3, 'var(--app-text, #17314b)'));
+            const text = 'var(--theme-text, #17314b)';
+            root.style.setProperty('--theme-surface-text', readable(text, surface, 1.25, 'var(--app-text, #17314b)'));
+            root.style.setProperty('--theme-page-text', readable(text, page, 1.25, 'var(--app-text, #17314b)'));
+            root.style.setProperty('--theme-grid-text', readable(text, surface, 1.25, 'var(--app-text, #17314b)'));
             root.style.setProperty('--theme-page-accent', readable('var(--theme-accent, #075c92)', page, 3, darkText));
             root.style.setProperty('--theme-selection-text', readable('#ffffff', accent, 4.5, darkText));
             root.style.setProperty('--theme-on-accent', readable('#ffffff', accent, 4.5, darkText));
+            const accentRgb = accent.slice(0, 3).map(Math.round).join(',');
+            root.style.setProperty('--mud-palette-primary-rgb', accentRgb, 'important');
+            root.style.setProperty('--mud-palette-secondary-rgb', accentRgb, 'important');
         } finally {
             probe.remove();
         }
     };
-    const getDefaultThemeColors = () => {
+    const applyThemeColors = colors => {
+        light = colors || {};
+        dark = light.dark;
+        paint((mode === 'dark' && dark) || light);
+    };
+    const getThemeMode = () => mode;
+    const setThemeMode = value => {
+        mode = value === 'dark' ? 'dark' : 'light';
+        try {
+            if (mode === 'light') localStorage.removeItem(storageKey);
+            else localStorage.setItem(storageKey, mode);
+        } catch { /* Storage can be disabled. */ }
+        document.documentElement.dataset.theme = mode;
+        paint((mode === 'dark' && dark) || light || {});
+    };
+    const getDefaultThemeColors = themeMode => {
         const root = document.documentElement;
-        const names = Object.values(properties);
+        const names = Object.values(themeMode === 'dark' ? darkProperties : properties);
         const overrides = names.map(name => [name, root.style.getPropertyValue(name), root.style.getPropertyPriority(name)]);
         const probe = document.createElement('span');
         try {
@@ -134,5 +167,5 @@ window.harvBranding = (() => {
             }
         }
     };
-    return { apply, applyThemeColors, getDefaultThemeColors };
+    return { apply, applyThemeColors, getDefaultThemeColors, getThemeMode, setThemeMode };
 })();

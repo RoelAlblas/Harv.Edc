@@ -59,7 +59,7 @@ else
                             <h3 class="mb-0">@Language["Step"] @(index + 1)</h3>
                             <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" Size="Size.Small" Disabled="@(_busy || index == 0)" OnClick="() => MoveStep(index, -1)" aria-label="@Language["MoveUp"]" />
                             <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" Size="Size.Small" Disabled="@(_busy || index == _steps.Count - 1)" OnClick="() => MoveStep(index, 1)" aria-label="@Language["MoveDown"]" />
-                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" Disabled="@_busy" OnClick="() => _steps.RemoveAt(index)" aria-label="@Language["Delete"]" />
+                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Primary" Disabled="@_busy" OnClick="() => _steps.RemoveAt(index)" aria-label="@Language["Delete"]" />
                         </div>
                         <MudTextField T="string" Label="@Language["StepName"]" @bind-Value="step.Name" Disabled="@_busy" />
                         <div class="d-flex gap-3 mt-2" style="flex-wrap: wrap;">
@@ -107,7 +107,7 @@ else
                                         }
                                     </MudSelect>
                                 }
-                                <MudIconButton Icon="@Icons.Material.Filled.RemoveCircle" Size="Size.Small" Color="Color.Error" Disabled="@_busy" OnClick="() => step.Assignees.RemoveAt(assigneeIndex)" aria-label="@Language["Delete"]" />
+                                <MudIconButton Icon="@Icons.Material.Filled.RemoveCircle" Size="Size.Small" Color="Color.Primary" Disabled="@_busy" OnClick="() => step.Assignees.RemoveAt(assigneeIndex)" aria-label="@Language["Delete"]" />
                             </div>
                         }
                         <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" Disabled="@_busy" OnClick="() => step.Assignees.Add(new AssigneeEdit())">@Language["AddAssignee"]</MudButton>

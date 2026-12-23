@@ -29,7 +29,15 @@ public sealed class SiteBranding(HttpClient http)
                 panel = settings.ThemePanel,
                 accent = settings.ThemeAccent,
                 surface = settings.ThemeSurface,
-                surfaceText = settings.ThemeSurfaceText
+                page = settings.ThemePage,
+                dark = new
+                {
+                    text = settings.ThemeDarkText,
+                    panel = settings.ThemeDarkPanel,
+                    accent = settings.ThemeDarkAccent,
+                    surface = settings.ThemeDarkSurface,
+                    page = settings.ThemeDarkPage
+                }
             });
         }
         catch (JSException exception)

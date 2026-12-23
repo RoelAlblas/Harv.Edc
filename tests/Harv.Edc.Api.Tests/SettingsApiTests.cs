@@ -110,7 +110,7 @@ public sealed class SettingsApiTests
         Assert.Equal(HttpStatusCode.OK, reset.StatusCode);
         using var scope = factory.Services.CreateScope();
         var rows = await scope.ServiceProvider.GetRequiredService<EdcDbContext>().Set<Setting>().ToDictionaryAsync(setting => setting.Key, setting => setting.Value);
-        Assert.Equal(9, rows.Count);
+        Assert.Equal(14, rows.Count);
         Assert.Equal("", rows["FaviconUrl"]);
         Assert.Equal("", rows["LoginBackgroundUrl"]);
         Assert.Equal("", rows["DefaultLanguage"]);
@@ -148,7 +148,9 @@ public sealed class SettingsApiTests
         {
             companyName = "Example", faviconUrl = "", loginBackgroundUrl = "", defaultLanguage = "en",
             themeText = "#112233", themePanel = "#223344", themeAccent = "#556677",
-            themeSurface = "#aabbcc", themeSurfaceText = "#334455"
+            themeSurface = "#aabbcc", themePage = "#334455",
+            themeDarkText = "#ddeeff", themeDarkPanel = "#010203", themeDarkAccent = "#445566",
+            themeDarkSurface = "#0a1420", themeDarkPage = "#ddeeff"
         };
         using var update = await client.PutAsJsonAsync("/api/settings", values);
         Assert.Equal(HttpStatusCode.OK, update.StatusCode);
@@ -157,7 +159,10 @@ public sealed class SettingsApiTests
         using var json = JsonDocument.Parse(await branding.Content.ReadAsStringAsync());
         Assert.Equal(values.themeText, json.RootElement.GetProperty("themeText").GetString());
         Assert.Equal(values.themeSurface, json.RootElement.GetProperty("themeSurface").GetString());
-        Assert.Equal(values.themeSurfaceText, json.RootElement.GetProperty("themeSurfaceText").GetString());
+        Assert.Equal(values.themePage, json.RootElement.GetProperty("themePage").GetString());
+        Assert.Equal(values.themeDarkPanel, json.RootElement.GetProperty("themeDarkPanel").GetString());
+        Assert.Equal(values.themeDarkSurface, json.RootElement.GetProperty("themeDarkSurface").GetString());
+        Assert.Equal(values.themeDarkPage, json.RootElement.GetProperty("themeDarkPage").GetString());
 
         factory.Email.Clear();
         using var response = await client.PostAsJsonAsync("/api/auth/login-link", new { email = knownUser ? "test@example.com" : "unknown@example.com" });
